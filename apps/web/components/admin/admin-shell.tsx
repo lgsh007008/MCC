@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronDownIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from 'lucide-react';
-import { ROLE_LABELS, changePasswordSchema, hasScope, type FeatureCode, type UserRole } from '@mcc/shared';
+import { changePasswordSchema, hasPermission, type FeatureCode, type Scope } from '@mcc/shared';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { UserSilhouetteIcon } from '@/components/ui/user-silhouette-icon';
@@ -44,7 +44,8 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { api, refreshSession } from '@/lib/api';
-import { authSession, currentFeatures, currentRole, currentUsername } from '@/lib/auth/session';
+import { apiErrorMessage } from '@/lib/api-error';
+import { authSession, currentFeatures, currentPermissions, currentRole, currentUsername } from '@/lib/auth/session';
 import {
   featureForPath,
   findNavByPath,
@@ -52,7 +53,7 @@ import {
   visibleNavGroups,
   type NavGroup,
 } from '@/lib/nav';
-import { RoleProvider } from '@/components/auth/permission-context';
+import { PermissionsProvider } from '@/components/auth/permission-context';
 import { ForcePasswordChangeDialog } from '@/components/auth/force-password-change';
 import { ConfirmProvider } from '@/components/ui/confirm-dialog';
 import { PageBreadcrumbProvider } from './page-breadcrumb';
@@ -296,13 +297,13 @@ function AdminSidebar({
         <SidebarHeader className="h-14 flex-row items-center border-b border-border px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           <Link
             href="/admin/packaging-design"
-            aria-label="梅好木业"
-            title="梅好木业"
+            aria-label="万木"
+            title="万木"
             className="flex size-8 items-center justify-center rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset"
           >
             <Image
               src="/icon.svg"
-              alt="梅好木业"
+              alt="万木"
               width={28}
               height={28}
               unoptimized
@@ -453,7 +454,8 @@ function AdminShellInner({
   const router = useRouter();
   const { reset: resetTabs } = useTabs();
   const mainRef = useRef<HTMLElement>(null);
-  const [role, setRole] = useState<UserRole | null>(currentRole());
+  const [permissions, setPermissions] = useState<Scope[] | null>(currentPermissions());
+  const [role, setRole] = useState(currentRole());
   const [features, setFeatures] = useState<FeatureCode[] | null>(currentFeatures());
   const [mustChangePassword, setMustChangePassword] = useState(
     authSession.mustChangePassword(),
@@ -475,6 +477,7 @@ function AdminShellInner({
       if (cancelled) {
         return;
       }
+      setPermissions(currentPermissions());
       setRole(currentRole());
       setFeatures(currentFeatures());
       setMustChangePassword(authSession.mustChangePassword());
@@ -505,7 +508,9 @@ function AdminShellInner({
     }
     setPwdSubmitting(true);
     try {
-      const { response } = await api.POST('/api/v1/auth/change-password', { body: parsed.data });
+      const { error: apiError, response } = await api.POST('/api/v1/auth/change-password', {
+        body: parsed.data,
+      });
       if (response.ok) {
         // 改密成功后该账号全部会话已被撤销，需重新登录
         authSession.clear();
@@ -513,15 +518,14 @@ function AdminShellInner({
         window.location.assign('/login');
         return;
       }
-      const body = (await response.json().catch(() => null)) as { message?: string } | null;
-      setPwdError(body?.message ?? '修改失败，请稍后重试');
+      setPwdError(apiErrorMessage(apiError, response.status));
     } finally {
       setPwdSubmitting(false);
     }
   }
 
   const current = findNavByPath(pathname);
-  const groups = visibleNavGroups(role, features);
+  const groups = visibleNavGroups(permissions, features);
   const username = currentUsername();
   // 包装设计工作台占满主内容区（design/包装设计.md §9.1 / design/平台布局.md §1.5）；
   // 报告页与方案库仍按常规页面边距与滚动。
@@ -530,7 +534,7 @@ function AdminShellInner({
   const requiredScope = scopeForPath(pathname);
   const requiredFeature = featureForPath(pathname);
   const allowed =
-    (requiredScope === null || role === null || hasScope(role, requiredScope)) &&
+    (requiredScope === null || permissions === null || hasPermission(permissions, requiredScope)) &&
     (requiredFeature === null || features === null || features.includes(requiredFeature));
 
   // 滚动位置：路径变化后恢复该标签上次的位置；滚动时持续记录当前路径的位置
@@ -558,7 +562,7 @@ function AdminShellInner({
     return () => el.removeEventListener('scroll', onScroll);
   }, [pathname]);
   return (
-    <RoleProvider role={role}>
+    <PermissionsProvider permissions={permissions}>
       <SidebarProvider defaultOpen={defaultSidebarOpen} className="h-svh overflow-hidden">
       <WorkbenchSidebarAutoCollapse />
       <AdminSidebar
@@ -584,17 +588,22 @@ function AdminShellInner({
                 <DropdownMenuContent align="end">
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>
-                      {username ? `${username}${role ? ` · ${ROLE_LABELS[role]}` : ''}` : '账号'}
+                      {username ? `${username}${role ? ` · ${role.name}` : ''}` : '账号'}
                     </DropdownMenuLabel>
                   </DropdownMenuGroup>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => setPwdOpen(true)}>修改密码</DropdownMenuItem>
-                  {hasScope(role, 'account:manage') ? (
+                  {hasPermission(permissions, 'account:manage') ? (
                     <DropdownMenuItem onClick={() => router.push('/admin/users')}>
                       账号管理
                     </DropdownMenuItem>
                   ) : null}
-                  {hasScope(role, 'audit:view') &&
+                  {hasPermission(permissions, 'account:manage') ? (
+                    <DropdownMenuItem onClick={() => router.push('/admin/roles')}>
+                      角色管理
+                    </DropdownMenuItem>
+                  ) : null}
+                  {hasPermission(permissions, 'audit:view') &&
                   (features === null || features.includes('audit')) ? (
                     <DropdownMenuItem onClick={() => router.push('/admin/audit-logs')}>
                       审计日志
@@ -660,6 +669,6 @@ function AdminShellInner({
       </Dialog>
       <ForcePasswordChangeDialog open={mustChangePassword} />
       </SidebarProvider>
-    </RoleProvider>
+    </PermissionsProvider>
   );
 }

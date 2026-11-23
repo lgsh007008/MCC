@@ -8,9 +8,12 @@ import { PACKAGING_UNIT_TYPE_LABELS, type ApiSchemas, type PackagingUnitType } f
 import { useCan } from '@/components/auth/permission-context';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { api } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/api-error';
+import { useTransientMessage } from '@/lib/use-transient-message';
 import { ProjectCard } from '@/components/packaging/project-card';
 
 type PackagingProjectRow = ApiSchemas['PackagingProjectListItemDto'];
@@ -34,7 +37,13 @@ export default function PackagingDesignPage(): React.ReactElement {
     status: StatusFilter;
   }>({ keyword: '', unitType: '', status: '' });
   const [page, setPage] = React.useState(1);
-  const [actionError, setActionError] = React.useState<string | null>(null);
+  const { message: feedback, tone: feedbackTone, show: showFeedback, clear: clearFeedback } =
+    useTransientMessage();
+
+  // 翻页 / 改筛选即清空旧提示（页面模式规范）
+  React.useEffect(() => {
+    clearFeedback();
+  }, [page, applied, clearFeedback]);
 
   const listQuery = useQuery({
     queryKey: ['packaging-projects', page, applied],
@@ -77,37 +86,42 @@ export default function PackagingDesignPage(): React.ReactElement {
   };
 
   const removeProject = async (row: PackagingProjectRow): Promise<void> => {
+    clearFeedback();
     try {
-      await confirm({
+      const ok = await confirm({
         title: '删除包装方案',
         description: `将删除 ${row.code}「${row.name}」。删除后可重新建方案，但编号不回收。`,
         confirmText: '删除',
         tone: 'danger',
         onConfirm: async () => {
-          const { response } = await api.DELETE('/api/v1/packaging/projects/{id}', {
+          const { error: apiError, response } = await api.DELETE('/api/v1/packaging/projects/{id}', {
             params: { path: { id: row.id } },
           });
           if (!response.ok) {
-            throw new Error(`删除失败（${response.status}）`);
+            throw new Error(apiErrorMessage(apiError, response.status));
           }
           await queryClient.invalidateQueries({ queryKey: ['packaging-projects'] });
         },
       });
+      if (ok) {
+        showFeedback('方案已删除');
+      }
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : '删除失败');
+      showFeedback(error instanceof Error ? error.message : '删除失败', 'error');
     }
   };
 
   const duplicateProject = async (row: PackagingProjectRow): Promise<void> => {
-    setActionError(null);
-    const { data, response } = await api.POST('/api/v1/packaging/projects/{id}/duplicate', {
+    clearFeedback();
+    const { error: apiError, response } = await api.POST('/api/v1/packaging/projects/{id}/duplicate', {
       params: { path: { id: row.id } },
     });
-    if (!response.ok || !data) {
-      setActionError(`复制失败（${response.status}）`);
+    if (!response.ok) {
+      showFeedback(apiErrorMessage(apiError, response.status), 'error');
       return;
     }
     await queryClient.invalidateQueries({ queryKey: ['packaging-projects'] });
+    showFeedback('方案已复制');
   };
 
   return (
@@ -181,11 +195,7 @@ export default function PackagingDesignPage(): React.ReactElement {
         ) : null}
       </div>
 
-      {actionError ? (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {actionError}
-        </div>
-      ) : null}
+      <InlineFeedback text={feedback} tone={feedbackTone} />
 
       <div className="scroll-area min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {listQuery.isLoading ? (

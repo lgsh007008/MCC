@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/api-error';
 import { randomUuid } from '@/lib/uuid';
 
 // 供应商表单（product/supplier.md R-供应商-001）：新建与编辑共用；
@@ -85,25 +86,23 @@ export function SupplierForm({
     setSubmitting(true);
     try {
       if (supplierId) {
-        const { response } = await api.PUT('/api/v1/suppliers/{id}', {
+        const { error: apiError, response } = await api.PUT('/api/v1/suppliers/{id}', {
           params: { path: { id: supplierId } },
           body: parsed.data,
         });
         if (!response.ok) {
-          const body = (await response.json().catch(() => null)) as { message?: string } | null;
-          setError(body?.message ?? '保存失败，请稍后重试');
+          setError(apiErrorMessage(apiError, response.status));
           return;
         }
         router.push(`/admin/suppliers/${supplierId}`);
         return;
       }
-      const { data, response } = await api.POST('/api/v1/suppliers', {
+      const { data, error: apiError, response } = await api.POST('/api/v1/suppliers', {
         body: parsed.data,
         headers: { 'Idempotency-Key': randomUuid() },
       });
       if (!response.ok || !data) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '保存失败，请稍后重试');
+        setError(apiErrorMessage(apiError, response.status));
         return;
       }
       router.push(`/admin/suppliers/${data.id}`);

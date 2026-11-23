@@ -8,6 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { opsApi } from '@/lib/ops/api';
+import { apiErrorMessage } from '@/lib/api-error';
 import { opsSession } from '@/lib/ops/session';
 
 // 平台运营登录页（design/账号与权限.md §7）：独立入口 /ops/login，与租户登录互不通用。
@@ -29,7 +30,7 @@ export default function OpsLoginPage(): React.ReactElement {
     }
     setSubmitting(true);
     try {
-      const { data, response } = await opsApi.POST('/api/v1/ops/auth/login', {
+      const { data, error: apiError, response } = await opsApi.POST('/api/v1/ops/auth/login', {
         body: parsed.data,
       });
       if (response.ok && data) {
@@ -37,8 +38,7 @@ export default function OpsLoginPage(): React.ReactElement {
         router.replace('/ops/tenants');
         return;
       }
-      const body = (await response.json().catch(() => null)) as { message?: string } | null;
-      setError(body?.message ?? '登录失败，请稍后重试');
+      setError(apiErrorMessage(apiError, response.status));
     } finally {
       setSubmitting(false);
     }
@@ -48,7 +48,7 @@ export default function OpsLoginPage(): React.ReactElement {
     <main className="flex min-h-screen items-center justify-center bg-muted/40 p-6">
       <div className="w-full max-w-sm rounded-lg border border-border bg-card p-8">
         <h1 className="text-xl font-semibold">平台运营登录</h1>
-        <p className="mt-1 text-sm text-muted-foreground">梅好木业数字化系统 · 运营后台</p>
+        <p className="mt-1 text-sm text-muted-foreground">万木 · 运营后台</p>
 
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <div className="space-y-2">

@@ -347,7 +347,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** 修改角色（不能降级最后一个启用管理员） */
+        /** 修改角色（不能修改自己，不能降级最后一个启用管理员） */
         patch: operations["UsersController_setRole"];
         trace?: never;
     };
@@ -362,6 +362,93 @@ export interface paths {
         put?: never;
         /** 重置账号密码（置待改密并撤销该账号全部刷新会话） */
         post: operations["UsersController_resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 角色列表：系统 ADMIN + 本租户自定义角色（含已分配人数） */
+        get: operations["RolesController_list"];
+        put?: never;
+        /** 新建自定义角色（权限不含 account:manage；code 创建后不可改） */
+        post: operations["RolesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 编辑自定义角色；系统 ADMIN 返回 403；code 不可改 */
+        put: operations["RolesController_update"];
+        post?: never;
+        /** 软删除自定义角色；已分配用户或系统 ADMIN 时拒绝 */
+        delete: operations["RolesController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roles/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 启用 / 停用自定义角色；系统 ADMIN 返回 403 */
+        patch: operations["RolesController_setStatus"];
+        trace?: never;
+    };
+    "/api/v1/roles/{id}/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 复制系统 / 自定义角色为新的自定义角色 */
+        post: operations["RolesController_clone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 权限目录（按领域分组） */
+        get: operations["PermissionsController_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1661,7 +1748,7 @@ export interface components {
         TenantCreateBodyDto: {
             /**
              * @description 租户名称
-             * @example 梅好木业
+             * @example 万木
              */
             name: string;
             /** @description 套餐 id */
@@ -1769,13 +1856,25 @@ export interface components {
              */
             rememberMe: boolean;
         };
+        RoleSummaryDto: {
+            /** @description 角色 id */
+            id: string;
+            /** @description 角色 code（创建后不可改） */
+            code: string;
+            /** @description 角色名称 */
+            name: string;
+            /** @description 是否系统角色（仅 ADMIN） */
+            isSystem: boolean;
+        };
         LoginResponseDto: {
             /** @description 短期访问令牌，web 端存内存并以 Bearer 请求头携带 */
             accessToken: string;
             /** @description 姓名/显示名 */
             username: string;
-            /** @description 角色：ADMIN / SALES / FINANCE / WORKER */
-            role: string;
+            /** @description 当前角色元数据 */
+            role: components["schemas"]["RoleSummaryDto"];
+            /** @description 当前角色有效 scope（前端菜单裁剪用） */
+            permissions: string[];
             /** @description 租户有效功能（菜单按 feature ∩ scope 裁剪） */
             features: string[];
             /** @description 首次登录 / 重置密码后为 true，必须先改密 */
@@ -1784,7 +1883,7 @@ export interface components {
         RegisterBodyDto: {
             /**
              * @description 企业名称
-             * @example 梅好木业
+             * @example 万木
              */
             companyName: string;
             /**
@@ -1815,6 +1914,10 @@ export interface components {
         RefreshResponseDto: {
             /** @description 新签发的访问令牌 */
             accessToken: string;
+            /** @description 当前角色元数据 */
+            role: components["schemas"]["RoleSummaryDto"];
+            /** @description 当前角色有效 scope（刷新后重新下发） */
+            permissions: string[];
             /** @description 租户有效功能（刷新后重新下发，菜单据此裁剪） */
             features: string[];
             /** @description 待改密标志：为 true 时前端进入强制改密 */
@@ -1833,13 +1936,8 @@ export interface components {
             username: string;
             /** @description 手机号（登录标识；停用账号可为空） */
             phone: string | null;
-            /**
-             * @description 角色
-             * @enum {string}
-             */
-            role: "ADMIN" | "SALES" | "FINANCE" | "WORKER";
-            /** @description 角色显示名 */
-            roleLabel: string;
+            /** @description 角色（一个用户一个角色） */
+            role: components["schemas"]["RoleSummaryDto"];
             /**
              * @description 状态
              * @enum {string}
@@ -1877,11 +1975,8 @@ export interface components {
              * @example Mcc@2026
              */
             password: string;
-            /**
-             * @description 角色
-             * @enum {string}
-             */
-            role: "ADMIN" | "SALES" | "FINANCE" | "WORKER";
+            /** @description 角色 id（必填，无默认） */
+            roleId: string;
         };
         UserPhoneBodyDto: {
             /**
@@ -1898,11 +1993,8 @@ export interface components {
             status: "active" | "inactive";
         };
         UserRoleBodyDto: {
-            /**
-             * @description 新角色
-             * @enum {string}
-             */
-            role: "ADMIN" | "SALES" | "FINANCE" | "WORKER";
+            /** @description 新角色 id（一个用户一个角色） */
+            roleId: string;
         };
         UserResetPasswordBodyDto: {
             /**
@@ -1910,6 +2002,87 @@ export interface components {
              * @example Mcc@2026
              */
             password: string;
+        };
+        RoleDto: {
+            /** @description 角色 id */
+            id: string;
+            /** @description 角色 code（创建后不可改） */
+            code: string;
+            /** @description 角色名称 */
+            name: string;
+            /** @description 是否系统角色（仅 ADMIN） */
+            isSystem: boolean;
+            /** @description 角色描述 */
+            description: string;
+            /** @description 是否迁移角色（旧角色一次性生成） */
+            isMigration: boolean;
+            /** @description 是否启用；停用后不可分配 */
+            isActive: boolean;
+            /** @description 权限 scope 列表 */
+            scopes: string[];
+            /** @description 已分配账号数（未删除） */
+            assignedUserCount: number;
+            /** @description 权限版本号（变更即递增） */
+            version: number;
+            /** @description 创建时间（ISO） */
+            createdAt: string;
+            /** @description 更新时间（ISO） */
+            updatedAt: string;
+        };
+        RoleListDto: {
+            items: components["schemas"]["RoleDto"][];
+        };
+        RoleCreateBodyDto: {
+            /**
+             * @description 角色名称（租户内唯一，≤32 字）
+             * @example 销售主管
+             */
+            name: string;
+            /**
+             * @description 角色 code（大写字母 / 数字 / 下划线，创建后不可改；ADMIN 保留）
+             * @example SALES_LEAD
+             */
+            code: string;
+            /** @description 角色描述（≤200 字） */
+            description?: string;
+            /** @description 权限 scope；至少 1 个，不能包含 account:manage */
+            scopes: string[];
+            /** @description 是否启用，默认 true */
+            isActive?: boolean;
+        };
+        RoleUpdateBodyDto: {
+            /** @description 角色名称（租户内唯一，≤32 字） */
+            name: string;
+            /** @description 角色描述（≤200 字） */
+            description: string;
+            /** @description 权限 scope；至少 1 个，不能包含 account:manage */
+            scopes: string[];
+        };
+        RoleStatusBodyDto: {
+            /** @description 启用 / 停用；停用后不可分配 */
+            isActive: boolean;
+        };
+        RoleCloneBodyDto: {
+            /** @description 新角色名称（租户内唯一） */
+            name: string;
+            /** @description 新角色 code（创建后不可改） */
+            code: string;
+        };
+        PermissionScopeDto: {
+            /** @description scope 标识 */
+            scope: string;
+            /** @description 页面级档位（查看 / 维护 / 全部） */
+            label: string;
+        };
+        PermissionDomainDto: {
+            /** @description 领域标识 */
+            domain: string;
+            /** @description 领域名称 */
+            label: string;
+            scopes: components["schemas"]["PermissionScopeDto"][];
+        };
+        PermissionCatalogDto: {
+            groups: components["schemas"]["PermissionDomainDto"][];
         };
         PlatformLoginBodyDto: {
             /**
@@ -4273,6 +4446,161 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    RolesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleListDto"];
+                };
+            };
+        };
+    };
+    RolesController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleCreateBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDto"];
+                };
+            };
+        };
+    };
+    RolesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleUpdateBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDto"];
+                };
+            };
+        };
+    };
+    RolesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RolesController_setStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleStatusBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDto"];
+                };
+            };
+        };
+    };
+    RolesController_clone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleCloneBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDto"];
+                };
+            };
+        };
+    };
+    PermissionsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionCatalogDto"];
+                };
             };
         };
     };

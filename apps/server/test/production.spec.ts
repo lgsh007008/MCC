@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { API_PREFIX } from '../src/common/api-prefix.js';
 import { PrismaService } from '../src/common/prisma.service.js';
-import { scopedClient, TEST_TENANT_ID, testPhone } from './helpers.js';
+import { scopedClient, TEST_TENANT_ID, testPhone, testRoleId } from './helpers.js';
 
 // 生产与库存接口关键路径（契约/集成层，技术方案 §10）：
 // 原木领用 / 方木产出 / 库存汇总 / 成本快照 / 编辑保存补录 / 盘点 / 负库存 / 权限 / 幂等。
@@ -96,6 +96,12 @@ describe('生产与库存接口（契约/集成）', () => {
     // 集成测试自持 it-tenant 的库存状态：清掉遗留的期初 / 盘点单，
     // 否则重复设置期初会 409，并连锁影响后续库存断言。
     await db.inventoryAdjustment.deleteMany({});
+    const [salesRoleId, adminRoleId, workerRoleId, financeRoleId] = await Promise.all([
+      testRoleId(db, 'SALES'),
+      testRoleId(db, 'ADMIN'),
+      testRoleId(db, 'WORKER'),
+      testRoleId(db, 'FINANCE'),
+    ]);
     await db.user.createMany({
       data: [
         {
@@ -104,6 +110,7 @@ describe('生产与库存接口（契约/集成）', () => {
           phone: testPhone(username),
           passwordHash: await hash(password),
           role: 'SALES',
+          roleId: salesRoleId,
         },
         {
           tenantId: TEST_TENANT_ID,
@@ -111,6 +118,7 @@ describe('生产与库存接口（契约/集成）', () => {
           phone: testPhone(adminName),
           passwordHash: await hash(password),
           role: 'ADMIN',
+          roleId: adminRoleId,
         },
         {
           tenantId: TEST_TENANT_ID,
@@ -118,6 +126,7 @@ describe('生产与库存接口（契约/集成）', () => {
           phone: testPhone(workerName),
           passwordHash: await hash(password),
           role: 'WORKER',
+          roleId: workerRoleId,
         },
         {
           tenantId: TEST_TENANT_ID,
@@ -125,6 +134,7 @@ describe('生产与库存接口（契约/集成）', () => {
           phone: testPhone(financeName),
           passwordHash: await hash(password),
           role: 'FINANCE',
+          roleId: financeRoleId,
         },
       ],
     });

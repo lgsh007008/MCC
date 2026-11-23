@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/api-error';
 import { randomUuid } from '@/lib/uuid';
 
 // 采购单表单（product/purchase.md R-采购-001）：新建与编辑共用。
@@ -164,25 +165,23 @@ export function PurchaseForm({
     setSubmitting(true);
     try {
       if (orderId) {
-        const { response } = await api.PUT('/api/v1/purchase-orders/{id}', {
+        const { error: apiError, response } = await api.PUT('/api/v1/purchase-orders/{id}', {
           params: { path: { id: orderId } },
           body: parsed.data,
         });
         if (!response.ok) {
-          const body = (await response.json().catch(() => null)) as { message?: string } | null;
-          setError(body?.message ?? '保存失败，请稍后重试');
+          setError(apiErrorMessage(apiError, response.status));
           return;
         }
         router.push(`/admin/purchases/${orderId}`);
         return;
       }
-      const { data, response } = await api.POST('/api/v1/purchase-orders', {
+      const { data, error: apiError, response } = await api.POST('/api/v1/purchase-orders', {
         body: parsed.data,
         headers: { 'Idempotency-Key': randomUuid() },
       });
       if (!response.ok || !data) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '保存失败，请稍后重试');
+        setError(apiErrorMessage(apiError, response.status));
         return;
       }
       router.push(`/admin/purchases/${data.id}`);

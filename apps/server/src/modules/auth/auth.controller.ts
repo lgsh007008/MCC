@@ -82,7 +82,7 @@ export class AuthController {
         this.audit.write({
           actorId: result.userId,
           actorUsername: result.username,
-          actorRole: result.role,
+          actorRole: result.role.code,
           domain: 'auth',
           action: 'login',
           actionLabel: '登录',
@@ -104,6 +104,7 @@ export class AuthController {
         accessToken: result.accessToken,
         username: result.username,
         role: result.role,
+        permissions: result.permissions,
         features: result.features,
         mustChangePassword: result.mustChangePassword,
       };
@@ -170,7 +171,7 @@ export class AuthController {
       this.audit.write({
         actorId: result.userId,
         actorUsername: result.username,
-        actorRole: result.role,
+        actorRole: result.role.code,
         domain: 'auth',
         action: 'register',
         actionLabel: '自助注册',
@@ -191,6 +192,7 @@ export class AuthController {
       accessToken: result.accessToken,
       username: result.username,
       role: result.role,
+      permissions: result.permissions,
       features: result.features,
       mustChangePassword: result.mustChangePassword,
     };
@@ -231,7 +233,7 @@ export class AuthController {
         this.audit.write({
           actorId: actor.userId,
           actorUsername: actor.username,
-          actorRole: actor.role,
+          actorRole: actor.roleCode,
           domain: 'auth',
           action: 'logout',
           actionLabel: '登出',

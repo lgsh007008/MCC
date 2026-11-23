@@ -1,27 +1,29 @@
 'use client';
 
 import { createContext, useContext } from 'react';
-import { hasScope, type Scope, type UserRole } from '@mcc/shared';
+import { hasPermission, type Scope } from '@mcc/shared';
 
-// 角色上下文（design/账号与权限.md §7）：壳在登录态恢复后写入角色，
+// 权限上下文（design/账号与权限.md §7）：壳在登录态恢复后写入有效权限，
 // 页面用它做菜单与入口裁剪；安全边界仍在服务端守卫。
 
-const RoleContext = createContext<UserRole | null>(null);
+const PermissionsContext = createContext<readonly Scope[] | null>(null);
 
-export function RoleProvider({
-  role,
+export function PermissionsProvider({
+  permissions,
   children,
 }: {
-  role: UserRole | null;
+  permissions: readonly Scope[] | null;
   children: React.ReactNode;
 }): React.ReactElement {
-  return <RoleContext.Provider value={role}>{children}</RoleContext.Provider>;
+  return (
+    <PermissionsContext.Provider value={permissions}>{children}</PermissionsContext.Provider>
+  );
 }
 
-export function useRole(): UserRole | null {
-  return useContext(RoleContext);
+export function usePermissions(): readonly Scope[] | null {
+  return useContext(PermissionsContext);
 }
 
 export function useCan(scope: Scope): boolean {
-  return hasScope(useContext(RoleContext), scope);
+  return hasPermission(useContext(PermissionsContext), scope);
 }

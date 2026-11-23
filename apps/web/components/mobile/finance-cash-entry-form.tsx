@@ -20,6 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { MobileField } from '@/components/mobile/field';
 import { MobileActionBar } from '@/components/mobile/mobile-shell';
 import { api } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/api-error';
 import { randomUuid } from '@/lib/uuid';
 
 // 移动端登记 / 编辑资金流水（product/finance.md 移动页；适老化基线）：
@@ -196,7 +197,7 @@ export function MobileCashEntryForm({
     setSaving(true);
     setError(null);
     try {
-      const { response } = entryId
+      const { error: apiError, response } = entryId
         ? await api.PUT('/api/v1/finance/cash-entries/{id}', {
             params: { path: { id: entryId } },
             body: parsed.data,
@@ -206,8 +207,7 @@ export function MobileCashEntryForm({
             headers: { 'Idempotency-Key': randomUuid() },
           });
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '保存失败，请稍后重试');
+        setError(apiErrorMessage(apiError, response.status));
         return;
       }
       await queryClient.invalidateQueries({ queryKey: ['finance-cash-entries'] });

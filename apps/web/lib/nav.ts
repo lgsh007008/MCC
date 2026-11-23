@@ -13,6 +13,7 @@ import {
   ListChecksIcon,
   RulerIcon,
   ScrollTextIcon,
+  ShieldCheckIcon,
   ShoppingCartIcon,
   TruckIcon,
   UserCogIcon,
@@ -20,7 +21,7 @@ import {
   WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { hasScope, type FeatureCode, type Scope, type UserRole } from '@mcc/shared';
+import { hasPermission, type FeatureCode, type Scope } from '@mcc/shared';
 
 // 侧边菜单的静态配置（design/平台布局.md §1.3）：
 // 菜单清单集中在此维护，随 `product/平台布局.md` R-平台布局-001 菜单表更新而更新。
@@ -109,13 +110,14 @@ export const navGroups: NavGroup[] = [
 // 平台机制页面：不占侧边业务分组，入口在顶栏头像下拉（product/平台布局.md 权限可见性）
 export const platformNavItems: NavItem[] = [
   { title: '账号管理', icon: UserCogIcon, href: '/admin/users', scope: 'account:manage', feature: 'account' },
+  { title: '角色管理', icon: ShieldCheckIcon, href: '/admin/roles', scope: 'account:manage', feature: 'account' },
   { title: '审计日志', icon: ScrollTextIcon, href: '/admin/audit-logs', scope: 'audit:view', feature: 'audit' },
 ];
 
-// 按「feature ∩ scope」过滤侧边菜单：功能未开通或角色无 scope 均隐藏；无可见项的分组不渲染。
-// features 为 null 表示尚未取得有效功能（登录 / 刷新响应未到），此时不做功能裁剪。
+// 按「feature ∩ permissions」过滤侧边菜单：功能未开通或角色无 scope 均隐藏；无可见项的分组不渲染。
+// permissions 为 null 表示尚未取得有效权限（登录 / 刷新响应未到），此时不做权限裁剪。
 export function visibleNavGroups(
-  role: UserRole | null,
+  permissions: readonly Scope[] | null,
   features: readonly FeatureCode[] | null = null,
 ): NavGroup[] {
   const featureOn = (feature?: FeatureCode): boolean =>
@@ -124,7 +126,7 @@ export function visibleNavGroups(
     .map((group) => ({
       ...group,
       items: group.items.filter(
-        (item) => (!item.scope || hasScope(role, item.scope)) && featureOn(item.feature),
+        (item) => (!item.scope || hasPermission(permissions, item.scope)) && featureOn(item.feature),
       ),
     }))
     .filter((group) => group.items.length > 0);
@@ -136,6 +138,9 @@ export function featureForPath(pathname: string): FeatureCode | null {
     return 'audit';
   }
   if (pathname.startsWith('/admin/users')) {
+    return 'account';
+  }
+  if (pathname.startsWith('/admin/roles')) {
     return 'account';
   }
   if (pathname.startsWith('/admin/sale-orders')) {
@@ -250,6 +255,9 @@ export function scopeForMobilePath(pathname: string): Scope | null {
 /** 路径 → 所需 scope（前端路由裁剪；服务端守卫仍是最终边界） */
 export function scopeForPath(pathname: string): Scope | null {
   if (pathname === '/admin/users') {
+    return 'account:manage';
+  }
+  if (pathname.startsWith('/admin/roles')) {
     return 'account:manage';
   }
   if (pathname.startsWith('/admin/audit-logs')) {

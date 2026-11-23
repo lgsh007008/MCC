@@ -8,11 +8,14 @@ import { requestContext } from './request-context.js';
 // seed、迁移、平台开通流程必须显式 runWithTenant；全局表访问不需要租户上下文。
 
 // 全局表（无 tenant_id）：不属于任何租户，必须跳过租户过滤（design/租户.md §2）。
+// Role 是混合表：系统 ADMIN 行为全局行（tenant_id 为空），自定义角色按租户隔离；
+// 自动附加 tenant_id 会漏掉系统行，故由 roles.service 显式限定（见 schema.prisma 的角色注释）。
 const GLOBAL_MODELS = new Set([
   'Tenant',
   'Plan',
   'PlanFeature',
   'TenantFeature',
+  'Role',
   'PlatformUser',
   'PlatformRefreshToken',
   'PlatformEventLog',

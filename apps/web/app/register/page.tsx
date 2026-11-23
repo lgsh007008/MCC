@@ -45,7 +45,12 @@ export default function RegisterPage(): React.ReactElement {
         body: parsed.data,
       });
       if (response.ok && data) {
-        authSession.set(data.accessToken, data.features, data.mustChangePassword);
+        authSession.set(data.accessToken, {
+          features: data.features,
+          permissions: data.permissions,
+          role: data.role,
+          mustChangePassword: data.mustChangePassword,
+        });
         const narrow = window.matchMedia('(max-width: 767px)').matches;
         window.location.assign(narrow ? '/m' : '/admin');
         return;

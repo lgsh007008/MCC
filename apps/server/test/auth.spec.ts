@@ -11,7 +11,7 @@ import { API_PREFIX } from '../src/common/api-prefix.js';
 import { loginFailKey } from '../src/modules/auth/auth.constants.js';
 import { PrismaService } from '../src/common/prisma.service.js';
 import { RedisService } from '../src/common/redis.service.js';
-import { scopedClient, TEST_TENANT_ID } from './helpers.js';
+import { scopedClient, TEST_TENANT_ID, testRoleId } from './helpers.js';
 
 // auth 接口关键路径（契约/集成层，技术方案 §10）：
 // 登录成功 / 凭证错误 / 参数校验 / 连续失败锁定 / 刷新与撤销 / 修改密码 / 守卫 401。
@@ -48,6 +48,7 @@ describe('账号与权限接口（契约/集成）', () => {
         phone,
         passwordHash: await hash(password),
         role: 'SALES',
+        roleId: await testRoleId(db, 'SALES'),
       },
     });
   });
@@ -68,7 +69,8 @@ describe('账号与权限接口（契约/集成）', () => {
     });
     expect(res.status).toBe(200);
     expect(res.body.accessToken).toBeTypeOf('string');
-    expect(res.body.role).toBe('SALES');
+    expect(res.body.role.code).toBe('SALES');
+    expect(res.body.permissions).toContain('order:view');
     const cookie = String(res.headers['set-cookie'] ?? '');
     expect(cookie).toContain('mcc_refresh=');
     expect(cookie).toContain('HttpOnly');

@@ -27,6 +27,14 @@ async function main(): Promise<void> {
     if (!tenant) {
       throw new Error('缺少首个租户（先执行 prisma migrate deploy）');
     }
+    // 系统 ADMIN 角色由迁移写入（全局行）；seed 不写死 id，按标记取
+    const systemRole = await prisma.role.findFirst({
+      where: { isSystem: true, code: 'ADMIN', tenantId: null },
+      select: { id: true },
+    });
+    if (!systemRole) {
+      throw new Error('缺少系统 ADMIN 角色（先执行 prisma migrate deploy）');
+    }
 
     for (const account of initialTenantAccounts) {
       const existing = await prisma.user.findFirst({
@@ -54,6 +62,7 @@ async function main(): Promise<void> {
           phone: account.phone,
           passwordHash: await hash(account.password),
           role: 'ADMIN',
+          roleId: systemRole.id,
         },
       });
       console.log(

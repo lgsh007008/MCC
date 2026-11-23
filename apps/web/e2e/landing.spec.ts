@@ -7,7 +7,7 @@ test('落地页：首屏舞台 → 画廊联动 → 调参 → 全屏 → 注册
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   expect(new URL(page.url()).pathname).toBe('/');
-  await expect(page.getByRole('heading', { name: /把包装方案/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /木箱、托盘/ })).toBeVisible();
 
   // 首屏舞台：模板胶囊当场切换，尺寸标注同步
   const heroStage = page.getByTestId('hero-stage');
@@ -58,6 +58,13 @@ test('落地页：首屏舞台 → 画廊联动 → 调参 → 全屏 → 注册
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 
+  // 木箱演示：切到木箱后，内长 / 内宽 / 内高与构件清单同步
+  await demo.getByRole('tab', { name: '木箱' }).click();
+  await expect(demo.getByText(/内 1200 × 800 × 900 mm/).first()).toBeVisible();
+  await demo.getByLabel('内高').fill('1000');
+  await expect(demo.getByTestId('demo-bom')).toContainText('构件清单');
+  await expect(demo.getByTestId('demo-bom').locator('tbody tr').first()).toBeVisible();
+
   // 注册入口
   await page.getByRole('link', { name: '免费注册', exact: true }).first().click();
   await expect(page).toHaveURL(/\/register$/);
@@ -66,7 +73,7 @@ test('落地页：首屏舞台 → 画廊联动 → 调参 → 全屏 → 注册
 test('落地页：手机端底部 CTA、首屏看 3D、工作台与无横向滚动', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /把包装方案/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /木箱、托盘/ })).toBeVisible();
 
   // 手机端固定注册条
   await expect(page.getByRole('link', { name: '免费注册企业' })).toBeVisible();
@@ -108,8 +115,8 @@ test('落地页：减弱动效时舞台不自动旋转，内容直接可见', as
   await page.goto('/');
 
   await expect(page.getByTestId('hero-stage')).toHaveAttribute('data-auto-rotate', 'false');
-  await expect(page.getByRole('heading', { name: /把包装方案/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /木箱、托盘/ })).toBeVisible();
 
   await page.locator('#features').scrollIntoViewIfNeeded();
-  await expect(page.getByRole('heading', { name: /围绕木质包装/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /已经上线的/ })).toBeVisible();
 });

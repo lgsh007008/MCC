@@ -1,8 +1,8 @@
 ﻿import { Injectable, Logger } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '@mcc/db';
-import type { ChangePasswordInput, LoginInput, RegisterInput, UserRole } from '@mcc/shared';
-import { isUserRole } from '@mcc/shared';
+import type { ChangePasswordInput, LoginInput, RegisterInput, RoleSummary, Scope } from '@mcc/shared';
+import { SYSTEM_ROLE_ID } from '@mcc/shared';
 import { hash as hashPassword, verify as verifyPassword } from '@node-rs/argon2';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
 import { problem } from '../../common/http-problem.js';
@@ -19,6 +19,7 @@ import {
   REFRESH_SESSION_TTL_DAYS,
   TENANT_TOKEN_AUDIENCE,
 } from './auth.constants.js';
+import { RolesService } from './roles.service.js';
 
 export interface LoginResult {
   userId: string;
@@ -28,7 +29,8 @@ export interface LoginResult {
   refreshToken: string;
   rememberMe: boolean;
   username: string;
-  role: UserRole;
+  role: RoleSummary;
+  permissions: Scope[];
   mustChangePassword: boolean;
   // 有效功能（套餐 ∪ 覆盖）：前端菜单按 feature ∩ scope 裁剪（design/账号与权限.md §7）
   features: string[];
@@ -38,8 +40,16 @@ export interface LogoutResult {
   userId: string;
   tenantId: string;
   username: string;
-  role: UserRole;
+  roleCode: string;
 }
+
+type SessionUser = {
+  id: string;
+  username: string;
+  roleId: string;
+  permissionEpoch: number;
+  mustChangePassword: boolean;
+};
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
@@ -52,6 +62,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly tenants: TenantService,
+    private readonly roles: RolesService,
   ) {}
 
   // 登录：手机号反查用户与租户（未知手机号 / 停用租户 / 凭证错误统一提示）
@@ -89,7 +100,7 @@ export class AuthService {
 
   // 自助注册（R-账号与权限-005 / design/账号与权限.md §9）：
   // 反枚举 → tenant 开通标准版租户 → 本租户作用域内建首管理员 → 复用登录签发会话。
-  // 首管理员创建失败时把新租户置为停用，避免留下启用但无管理员的租户。
+  // 首管理员指向系统 ADMIN，不 seed 自定义角色；创建失败时把新租户置为停用。
   async register(input: RegisterInput): Promise<LoginResult> {
     this.assertRegistrationOpen();
 
@@ -100,12 +111,7 @@ export class AuthService {
     const passwordHash = await hashPassword(input.password);
     const tenant = await this.tenants.createSelfRegistered(input.companyName);
 
-    let user: {
-      id: string;
-      username: string;
-      role: UserRole;
-      mustChangePassword: boolean;
-    };
+    let user: SessionUser;
     try {
       user = await runWithTenant(tenant.id, async () => {
         return this.prisma.client.user.create({
@@ -116,13 +122,15 @@ export class AuthService {
             phoneVerifiedAt: null,
             passwordHash,
             role: 'ADMIN',
+            roleId: SYSTEM_ROLE_ID,
             status: 'ACTIVE',
             mustChangePassword: false,
           },
           select: {
             id: true,
             username: true,
-            role: true,
+            roleId: true,
+            permissionEpoch: true,
             mustChangePassword: true,
           },
         });
@@ -143,12 +151,20 @@ export class AuthService {
     return this.issueSession(user, tenant, input.rememberMe);
   }
 
-  // 登录与自助注册共用的会话签发：刷新令牌（前缀带租户 id）+ 有效功能 + 访问令牌。
+  // 登录与自助注册共用的会话签发：刷新令牌（前缀带租户 id）+ 有效角色 / 功能 + 访问令牌。
   private async issueSession(
-    user: { id: string; username: string; role: UserRole; mustChangePassword: boolean },
+    user: SessionUser,
     tenant: TenantSummary,
     rememberMe: boolean,
   ): Promise<LoginResult> {
+    const effective = await this.roles.resolveEffectiveRole(tenant.id, user.roleId);
+    if (!effective) {
+      throw problem(401, 'ROLE_INVALID', '当前角色不存在，请联系管理员');
+    }
+    if (!effective.isActive) {
+      throw problem(403, 'ROLE_INACTIVE', '当前角色已停用，请联系管理员');
+    }
+
     const ttlDays = rememberMe ? REFRESH_REMEMBER_TTL_DAYS : REFRESH_SESSION_TTL_DAYS;
     const refreshToken = `${tenant.id}.${randomBytes(32).toString('base64url')}`;
     await runWithTenant(tenant.id, async () => {
@@ -169,11 +185,12 @@ export class AuthService {
       userId: user.id,
       tenantId: tenant.id,
       tenantCode: tenant.code,
-      accessToken: this.signAccessToken(user, tenant),
+      accessToken: this.signAccessToken(user, tenant, effective.role),
       refreshToken,
       rememberMe,
       username: user.username,
-      role: user.role,
+      role: effective.role,
+      permissions: effective.permissions,
       mustChangePassword: user.mustChangePassword,
       features,
     };
@@ -190,7 +207,13 @@ export class AuthService {
   // 刷新：按令牌前缀定位租户 → 校验租户启用与 epoch → 校验刷新令牌与账号状态 → 签发新访问令牌。
   async refresh(
     refreshToken: string | undefined,
-  ): Promise<{ accessToken: string; features: string[]; mustChangePassword: boolean }> {
+  ): Promise<{
+    accessToken: string;
+    role: RoleSummary;
+    permissions: Scope[];
+    features: string[];
+    mustChangePassword: boolean;
+  }> {
     if (!refreshToken) {
       throw problem(401, 'TOKEN_MISSING', '缺少刷新令牌');
     }
@@ -220,8 +243,19 @@ export class AuthService {
     ) {
       throw problem(401, 'TOKEN_INVALID', '刷新令牌无效或已过期');
     }
+
+    const effective = await this.roles.resolveEffectiveRole(tenant.id, record.user.roleId);
+    if (!effective) {
+      throw problem(401, 'TOKEN_INVALID', '刷新令牌无效或已过期');
+    }
+    if (!effective.isActive) {
+      throw problem(403, 'ROLE_INACTIVE', '当前角色已停用，请联系管理员');
+    }
+
     return {
-      accessToken: this.signAccessToken(record.user, tenant),
+      accessToken: this.signAccessToken(record.user, tenant, effective.role),
+      role: effective.role,
+      permissions: effective.permissions,
       features: await this.tenants.getEffectiveFeatures(tenant.id),
       mustChangePassword: record.user.mustChangePassword,
     };
@@ -239,7 +273,7 @@ export class AuthService {
     const record = await runWithTenant(tenantId, async () => {
       return this.prisma.client.refreshToken.findFirst({
         where: { tokenHash: sha256(refreshToken) },
-        include: { user: true },
+        include: { user: { include: { roleRecord: { select: { code: true } } } } },
       });
     });
     await runWithTenant(tenantId, async () => {
@@ -255,7 +289,7 @@ export class AuthService {
       userId: record.user.id,
       tenantId,
       username: record.user.username,
-      role: record.user.role,
+      roleCode: record.user.roleRecord.code,
     };
   }
 
@@ -284,7 +318,7 @@ export class AuthService {
   }
 
   // 访问令牌校验（鉴权守卫经此消费，design/账号与权限.md §6）：
-  // 受众必须为 web；载荷必须携带租户与 epoch，否则视为无效。
+  // 受众必须为 web；载荷必须携带租户、角色与 epoch，否则视为无效。
   verifyAccessToken(token: string | undefined): AuthUser {
     if (!token) {
       throw problem(401, 'UNAUTHORIZED', '未登录');
@@ -294,26 +328,32 @@ export class AuthService {
         audience: TENANT_TOKEN_AUDIENCE,
       }) as JwtPayload & {
         username?: string;
-        role?: string;
+        roleId?: string;
+        roleCode?: string;
         tenantId?: string;
         tenantEpoch?: number;
+        permissionEpoch?: number;
         mustChangePassword?: boolean;
       };
       if (
         !payload.sub ||
         typeof payload.username !== 'string' ||
-        !isUserRole(payload.role) ||
+        typeof payload.roleId !== 'string' ||
+        typeof payload.roleCode !== 'string' ||
         typeof payload.tenantId !== 'string' ||
-        typeof payload.tenantEpoch !== 'number'
+        typeof payload.tenantEpoch !== 'number' ||
+        typeof payload.permissionEpoch !== 'number'
       ) {
         throw problem(401, 'TOKEN_INVALID', '访问令牌无效');
       }
       return {
         userId: payload.sub,
         username: payload.username,
-        role: payload.role,
+        roleId: payload.roleId,
+        roleCode: payload.roleCode,
         tenantId: payload.tenantId,
         tenantEpoch: payload.tenantEpoch,
+        permissionEpoch: payload.permissionEpoch,
         mustChangePassword: payload.mustChangePassword === true,
       };
     } catch {
@@ -321,16 +361,38 @@ export class AuthService {
     }
   }
 
+  // 每次请求校验账号当前状态：改角色递增 permissionEpoch 后，旧访问令牌立即失效；
+  // 停用 / 软删同样即时拒绝（design/账号与权限.md §4）。
+  async assertAccessCurrent(user: AuthUser): Promise<void> {
+    const current = await runWithTenant(user.tenantId, async () =>
+      this.prisma.client.user.findFirst({
+        where: { id: user.userId, deletedAt: null },
+        select: { status: true, roleId: true, permissionEpoch: true },
+      }),
+    );
+    if (
+      !current ||
+      current.status !== 'ACTIVE' ||
+      current.roleId !== user.roleId ||
+      current.permissionEpoch !== user.permissionEpoch
+    ) {
+      throw problem(401, 'TOKEN_INVALID', '登录状态已失效，请重新登录');
+    }
+  }
+
   private signAccessToken(
-    user: { id: string; username: string; role: UserRole; mustChangePassword: boolean },
+    user: SessionUser,
     tenant: TenantSummary,
+    role: RoleSummary,
   ): string {
     return jwt.sign(
       {
         username: user.username,
-        role: user.role,
+        roleId: role.id,
+        roleCode: role.code,
         tenantId: tenant.id,
         tenantEpoch: tenant.sessionEpoch,
+        permissionEpoch: user.permissionEpoch,
         mustChangePassword: user.mustChangePassword,
       },
       this.jwtSecret(),

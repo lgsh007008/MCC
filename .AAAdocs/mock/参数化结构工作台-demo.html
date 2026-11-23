@@ -50,19 +50,18 @@ svg{display:block}
 
 /* ===== 壳 ===== */
 #shell{display:flex;height:100vh;min-height:0;background:var(--shell);overflow:hidden;min-width:0}
-.fake-sidebar{display:none;width:200px;flex:0 0 200px;flex-direction:column;background:var(--shell);border-right:1px solid var(--line);padding:10px 8px;overflow:hidden}
-body.chrome .fake-sidebar{display:flex}
-.fs-brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;padding:4px 6px 14px;color:var(--ink);white-space:nowrap}
+.fake-sidebar{display:flex;width:56px;flex:0 0 56px;flex-direction:column;background:var(--shell);border-right:1px solid var(--line);padding:10px 6px;overflow:hidden}
+.fs-brand{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:13px;padding:4px 0 12px;color:var(--ink);white-space:nowrap}
+.fs-brand>span{display:none}
 .fs-logo{width:22px;height:22px;border-radius:6px;background:var(--primary);color:#fff;display:grid;place-items:center;font-size:11px;flex:0 0 auto}
-.fs-group{font-size:10.5px;color:var(--ink-3);padding:10px 8px 5px;letter-spacing:.4px}
-.fs-item{height:30px;display:flex;align-items:center;gap:8px;padding:0 9px;border-radius:6px;color:var(--ink-2);font-size:12.5px;margin-bottom:2px;white-space:nowrap;cursor:default}
+.fs-group{display:none;font-size:10.5px;color:var(--ink-3);padding:10px 8px 5px;letter-spacing:.4px}
+.fs-item{height:30px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0;border-radius:6px;color:var(--ink-2);font-size:0;margin-bottom:2px;white-space:nowrap;cursor:default}
 .fs-item::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.38;flex:0 0 auto}
 .fs-item.on{background:var(--primary-soft);color:var(--primary);font-weight:600}
 .fs-item.on::before{opacity:1;background:var(--primary)}
-.fs-foot{margin-top:auto;font-size:11px;color:var(--ink-3);padding:8px 6px;line-height:1.6;border-top:1px solid var(--line)}
+.fs-foot{display:none;margin-top:auto;font-size:11px;color:var(--ink-3);padding:8px 6px;line-height:1.6;border-top:1px solid var(--line)}
 .app-col{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;background:var(--shell)}
-.fake-tabs{display:none;height:44px;flex:0 0 44px;align-items:center;gap:4px;padding:0 10px;background:var(--shell);border-bottom:1px solid var(--line)}
-body.chrome .fake-tabs{display:flex}
+.fake-tabs{display:flex;height:44px;flex:0 0 44px;align-items:center;gap:4px;padding:0 10px;background:var(--shell);border-bottom:1px solid var(--line)}
 .ftab{height:28px;display:inline-flex;align-items:center;padding:0 10px;border-radius:6px;font-size:12px;color:var(--ink-2)}
 .ftab.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(40,35,25,.06)}
 .ftab-sp{flex:1}
@@ -242,7 +241,7 @@ body.chrome .fake-tabs{display:flex}
 .tpl-card .tpl-tag{position:absolute;right:8px;top:8px;font-size:9.5px;padding:2px 5px;border-radius:4px;background:var(--primary-soft);color:var(--primary);font-weight:600}
 
 /* ===== 右栏 ===== */
-.right-panel{width:320px;flex:0 0 320px;border-left:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0;overflow:hidden;transition:width .18s ease,flex-basis .18s ease;position:relative}
+.right-panel{width:520px;flex:0 0 520px;border-left:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0;overflow:hidden;transition:width .18s ease,flex-basis .18s ease;position:relative}
 .right-panel.collapsed{width:0;flex-basis:0;border-left:0}
 .rp-resize{position:absolute;left:0;top:0;bottom:0;width:5px;cursor:col-resize;z-index:20}
 .rp-resize:hover,.rp-resize.dragging{background:color-mix(in oklab,var(--primary) 28%,transparent)}
@@ -264,6 +263,13 @@ body.chrome .fake-tabs{display:flex}
 .rp-subtab:hover{background:var(--surface);color:var(--ink)}
 .rp-subtab.on{background:var(--surface);color:var(--primary);font-weight:600;box-shadow:0 1px 2px rgba(40,35,25,.08)}
 .rp-body{flex:1;overflow-y:auto;padding:12px 12px 24px;min-height:0}
+.rp-sp{flex:1;min-width:4px}
+.rp-wide{color:var(--ink-3);font-size:10.5px;padding:0 7px}
+.rp-wide.on{background:var(--primary-soft);color:var(--primary);font-weight:600;border-bottom-color:transparent}
+.rp-body.has-table{padding:0;display:flex;flex-direction:column;overflow:hidden}
+.rp-body.has-table .formula-bar{flex:0 0 38px}
+.rp-body.has-table .table-wrap{flex:1;min-height:0;height:auto}
+.rp-body.has-table .bom-summary{flex:0 0 auto}
 .panel-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:var(--ink-2);margin:2px 0 8px}
 .panel-title .sub{font-size:10.5px;color:var(--ink-3);font-weight:400}
 .card{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:10px;margin-bottom:10px}
@@ -342,6 +348,13 @@ table.grid .row-actions button:hover{background:var(--danger-soft);color:var(--d
 .cut-row .bar i:nth-child(3n){background:#6fae87}
 .cut-row .pct{width:44px;text-align:right;font-family:var(--mono);color:var(--ink-3);flex:0 0 auto}
 .empty-mini{padding:22px 12px;text-align:center;color:var(--ink-3);font-size:11.5px;line-height:1.7}
+.tpl-card.free{border-style:dashed;border-color:#c9bda6;background:linear-gradient(180deg,#fffdf8,#fbf7ee)}
+.tpl-card.free .tpl-thumb{background:#fff8e9}
+.tpl-card.free .tpl-tag{background:#f3ead7;color:#8a6a2f}
+body.welcome .left-panel,body.welcome .right-panel,body.welcome .tool-rail{display:none!important}
+body.welcome #focusBtn{display:none!important}
+body.welcome .viewbar{display:none!important}
+body.welcome .canvas-badge,body.welcome .canvas-hint{display:none!important}
 
 /* ===== 弹窗 / Toast ===== */
 [hidden]{display:none !important}
@@ -365,6 +378,36 @@ table.grid .row-actions button:hover{background:var(--danger-soft);color:var(--d
 .rule-diff{font-size:11px;line-height:1.7;color:var(--ink-2)}
 .rule-diff b{color:var(--ink)}
 .rule-empty{color:var(--ink-3);font-size:11px;line-height:1.7;padding:8px 0}
+
+/* ===== ED-03 国标知识包审计 ===== */
+.audit-body{flex:1;min-height:0;display:grid;grid-template-columns:270px minmax(0,1fr) 310px;background:var(--shell)}
+.audit-left,.audit-right{min-height:0;overflow:auto;border-right:1px solid var(--line);padding:12px;background:var(--surface)}
+.audit-right{border-right:0;background:var(--shell)}
+.audit-center{min-height:0;overflow:auto;padding:12px;background:var(--shell)}
+.audit-table-wrap{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:calc(100vh - 190px)}
+.audit-table{width:100%;border-collapse:collapse;font-size:11px;min-width:480px}
+.audit-table th{position:sticky;top:0;z-index:2;background:var(--table-head);color:var(--ink-2);font-weight:600;text-align:left;padding:8px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
+.audit-table td{padding:7px;border-bottom:1px solid var(--line-soft);vertical-align:top;color:var(--ink)}
+.audit-table tr:hover td{background:var(--table-row)}
+.audit-table tr.on td{background:var(--primary-soft)}
+.audit-table tr.skip{opacity:.58}
+.audit-table td.num{text-align:right;font-family:var(--mono);font-size:10.5px;white-space:nowrap}
+.audit-table .std-reason{font-size:10px;color:var(--ink-3);line-height:1.5;white-space:normal;min-width:0;word-break:break-word}
+.audit-table .std-source{font-size:9.5px;color:var(--ink-3);white-space:normal;min-width:0}
+.audit-table .std-check{width:28px;text-align:center}
+.audit-table input[type=checkbox]{width:14px;height:14px;accent-color:var(--primary);cursor:pointer}
+.audit-summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.audit-summary .sp{flex:1}
+.std-select{height:28px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:11px;padding:0 8px;color:var(--ink);max-width:280px}
+.audit-pack-title{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.audit-pack-title b{font-size:12px;color:var(--ink)}
+.audit-warn{font-size:10.5px;line-height:1.6;color:#8a5a00;background:var(--warn-soft);border:1px solid #f0d49b;border-radius:6px;padding:7px;margin-bottom:6px}
+.audit-stock-line{display:flex;justify-content:space-between;gap:8px;font-size:10.5px;padding:5px 0;border-bottom:1px solid var(--line-soft);line-height:1.45}
+.audit-stock-line:last-child{border-bottom:0}
+.audit-stock-line b{font-family:var(--mono);color:var(--ink);white-space:nowrap}
+.audit-mini-note{font-size:10px;color:var(--ink-3);line-height:1.55;margin-top:6px}
+@media (max-width:1180px){.audit-body{grid-template-columns:225px minmax(0,1fr) 270px}}
+@media (max-width:900px){.audit-body{grid-template-columns:minmax(0,1fr)}.audit-left,.audit-right{display:none}}
 .free-steps{display:flex;align-items:center;gap:4px;margin-bottom:10px}
 .free-step{flex:1;min-width:0;height:26px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:11px;color:var(--ink-3);display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
 .free-step i{font-style:normal;font-family:var(--mono);font-size:9.5px;width:14px;height:14px;border-radius:50%;background:var(--table-head);color:var(--ink-3);display:grid;place-items:center}
@@ -443,8 +486,8 @@ table.grid .row-actions button:hover{background:var(--danger-soft);color:var(--d
   .doc-title-input{width:200px}
 }
 @media(max-width:1100px){
-  .left-panel{width:260px;flex-basis:260px}
-  .right-panel{width:280px;flex-basis:280px}
+  .left-panel{width:240px;flex-basis:240px}
+  .right-panel{width:400px;flex-basis:400px}
   .rp-resize{display:none}
   .doc-title-input{width:170px}
   .tb-right .btn{padding:0 9px}
@@ -467,8 +510,9 @@ table.grid .row-actions button:hover{background:var(--danger-soft);color:var(--d
   .canvas-box{padding:6px}
   .viewbar{padding:0 6px}
   .bottom-panel{flex-basis:210px}
-  .fake-sidebar{display:none!important}
-  .fake-tabs{display:none!important}
+  .rp-wide{display:none}
+  .fake-tabs{height:40px;flex-basis:40px;padding:0 7px}
+  .ftab{padding:0 7px;font-size:11px}
 }
 @media(max-width:640px){
   .badge{display:none}
@@ -482,17 +526,17 @@ table.grid .row-actions button:hover{background:var(--danger-soft);color:var(--d
 <body>
 <div id="shell">
   <aside class="fake-sidebar">
-    <div class="fs-brand"><div class="fs-logo">M</div><span>梅好木业 · MCC</span></div>
+    <div class="fs-brand" title="万木 · MCC"><div class="fs-logo">万</div><span>万木 · MCC</span></div>
     <div class="fs-group">业务</div>
-    <div class="fs-item">销售单</div>
-    <div class="fs-item">客户档案</div>
+    <div class="fs-item" title="销售单">销售单</div>
+    <div class="fs-item" title="客户档案">客户档案</div>
     <div class="fs-group">生产</div>
-    <div class="fs-item">生产批次</div>
-    <div class="fs-item">原木领用</div>
-    <div class="fs-item">库存</div>
+    <div class="fs-item" title="生产批次">生产批次</div>
+    <div class="fs-item" title="原木领用">原木领用</div>
+    <div class="fs-item" title="库存">库存</div>
     <div class="fs-group">设计</div>
-    <div class="fs-item on">包装设计</div>
-    <div class="fs-item">参数化结构</div>
+    <div class="fs-item on" title="包装设计">包装设计</div>
+    <div class="fs-item" title="参数化结构">参数化结构</div>
     <div class="fs-foot">Demo · 参数化结构工作台<br>数据仅保存在本机</div>
   </aside>
   <div class="app-col">
@@ -515,13 +559,12 @@ table.grid .row-actions button:hover{background:var(--danger-soft);color:var(--d
         </div>
         <div class="lp-mini" id="leftMini">
           <span id="leftMiniIcon"></span>
-          <div class="vertical">单元参数</div>
+          <div class="vertical">目录</div>
         </div>
       </aside>
       <div class="main-area">
         <header class="topbar">
           <div class="tb-left">
-            <button class="icon-btn" id="chromeBtn" title="显示/隐藏平台壳"></button>
             <input class="doc-title-input" id="docTitle" value="未命名结构" spellcheck="false">
             <span class="badge gray" id="docTemplateBadge">未选择模板</span>
             <span class="save-state" id="saveState"><span class="dot"></span><span class="txt">未保存</span></span>
@@ -574,18 +617,6 @@ table.grid .row-actions button:hover{background:var(--danger-soft);color:var(--d
               <div class="empty-state" id="emptyState"></div>
             </div>
             <aside class="tool-rail" id="rightRail" aria-label="工具条"></aside>
-            <div class="bottom-launcher" id="bottomLauncher" aria-label="底部明细入口"></div>
-          </div>
-          <div class="bottom-panel" id="bottomPanel">
-            <button class="bp-handle" id="bottomHandle" title="收起底栏" aria-label="收起底栏"></button>
-            <div class="bp-tabs" id="bottomTabs">
-              <button class="bp-tab on" data-bp="parts">构件表</button>
-              <button class="bp-tab" data-bp="bom">BOM</button>
-              <button class="bp-tab" data-bp="cut">开料</button>
-              <button class="bp-tab bp-more" id="bottomMoreBtn">更多</button>
-              <span class="bp-sp"></span>
-            </div>
-            <div class="bp-body" id="bottomBody"></div>
           </div>
         </div>
         <aside id="rightPanel" class="right-panel">
@@ -593,11 +624,14 @@ table.grid .row-actions button:hover{background:var(--danger-soft);color:var(--d
         <div class="rp-resize" id="rightResize" title="拖拽调整右栏宽度，双击收起"></div>
         <div class="rp-expanded">
           <div class="rp-tabs" id="rightTabs">
-            <button class="rp-tab on" data-rp="scheme">方案</button>
-            <button class="rp-tab" data-rp="part">构件</button>
-            <button class="rp-tab" data-rp="check">校验</button>
-            <button class="rp-tab" data-rp="version">版本</button>
-            <button class="rp-tab rp-more" id="rightMoreBtn">更多</button>
+            <button class="rp-tab on" data-rp="params">参数</button>
+            <button class="rp-tab" data-rp="parts">构件</button>
+            <button class="rp-tab" data-rp="bom">料单</button>
+            <button class="rp-tab" data-rp="rules">规则</button>
+            <button class="rp-tab" data-rp="check">检查</button>
+            <button class="rp-tab" data-rp="output">输出</button>
+            <span class="rp-sp"></span>
+            <button class="rp-tab rp-wide" id="rightWideBtn" title="宽表模式：收起左栏，放大工具面板">宽屏</button>
           </div>
           <div class="rp-subtabs" id="rightSubTabs" hidden></div>
           <div class="rp-body scroll-area" id="rightBody"></div>
@@ -609,6 +643,7 @@ table.grid .row-actions button:hover{background:var(--danger-soft);color:var(--d
   </div>
 </div>
 <div id="ruleLibrary" class="rule-overlay" hidden></div>
+<div id="stdAudit" class="rule-overlay" hidden></div>
 <div class="toast-host" id="toastHost"></div>
 <div id="dialogHost"></div>
 
@@ -2369,7 +2404,8 @@ function buildGeometry(instance, parts, env) {
       const y = blockH + rt / 2;
       distPositions(W, Math.max(1, rw), qty).forEach(z => add(part, rl, rw, rt, L / 2, y, z));
     } else if (role === 'DUNNAGE') {
-      const y = runnerH + rt / 2;
+      /* 垫木叠在墩块与滑木之上，不能漏掉墩块层高 */
+      const y = blockH + runnerH + rt / 2;
       distPositions(L, Math.max(1, rl), qty).forEach(x => add(part, rl, rw, rt, x, y, W / 2));
     } else if (role === 'BLOCK') {
       gridPositions(L, W, rl, rw, qty).forEach(p => add(part, rl, rw, rt, p.x, rt / 2, p.z));
@@ -2417,7 +2453,11 @@ function buildGeometry(instance, parts, env) {
         const minX = pc.x - pc.l / 2, maxX = pc.x + pc.l / 2;
         const minY = pc.y - pc.h / 2, maxY = pc.y + pc.h / 2;
         const minZ = pc.z - pc.w / 2, maxZ = pc.z + pc.w / 2;
-        if (part.attach === '底座' && near(minY, 0)) touches = true;
+        if (part.attach === '底座') {
+          if (near(minY, 0)) touches = true;
+          if (['RUNNER', 'STRINGER'].includes(part.role) && blockH > 0 && near(minY, blockH)) touches = true;
+          if (part.role === 'DUNNAGE' && near(minY, blockH + (runner ? runnerH : 0))) touches = true;
+        }
         if (part.attach === '底板上' && near(minY, baseTop + bottomH)) touches = true;
         if (part.attach === '盖板下' && near(maxY, H - topH)) touches = true;
         if (part.attach === '侧板' && (near(minZ, sideT) || near(maxZ, W - sideT))) touches = true;
@@ -2740,11 +2780,11 @@ const state = {
   templates: [], myTemplates: [], instance: null,
   selectedTemplateId: null, selectedPartId: null,
   mode: 'standard', view: '3d', view2d: 'iso',
-  rightTab: 'scheme', bottomTab: 'parts', leftView: 'tree',
-  chrome: false, dirty: false,
+  rightTab: 'params', rightSub: {}, rightWide: false, leftBeforeWide: true, bottomTab: 'parts', leftView: 'tree',
+  dirty: false,
   undo: [], redo: [],
   formula: { partId: null, field: null },
-  panel: { left: true, right: true, bottom: true },
+  panel: { left: false, right: true, bottom: true },
   collapsedCats: {},
   derived: null,
   schemeCache: null,
@@ -2758,11 +2798,15 @@ const state = {
   ruleDirty: false,
   rulePreviewResult: null,
   ruleLibraryOpen: false,
+  stdAudit: null,
+  stdAuditPackId: null,
+  stdAuditOpen: false,
+  stock: [],
   templateRuleVersions: {},
   freeBuild: false,
   freeZone: 'bottom',
   freeStep: null,
-  rightWidth: 320,
+  rightWidth: 520,
   bottomHeight: 320,
   zoom: 1
 };
@@ -2811,7 +2855,8 @@ function loadLayout() {
     const l = JSON.parse(raw);
     if (typeof l.rightOpen === 'boolean') state.panel.right = l.rightOpen;
     if (typeof l.bottomOpen === 'boolean') state.panel.bottom = l.bottomOpen;
-    state.rightWidth = clamp(num(l.rightWidth, 320), 280, 520);
+    if (typeof l.rightWide === 'boolean') state.rightWide = l.rightWide;
+    state.rightWidth = clamp(num(l.rightWidth, 520), 420, 800);
     state.bottomHeight = clamp(num(l.bottomHeight, 320), 160, 520);
   } catch (e) {}
 }
@@ -2820,6 +2865,7 @@ function saveLayout() {
     localStorage.setItem(LAYOUT_STORE, JSON.stringify({
       rightOpen: state.panel.right,
       bottomOpen: state.panel.bottom,
+      rightWide: state.rightWide,
       rightWidth: state.rightWidth,
       bottomHeight: state.bottomHeight
     }));
@@ -2930,35 +2976,25 @@ function markDirty() {
 function scheduleDerive() {
   recompute();
   renderTopbar();
-  if (state.rightTab !== 'part') renderRight();
-  renderBottom();
+  renderToolPanel();
   renderCanvas();
 }
 
 /* ================= 图标初始化 / 通用选择器 ================= */
 function initStaticIcons() {
   const set = (id, name) => { const el = document.getElementById(id); if (el) el.innerHTML = icon(name); };
-  set('chromeBtn', 'panelLeft'); set('leftCollapseBtn', 'chevronsLeft'); set('leftBackBtn', 'arrowLeft');
+  set('leftCollapseBtn', 'chevronsLeft'); set('leftBackBtn', 'arrowLeft');
   set('leftMiniIcon', 'chevronsRight');
   set('undoBtn', 'undo'); set('redoBtn', 'redo'); set('moreBtn', 'more');
-  set('bottomHandle', 'chevronsDown'); set('rightCollapseBtn', 'chevronsRight');
-  const rpIcons = { scheme: 'file', part: 'cube', check: 'shield', version: 'history' };
+  set('rightCollapseBtn', 'chevronsRight');
+  const rpIcons = { params: 'scale', parts: 'cube', bom: 'sheet', rules: 'inspect', check: 'shield', output: 'chart' };
   $$('#rightTabs .rp-tab[data-rp]').forEach(b => {
     if (!b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', icon(rpIcons[b.dataset.rp] || 'file'));
   });
-  const bpIcons = { parts: 'table', bom: 'sheet', cut: 'scissors' };
-  $$('#bottomTabs .bp-tab[data-bp]').forEach(b => {
-    if (!b.querySelector('.ic')) b.insertAdjacentHTML('afterbegin', icon(bpIcons[b.dataset.bp] || 'table'));
-  });
   const rail = $('#rightRail');
   if (rail) {
-    const tools = [['scheme', '方案', 'file'], ['part', '构件', 'cube'], ['check', '校验', 'shield'], ['version', '版本', 'history']];
+    const tools = [['params', '参数', 'scale'], ['parts', '构件', 'cube'], ['bom', '料单', 'sheet'], ['rules', '规则', 'inspect'], ['check', '检查', 'shield'], ['output', '输出', 'chart']];
     rail.innerHTML = `<div class="rail-card">${tools.map(([k, l, i]) => `<button data-rail="${k}" aria-label="${l}" title="${l}">${icon(i)}</button>`).join('')}</div>`;
-  }
-  const launcher = $('#bottomLauncher');
-  if (launcher) {
-    const tabs = [['parts', '构件表', 'table'], ['bom', 'BOM', 'sheet'], ['cut', '开料', 'scissors']];
-    launcher.innerHTML = `<div class="rail-card">${tabs.map(([k, l, i]) => `<button data-rail-bottom="${k}" aria-label="打开${l}" title="${l}">${icon(i)}</button>`).join('')}</div>`;
   }
 }
 let activeSelectMenu = null;
@@ -3011,11 +3047,11 @@ function openMenu(anchor, items) {
 
 /* ================= 渲染总入口 ================= */
 function renderAll() {
+  document.body.classList.toggle('welcome', !state.instance);
   renderTopbar();
   renderLeft();
   renderEmpty();
-  renderRight();
-  renderBottom();
+  renderToolPanel();
   renderCanvas();
 }
 function renderTopbar() {
@@ -3047,40 +3083,26 @@ function renderTopbar() {
   if (exportBtn) exportBtn.disabled = !state.instance;
 }
 
-/* ================= 左栏 ================= */
+/* ================= 左栏：只负责目录 ================= */
 let lastLeftKey = null;
 function renderLeft() {
   const lp = $('#leftPanel');
   if (!lp) return;
   lp.classList.toggle('collapsed', !state.panel.left);
-  const hasInstance = !!state.instance;
-  const showFree = hasInstance && state.freeBuild;
-  const showParams = hasInstance && state.leftView === 'params';
   const back = $('#leftBackBtn');
-  if (back) back.style.display = (showParams || showFree) ? 'grid' : 'none';
+  if (back) back.style.display = 'none';
   const typeIc = $('#lpTypeIcon');
-  if (typeIc) {
-    if (showParams || showFree) {
-      typeIc.style.display = 'grid';
-      typeIc.innerHTML = icon(state.instance && state.instance.category === 'pallet' ? 'pallet' : 'box');
-    } else {
-      typeIc.style.display = 'none';
-      typeIc.innerHTML = '';
-    }
-  }
-  $('#lpTitle').textContent = showFree
-    ? (state.instance.name || '自由搭建')
-    : (showParams ? (getTemplate()?.name || state.instance.name || '参数') : '目录');
+  if (typeIc) { typeIc.style.display = 'none'; typeIc.innerHTML = ''; }
+  const title = $('#lpTitle');
+  if (title) title.textContent = '目录';
   const body = $('#leftBody');
   if (!body) return;
-  const key = showFree ? 'free' : showParams ? 'params' : 'list';
-  body.innerHTML = showFree ? freeBuildHtml() : (showParams ? leftParamsHtml() : leftTreeHtml());
-  if (key !== lastLeftKey) {
-    body.classList.remove('lp-anim-list', 'lp-anim-params');
-    void body.offsetWidth;
-    body.classList.add(key === 'list' ? 'lp-anim-list' : 'lp-anim-params');
+  body.innerHTML = leftTreeHtml();
+  if (lastLeftKey !== 'list') {
+    body.classList.remove('lp-anim-params');
+    body.classList.add('lp-anim-list');
     body.scrollTop = 0;
-    lastLeftKey = key;
+    lastLeftKey = 'list';
   }
 }
 function thumbSvg(t) {
@@ -3147,6 +3169,11 @@ function leftTreeHtml() {
       <span class="cat-name">规则库</span>
       <span class="cat-meta">v${getRuleSet() ? getRuleSet().published.version : 1}</span>
     </button>
+    <button class="cat-item" data-act="std-audit">
+      <span class="tiny-dot" style="background:#c9b28a"></span>
+      <span class="cat-name">国标知识包</span>
+      <span class="cat-meta">三色审计</span>
+    </button>
     <div class="hint">按货重与装配策略推荐滑木、板厚、墩块规格；发布后新方案按新版本冻结。</div>
   </div>
   <div class="lp-note">系统模板来自木箱 / 托盘工程工具与 ERP 结构种子；选中后进入参数工作台。我的模板由“存为模板”生成。</div>
@@ -3203,7 +3230,8 @@ function leftParamsHtml() {
   </div>
   <div class="section">
     <div class="section-head">快捷操作</div>
-    <div class="btn-row"><button class="btn sm" data-act="auto-spec">${icon('bolt')}按货重推荐规格</button><button class="btn sm" data-act="formula-help">${icon('formula')}公式说明</button></div>
+    <div class="btn-row"><button class="btn sm primary" data-act="std-audit">${icon('ruler')}按国标配规格</button><button class="btn sm" data-act="auto-spec">${icon('bolt')}货重快配</button></div>
+    <div class="btn-row"><button class="btn sm" data-act="formula-help">${icon('formula')}公式说明</button><button class="btn sm" data-act="open-rule-library">${icon('inspect')}规则库</button></div>
     <div class="hint">专家模式下可修改构件行、公式与装配位置；标准模式只改参数。</div>
   </div>
   <div class="lp-note">尺寸、厚度、数量都可以写公式：<span class="mono">=B1-2*D1</span> 或 <span class="mono">innerLength - 2*boardThickness</span>。单元格与函数见“公式说明”。</div>`;
@@ -3214,12 +3242,29 @@ function renderEmpty() {
   if (state.instance) { host.style.display = 'none'; return; }
   host.style.display = 'flex';
   const groups = [
-    { label: '木箱', items: state.templates.filter(t => t.category === 'box') },
-    { label: '托盘', items: state.templates.filter(t => t.category === 'pallet') }
+    { label: '木箱模板', items: state.templates.filter(t => t.category === 'box') },
+    { label: '托盘模板', items: state.templates.filter(t => t.category === 'pallet') }
   ];
-  let h = `<div class="empty-head"><h2>参数化结构工作台</h2><p>选择一个结构模板开始；改尺寸、写公式、加构件，3D / 2D / 料单 / 报告实时联动。</p></div>`;
+  let h = `<div class="empty-head"><h2>选择一个结构开始</h2><p>从空白自由搭建，或从系统模板/我的模板开始；进入后可随时在左侧目录切换。</p></div>`;
+  h += `<div style="width:100%;max-width:980px;margin-bottom:18px;">
+    <div style="display:flex;align-items:center;gap:8px;margin:0 0 8px;"><b style="font-size:13px;color:var(--primary);">新建</b><span class="muted" style="font-size:11px;">从空白开始</span></div>
+    <div class="tpl-grid">
+      <button class="tpl-card free" data-free="box">
+        <span class="tpl-tag">自由</span>
+        <div class="tpl-thumb">${icon('box')}</div>
+        <b>自由搭建木箱</b>
+        <div class="meta">空白结构 · 分区添加 · 可存为我的模板</div>
+      </button>
+      <button class="tpl-card free" data-free="pallet">
+        <span class="tpl-tag">自由</span>
+        <div class="tpl-thumb">${icon('pallet')}</div>
+        <b>自由搭建托盘</b>
+        <div class="meta">空白托盘 · 自定义面板/纵梁/墩块</div>
+      </button>
+    </div>
+  </div>`;
   groups.forEach(g => {
-    h += `<div style="width:100%;max-width:980px;margin-bottom:16px;"><div style="display:flex;align-items:center;gap:8px;margin:0 0 8px;"><b style="font-size:13px;color:var(--primary);">${g.label}模板</b><span class="muted" style="font-size:11px;">系统预置 ${g.items.length} 款</span></div>
+    h += `<div style="width:100%;max-width:980px;margin-bottom:18px;"><div style="display:flex;align-items:center;gap:8px;margin:0 0 8px;"><b style="font-size:13px;color:var(--primary);">${g.label}</b><span class="muted" style="font-size:11px;">系统预置 ${g.items.length} 款</span></div>
       <div class="tpl-grid">${g.items.map(t => `<button class="tpl-card" data-tpl="${t.id}">
         <span class="tpl-tag">系统</span>
         <div class="tpl-thumb">${thumbSvg(t)}</div>
@@ -3227,12 +3272,13 @@ function renderEmpty() {
         <div class="meta">${esc(t.standard)}<br>${t.parts.length} 类构件 · ${t.category === 'pallet' ? '托盘' : '木箱'}</div>
       </button>`).join('')}</div></div>`;
   });
-  if (state.myTemplates.length) {
-    h += `<div style="width:100%;max-width:980px;margin-bottom:16px;"><div style="display:flex;align-items:center;gap:8px;margin:0 0 8px;"><b style="font-size:13px;color:var(--primary);">我的模板</b><span class="muted" style="font-size:11px;">${state.myTemplates.length} 个</span></div>
-      <div class="tpl-grid">${state.myTemplates.map(t => `<button class="tpl-card" data-tpl="${t.id}">
-        <span class="tpl-tag" style="background:var(--warn-soft);color:var(--warn);">我的</span>
-        <div class="tpl-thumb">${thumbSvg(t)}</div><b>${esc(t.name)}</b><div class="meta">${esc(t.standard || '企业模板')}<br>${t.parts.length} 类构件</div></button>`).join('')}</div></div>`;
-  }
+  h += `<div style="width:100%;max-width:980px;margin-bottom:18px;"><div style="display:flex;align-items:center;gap:8px;margin:0 0 8px;"><b style="font-size:13px;color:var(--primary);">我的模板</b><span class="muted" style="font-size:11px;">${state.myTemplates.length} 个</span></div>
+    ${state.myTemplates.length
+      ? `<div class="tpl-grid">${state.myTemplates.map(t => `<button class="tpl-card" data-tpl="${t.id}">
+          <span class="tpl-tag" style="background:var(--warn-soft);color:var(--warn);">我的</span>
+          <div class="tpl-thumb">${thumbSvg(t)}</div><b>${esc(t.name)}</b><div class="meta">${esc(t.standard || '企业模板')}<br>${t.parts.length} 类构件</div></button>`).join('')}</div>`
+      : `<div class="empty-mini" style="text-align:left;padding:10px 2px;">还没有保存的模板。自由搭建完成后，可在右侧“搭建”页存为我的模板。</div>`}
+  </div>`;
   h += `<div class="btn-row" style="max-width:980px;"><button class="btn" data-act="import">${icon('upload')}导入结构 JSON</button><button class="btn" data-act="help">${icon('help')}使用说明</button></div>`;
   host.innerHTML = h;
 }
@@ -3257,25 +3303,84 @@ function getSchemes() {
   if (!state.schemeCache) state.schemeCache = buildSchemes(state.instance);
   return state.schemeCache;
 }
-function renderRight() {
+const TOOL_TABS = ['params', 'parts', 'bom', 'rules', 'check', 'output'];
+const TOOL_LABELS = { params: '参数', parts: '构件', bom: '料单', rules: '规则', check: '检查', output: '输出' };
+const TOOL_SUBS = {
+  parts: [['table', '构件表'], ['inspector', '检查器']],
+  bom: [['bom', 'BOM'], ['cut', '开料']],
+  rules: [['rules', '规则'], ['basis', '规则明细']],
+  check: [['check', '校验'], ['assembly', '装配']],
+  output: [['report', '报告'], ['material', '材料'], ['version', '版本']]
+};
+const TOOL_DEFAULT_SUB = { parts: 'table', bom: 'bom', rules: 'rules', check: 'check', output: 'report' };
+function toolSub(tab) {
+  state.rightSub = state.rightSub || {};
+  return state.rightSub[tab] || TOOL_DEFAULT_SUB[tab] || '';
+}
+function setRightTab(tab, sub) {
+  let next = tab;
+  if (tab === 'scheme') next = 'params';
+  else if (tab === 'part') { next = 'parts'; sub = sub || 'inspector'; }
+  else if (tab === 'assembly') { next = 'check'; sub = sub || 'assembly'; }
+  else if (tab === 'report') { next = 'output'; sub = sub || 'report'; }
+  else if (tab === 'material') { next = 'output'; sub = sub || 'material'; }
+  else if (tab === 'version') { next = 'output'; sub = sub || 'version'; }
+  if (!TOOL_TABS.includes(next)) next = 'params';
+  state.rightTab = next;
+  state.rightSub = state.rightSub || {};
+  if (sub) state.rightSub[next] = sub;
+  else if (TOOL_SUBS[next] && !state.rightSub[next]) state.rightSub[next] = TOOL_DEFAULT_SUB[next];
+  renderToolPanel();
+}
+function paramsSummaryHtml() {
+  const d = state.derived, inst = state.instance;
+  if (!d || !inst) return '';
+  const audit = inst.stdAudit;
+  return `<div class="kpi-grid">
+    <div class="kpi"><div class="lab">外尺寸</div><div class="num">${fmt(d.env.outerL)}×${fmt(d.env.outerW)}</div><div class="unit">×${fmt(d.env.outerH)} mm</div></div>
+    <div class="kpi"><div class="lab">材积</div><div class="num">${fmt(d.bom.volume, 3)}</div><div class="unit">m³</div></div>
+    <div class="kpi"><div class="lab">重量</div><div class="num">${fmt(d.bom.weight, 1)}</div><div class="unit">kg</div></div>
+    <div class="kpi"><div class="lab">材料费</div><div class="num">${fmt(d.bom.cost, 0)}</div><div class="unit">元</div></div>
+  </div>
+  <div class="status-row ${audit ? 'ok' : ''}">
+    ${icon(audit ? 'check' : 'info')}
+    <span>${audit ? '国标审计：' + esc(audit.code) + ' · ' + (audit.applied ? audit.applied.length : 0) + ' 项已应用' : '未做国标审计；可在「规则」里按国标配规格。'}</span>
+  </div>`;
+}
+function renderToolPanel() {
   const host = $('#rightBody');
   if (!host) return;
-  const EXT = ['rules', 'assembly', 'report', 'material'];
-  const extLabel = { rules: '规则', assembly: '装配', report: '报告', material: '材料' };
-  const isExt = EXT.includes(state.rightTab);
-  $$('#rightTabs .rp-tab[data-rp]').forEach(b => b.classList.toggle('on', b.dataset.rp === state.rightTab));
-  const mb = $('#rightMoreBtn');
-  if (mb) {
-    mb.classList.toggle('on', isExt);
-    mb.textContent = isExt ? '更多 · ' + (extLabel[state.rightTab] || '') : '更多';
-  }
   const rp = $('#rightPanel');
-  if (rp) {
-    const narrow = window.innerWidth <= 1100;
-    rp.classList.toggle('collapsed', !state.panel.right);
-    if (state.panel.right && !narrow) { rp.style.width = state.rightWidth + 'px'; rp.style.flexBasis = state.rightWidth + 'px'; }
-    else { rp.style.width = ''; rp.style.flexBasis = ''; }
+  const narrow = window.innerWidth <= 1100;
+  const tab = TOOL_TABS.includes(state.rightTab) ? state.rightTab : 'params';
+  state.rightTab = tab;
+  const subs = TOOL_SUBS[tab] || [];
+  const sub = subs.length ? toolSub(tab) : '';
+  $$('#rightTabs .rp-tab[data-rp]').forEach(b => b.classList.toggle('on', b.dataset.rp === tab));
+  const wideBtn = $('#rightWideBtn');
+  if (wideBtn) {
+    wideBtn.classList.toggle('on', !!state.rightWide);
+    wideBtn.textContent = state.rightWide ? '退出宽屏' : '宽屏';
   }
+  if (rp) {
+    rp.classList.toggle('collapsed', !state.panel.right);
+    if (state.panel.right && state.rightWide) {
+      state.panel.left = false;
+      const w = clamp(window.innerWidth - 48 - 320, 420, 800);
+      rp.classList.add('wide');
+      rp.style.width = w + 'px';
+      rp.style.flexBasis = w + 'px';
+    } else if (state.panel.right && !narrow) {
+      rp.classList.remove('wide');
+      rp.style.width = state.rightWidth + 'px';
+      rp.style.flexBasis = state.rightWidth + 'px';
+    } else {
+      rp.style.width = '';
+      rp.style.flexBasis = '';
+      rp.classList.remove('wide');
+    }
+  }
+  if (state.rightWide && state.panel.left) { state.panel.left = false; renderLeft(); }
   const rail = $('#rightRail');
   if (rail) {
     rail.classList.toggle('show', !state.panel.right);
@@ -3283,23 +3388,33 @@ function renderRight() {
   }
   const hint = $('#canvasHint');
   if (hint) hint.classList.toggle('with-rail', !state.panel.right);
-  const sub = $('#rightSubTabs');
-  if (sub) {
-    if (isExt) {
-      sub.hidden = false;
-      sub.innerHTML = EXT.map(k => `<button class="rp-subtab ${state.rightTab === k ? 'on' : ''}" data-ext="${k}">${extLabel[k]}</button>`).join('');
+  const subHost = $('#rightSubTabs');
+  if (subHost) {
+    if (subs.length && state.panel.right) {
+      subHost.hidden = false;
+      subHost.innerHTML = subs.map(([k, label]) => `<button class="rp-subtab ${sub === k ? 'on' : ''}" data-sub="${k}">${label}</button>`).join('');
     } else {
-      sub.hidden = true;
-      sub.innerHTML = '';
+      subHost.hidden = true;
+      subHost.innerHTML = '';
     }
   }
   if (!state.instance || !state.derived) {
+    host.classList.remove('has-table');
     host.innerHTML = `<div class="empty-mini">还没有打开结构。<br>请在左侧目录选择模板，或从画布模板卡片开始。</div>`;
     return;
   }
-  const map = { scheme: rightScheme, part: rightPart, rules: rightRules, check: rightCheck, assembly: rightAssembly, report: rightReport, material: rightMaterial, version: rightVersion };
-  host.innerHTML = (map[state.rightTab] || rightScheme)();
+  const hasTable = (tab === 'parts' && sub === 'table') || (tab === 'bom' && sub === 'bom');
+  host.classList.toggle('has-table', hasTable);
+  let html = '';
+  if (tab === 'params') html = paramsSummaryHtml() + (state.freeBuild ? freeBuildHtml() : leftParamsHtml());
+  else if (tab === 'parts') html = sub === 'inspector' ? rightPart() : (formulaBarHtml() + partsTableHtml());
+  else if (tab === 'bom') html = sub === 'cut' ? cutHtml() : bomHtml();
+  else if (tab === 'rules') html = sub === 'basis' ? basisHtml() : rightRules();
+  else if (tab === 'check') html = sub === 'assembly' ? rightAssembly() : rightCheck();
+  else if (tab === 'output') html = sub === 'material' ? rightMaterial() : sub === 'version' ? rightVersion() : rightReport();
+  host.innerHTML = html;
 }
+function renderRight() { renderToolPanel(); }
 function rightScheme() {
   const d = state.derived, inst = state.instance, t = getTemplate();
   const ok = d.validation.filter(v => v.level !== 'err').length;
@@ -3340,14 +3455,14 @@ function rightPart() {
   if (!raw) {
     const inst = state.instance;
     return `<div class="panel-title">构件 <span class="sub">未选择构件</span></div>
-    <div class="status-row ok">${icon('info')}<span>在 3D 中点击构件，或在底部构件表选择一行。新增构件请用底部工具栏（专家模式）。</span></div>
+    <div class="status-row ok">${icon('info')}<span>在 3D 中点击构件，或到「构件 → 构件表」选择一行。新增构件请用构件表工具栏（专家模式）。</span></div>
     <div class="card"><div class="card-title">当前方案</div>
       <div class="kv"><span class="k">名称</span><span class="v">${esc(inst.name)}</span></div>
       <div class="kv"><span class="k">类型</span><span class="v">${inst.category === 'pallet' ? '托盘' : '木箱'}${inst.templateId ? '' : ' · 自由搭建'}</span></div>
       <div class="kv"><span class="k">外尺寸</span><span class="v">${fmt(inst.params.length)}×${fmt(inst.params.width)}×${fmt(inst.params.height)}</span></div>
       <div class="kv"><span class="k">构件</span><span class="v">${d.parts.length} 行 / ${d.pieces.length} 件</span></div>
     </div>
-    <div class="hint">参数在左侧；右侧只显示当前选中对象的属性。</div>`;
+    <div class="hint">参数在「参数」页；这里只显示当前选中对象的属性。</div>`;
   }
   if (state.mode === 'standard') {
     const p = d.parts.find(x => x.id === raw.id) || raw;
@@ -3367,8 +3482,8 @@ function rightPart() {
   }
   const p = d.parts.find(x => x.id === raw.id) || raw;
   const src = (state.instance.partSources || {})[raw.id] || 'template';
-  const srcLabel = { rule: '规则', manual: '手工覆盖', custom: '自定义', template: '模板' }[src] || '模板';
-  const srcCls = src === 'rule' ? 'green' : src === 'manual' ? 'amber' : src === 'custom' ? '' : 'blue';
+  const srcLabel = { rule: '规则', manual: '手工覆盖', custom: '自定义', template: '模板', standard: '国标' }[src] || '模板';
+  const srcCls = src === 'rule' ? 'green' : src === 'manual' ? 'amber' : src === 'custom' ? '' : src === 'standard' ? 'green' : 'blue';
   const roleOpts = Object.keys(ROLE_META).map(k => ({ v: k, label: ROLE_META[k].label }));
   const matOpts = MATERIALS.map(m => ({ v: m.id, label: m.name + ' · ' + m.price + ' 元/m³' }));
   const layoutOpts = [
@@ -3379,7 +3494,7 @@ function rightPart() {
     { v: 'end-battens', label: '端板横档' }, { v: 'stack', label: '上下叠放' }
   ];
   const attachOpts = [{ v: '', label: '自动 / 不指定' }, { v: '底座', label: '底座' }, { v: '底板上', label: '底板上方' }, { v: '盖板下', label: '盖板下方' }, { v: '侧板', label: '侧板' }, { v: '端板', label: '端板' }];
-  return `<div class="panel-title">构件 <span class="sub">第 ${raw.idx + 1} 行</span></div>
+  return `<div class="panel-title">构件 <span class="sub">第 ${p.idx + 1} 行</span></div>
   <div class="card">
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
       <span class="role-chip ${p.role === 'CUSTOM' ? 'custom' : ''}">${p.roleMeta.label}</span>
@@ -3442,6 +3557,7 @@ function rightRules() {
   const curWt = weightRows.find(x => kg >= x.min && kg <= x.max);
   const rs = getRuleSet();
   const tpl = getTemplate();
+  const pk = pickKnowledgePack(inst, tpl);
   const latest = rs ? rs.published.version : 1;
   const pinned = tpl ? (tpl.ruleSetVersion || 1) : latest;
   const hasNew = latest > pinned;
@@ -3450,6 +3566,12 @@ function rightRules() {
     <div class="status-row ${hasNew ? 'warn' : 'ok'}">${icon(hasNew ? 'warning' : 'check')}<span>${hasNew ? '规则库已发布 v' + latest + '，当前模板锁定 v' + pinned : '当前模板使用规则集 v' + pinned}</span></div>
     <div class="btn-row"><button class="btn sm" data-act="open-rule-library">${icon('inspect')}打开规则库</button>${hasNew ? `<button class="btn sm primary" data-act="upgrade-template-rules">${icon('upload')}升级到 v${latest}</button>` : ''}</div>
     <div class="hint">规则库单独维护默认规则；模板锁定版本，实例可覆盖。升级前会按新规则重算当前结构。</div>
+  </div>
+  <div class="card"><div class="card-title">国标知识包 <span class="sub">${esc(pk ? pk.code : '—')}</span></div>
+    <div class="kv"><span class="k">当前标准</span><span class="v">${esc(tpl ? (tpl.standard || '—') : '自由搭建')}</span></div>
+    <div class="kv"><span class="k">库存原料</span><span class="v">${getStock().length} 条</span></div>
+    <div class="hint">按模板标准匹配知识包，给出板厚/滑木/墩块/框架/横档的推荐与库存匹配。</div>
+    <div class="btn-row"><button class="btn sm primary" data-act="std-audit">${icon('ruler')}按国标配规格</button></div>
   </div>
   <div class="card"><div class="card-title">自动配规格 <span class="switch ${r.autoSpec !== false ? 'on' : ''}" data-act="toggle-autospec"><i></i></span></div>
     <div class="hint" style="margin-top:0;">开启后，货重变化时可一键把推荐截面与板厚写回构件；不覆盖公式，只改数值字段。</div>
@@ -3531,6 +3653,7 @@ function rightVersion() {
     <div class="kv"><span class="k">名称</span><span class="v">${esc(inst.name)}</span></div>
     <div class="kv"><span class="k">模板</span><span class="v">${esc(t ? t.name : '自由搭建')}</span></div>
     <div class="kv"><span class="k">规则集</span><span class="v">${esc(rs ? rs.name : '公司默认规则')} · v${inst.ruleSetVersion || (rs ? rs.published.version : 1)}</span></div>
+    <div class="kv"><span class="k">国标审计</span><span class="v">${inst.stdAudit ? esc(inst.stdAudit.code) + ' · ' + (inst.stdAudit.applied ? inst.stdAudit.applied.length : 0) + ' 项' : '未应用'}</span></div>
     <div class="kv"><span class="k">构件</span><span class="v">${d.parts.length} 行 / ${d.pieces.length} 件</span></div>
     <div class="kv"><span class="k">创建时间</span><span class="v">${created}</span></div>
   </div>
@@ -3581,12 +3704,13 @@ function rightMaterial() {
 }
 
 /* ================= 右栏动作 ================= */
-function selectPartById(id) {
+function selectPartById(id, openInspector = true) {
   state.selectedPartId = id;
-  state.rightTab = 'part';
-  state.bottomTab = 'parts';
-  renderRight();
-  renderBottom();
+  state.rightTab = 'parts';
+  state.rightSub = state.rightSub || {};
+  if (openInspector) { state.rightSub.parts = 'inspector'; state.panel.right = true; }
+  else if (!state.rightSub.parts) state.rightSub.parts = 'table';
+  renderToolPanel();
   renderCanvasSelection();
 }
 function addCustomPart() {
@@ -3598,8 +3722,10 @@ function addCustomPart() {
   state.instance.partSources[part.id] = 'custom';
   state.selectedPartId = part.id;
   state.mode = 'expert';
-  state.rightTab = 'part';
-  state.bottomTab = 'parts';
+  state.rightTab = 'parts';
+  state.rightSub = state.rightSub || {};
+  state.rightSub.parts = 'inspector';
+  state.panel.right = true;
   state.dirty = true;
   recompute();
   renderAll();
@@ -3615,6 +3741,10 @@ function duplicateSelectedPart() {
   state.instance.partSources = state.instance.partSources || {};
   state.instance.partSources[copy.id] = 'manual';
   state.selectedPartId = copy.id;
+  state.rightTab = 'parts';
+  state.rightSub = state.rightSub || {};
+  state.rightSub.parts = 'inspector';
+  state.panel.right = true;
   state.dirty = true;
   recompute(); renderAll(); toast('已复制构件');
 }
@@ -3650,8 +3780,10 @@ function applyFormulaPreset(name) {
 /* ==== app3c.js ==== */
 /* ================= 底部面板 ================= */
 function setBottomTab(tab) {
-  state.bottomTab = tab;
-  renderBottom();
+  if (tab === 'parts') setRightTab('parts', 'table');
+  else if (tab === 'bom') setRightTab('bom', 'bom');
+  else if (tab === 'cut') setRightTab('bom', 'cut');
+  else setRightTab('rules', 'basis');
 }
 function isFormula(v) {
   if (typeof v !== 'string') return false;
@@ -3665,32 +3797,8 @@ function cellAddress(partId, field) {
   return col ? col + (idx + 2) : '';
 }
 function renderBottom() {
-  const bp = $('#bottomPanel');
-  if (bp) {
-    bp.classList.toggle('collapsed', !state.panel.bottom);
-    bp.style.flexBasis = state.panel.bottom ? state.bottomHeight + 'px' : '';
-  }
-  $$('#bottomTabs .bp-tab[data-bp]').forEach(b => b.classList.toggle('on', b.dataset.bp === state.bottomTab));
-  const bm = $('#bottomMoreBtn');
-  if (bm) {
-    bm.classList.toggle('on', state.bottomTab === 'basis');
-    bm.textContent = state.bottomTab === 'basis' ? '更多 · 规则明细' : '更多';
-  }
-  const launcher = $('#bottomLauncher');
-  if (launcher) {
-    launcher.classList.toggle('show', !state.panel.bottom);
-    launcher.classList.toggle('disabled', !state.instance);
-  }
-  const body = $('#bottomBody');
-  if (!body) return;
-  if (!state.instance || !state.derived) {
-    body.innerHTML = `<div class="empty-mini">尚未打开结构。选择模板后可查看构件表、BOM、开料与规则明细。</div>`;
-    return;
-  }
-  if (state.bottomTab === 'parts') body.innerHTML = formulaBarHtml() + partsTableHtml();
-  else if (state.bottomTab === 'bom') body.innerHTML = bomHtml();
-  else if (state.bottomTab === 'cut') body.innerHTML = cutHtml();
-  else body.innerHTML = basisHtml();
+  /* 底栏已合并进右侧统一工具面板，保留入口兼容旧调用 */
+  renderToolPanel();
 }
 function formulaBarHtml() {
   if (state.mode !== 'expert') {
@@ -3719,8 +3827,8 @@ function partsTableHtml() {
   const canAdd = editable && !state.freeBuild;
   const rows = d.parts.map(p => {
     const rawFormula = ['length', 'width', 'thickness', 'quantity'].some(f => isFormula(state.instance.parts[p.idx][f]));
-    const srcLabel = p.source === 'rule' ? '规则' : p.source === 'manual' ? '手工' : p.source === 'custom' ? '自定义' : (rawFormula ? '公式' : '模板');
-    const srcTitle = p.source === 'rule' ? '来自规则库' : p.source === 'manual' ? '手工覆盖' : p.source === 'custom' ? '自定义构件' : (rawFormula ? '公式联动' : '模板默认值');
+    const srcLabel = p.source === 'rule' ? '规则' : p.source === 'manual' ? '手工' : p.source === 'custom' ? '自定义' : p.source === 'standard' ? '国标' : (rawFormula ? '公式' : '模板');
+    const srcTitle = p.source === 'rule' ? '来自规则库' : p.source === 'manual' ? '手工覆盖' : p.source === 'custom' ? '自定义构件' : p.source === 'standard' ? '来自国标知识包审计' : (rawFormula ? '公式联动' : '模板默认值');
     return `<tr data-row="${p.id}" class="${state.selectedPartId === p.id ? 'sel' : ''}">
       <td class="center mono" style="color:var(--ink-3);">${p.idx + 1}</td>
       <td><span style="font-weight:${state.selectedPartId === p.id ? '600' : '400'};">${esc(p.name)}</span></td>
@@ -3893,13 +4001,20 @@ function createInstance(templateId) {
     createdAt: new Date().toISOString()
   };
   inst.parts.forEach(p => { if (!p.id) p.id = uid('part'); });
+  const wasWelcome = !state.instance;
   state.instance = inst;
   state.freeBuild = false;
   state.freeStep = null;
   state.selectedTemplateId = t.id;
   state.selectedPartId = null;
-  state.leftView = 'params';
-  state.panel.left = true;
+  state.leftView = 'tree';
+  if (wasWelcome) {
+    state.panel.left = false;
+    state.panel.right = true;
+    state.rightTab = 'params';
+    state.rightSub = {};
+    state.rightWide = false;
+  }
   state.dirty = true;
   state.undo = []; state.redo = []; state.formula = { partId: null, field: null };
   state.zoom = 1;
@@ -3921,10 +4036,8 @@ function updateParam(key, value, fromSelect = false) {
   state.dirty = true;
   recompute();
   renderTopbar();
-  if (!isEditingRight()) renderRight();
-  renderBottom();
+  if (!isEditingRight()) renderToolPanel();
   renderCanvas();
-  if (fromSelect) renderLeft();
 }
 function updateInstanceField(field, value) {
   if (!state.instance) return;
@@ -3932,7 +4045,7 @@ function updateInstanceField(field, value) {
   if (field === 'name') { /* topbar 已更新 */ }
   state.dirty = true;
   renderTopbar();
-  if (!isEditingRight()) renderRight();
+  if (!isEditingRight()) renderToolPanel();
 }
 function updatePart(field, value, fromSelect = false) {
   if (!state.instance) return;
@@ -3948,12 +4061,11 @@ function updatePart(field, value, fromSelect = false) {
   if (state.freeBuild) syncFreeBaseHeight(state.instance);
   recompute();
   renderTopbar();
-  renderBottom();
   renderCanvas();
-  if (fromSelect || field === 'name') renderRight();
+  if (fromSelect || !isEditingRight()) renderToolPanel();
   else {
-    // 输入框失焦后再刷新检查器，避免打断输入
-    setTimeout(() => { if (document.activeElement !== document.querySelector('[data-pf="' + field + '"]')) renderRight(); }, 180);
+    // 输入框失焦后再刷新工具面板，避免打断输入
+    setTimeout(() => { if (!isEditingRight()) renderToolPanel(); }, 180);
   }
 }
 function updateRule(key, value, fromSelect = false) {
@@ -3964,8 +4076,7 @@ function updateRule(key, value, fromSelect = false) {
   state.dirty = true;
   recompute();
   renderTopbar();
-  if (fromSelect) renderRight();
-  renderBottom();
+  if (fromSelect || !isEditingRight()) renderToolPanel();
 }
 function applyRuleDataToInstance(inst, data, opts) {
   opts = opts || {};
@@ -4014,13 +4125,15 @@ function applyRuleDataToInstance(inst, data, opts) {
     if (touched) mark(part);
   });
   if (!isPallet) {
-    const runnerT = runner ? runner.t : 0;
     const dun = inst.parts.find(x => x.role === 'DUNNAGE');
     const block = inst.parts.find(x => x.role === 'BLOCK');
-    if (dun && typeof dun.thickness === 'number') p.baseHeight = runnerT + num(dun.thickness, 0);
-    else if (block && typeof block.thickness === 'number') p.baseHeight = num(block.thickness, 0);
-    else if (runnerT) p.baseHeight = runnerT;
-    else p.baseHeight = 0;
+    /* 底座实际叠高必须取构件解析后的实际厚度（纵梁可能是 STRINGER，不能只按规则里的 runner 数字） */
+    const baseRunner = inst.parts.find(x => x.role === 'RUNNER') || inst.parts.find(x => x.role === 'STRINGER');
+    let baseHeight = 0;
+    if (block && typeof block.thickness === 'number') baseHeight += num(block.thickness, 0);
+    if (baseRunner && typeof baseRunner.thickness === 'number') baseHeight += num(baseRunner.thickness, 0);
+    if (dun && typeof dun.thickness === 'number') baseHeight += num(dun.thickness, 0);
+    p.baseHeight = baseHeight;
   }
   inst.rules = Object.assign({}, inst.rules || {}, data.assemblyRules || {});
   if (opts.version) inst.ruleSetVersion = opts.version;
@@ -4064,7 +4177,7 @@ function commitFormula() {
   if (state.freeBuild) syncFreeBaseHeight(state.instance);
   recompute();
   renderTopbar();
-  renderBottom();
+  renderToolPanel();
   renderCanvas();
   const p = state.derived.parts.find(x => x.id === raw.id);
   if (p && p.errors.length) toast('公式存在错误：' + p.errors[0], 'err');
@@ -4072,7 +4185,7 @@ function commitFormula() {
 }
 function cancelFormula() {
   state.formula = { partId: null, field: null };
-  renderBottom();
+  renderToolPanel();
 }
 
 /* ================= 保存 / 导入导出 ================= */
@@ -4104,9 +4217,12 @@ async function saveAsTemplate() {
         ruleSetVersion: state.instance.ruleSetVersion || 1
       };
       state.myTemplates.push(t);
+      state.instance.templateId = t.id;
+      state.selectedTemplateId = t.id;
+      state.dirty = false;
       saveStore();
-      renderLeft(); renderEmpty();
-      toast('已存为我的模板：' + name);
+      renderTopbar(); renderLeft(); renderEmpty();
+      toast('已存为我的模板：' + name + '，当前结构已关联');
     }
   });
 }
@@ -4124,7 +4240,7 @@ function csvEscape(v) {
 }
 function exportJSON() {
   if (!state.instance) return;
-  const data = { app: 'MCC 参数化结构工作台 Demo', version: 1, exportedAt: new Date().toISOString(), instance: state.instance, myTemplates: state.myTemplates };
+  const data = { app: 'MCC 参数化结构工作台 Demo', version: 1, exportedAt: new Date().toISOString(), instance: state.instance, myTemplates: state.myTemplates, stock: getStock() };
   downloadFile('参数化结构-' + (state.instance.name || '未命名') + '.json', JSON.stringify(data, null, 2), 'application/json');
   toast('已导出项目 JSON');
 }
@@ -4159,10 +4275,14 @@ function importJSON() {
             state.instance = normalizeInstance(data.instance);
             state.selectedTemplateId = data.instance.templateId;
             state.selectedPartId = null;
-            state.leftView = 'params';
+            state.leftView = 'tree';
+            state.rightTab = 'params';
+            state.rightSub = {};
+            state.panel.right = true;
             state.dirty = true;
             state.undo = []; state.redo = [];
             if (Array.isArray(data.myTemplates)) state.myTemplates = data.myTemplates;
+            if (Array.isArray(data.stock) && data.stock.length) { state.stock = data.stock; saveStock(); }
             recompute(); renderAll(); toast('已导入结构：' + data.instance.name);
           } else if (Array.isArray(data)) {
             data.forEach(t => { t.id = t.id || uid('tpl'); t.system = false; state.myTemplates.push(t); });
@@ -4183,6 +4303,7 @@ function moreMenu() {
     { label: '自由搭建木箱', icon: 'plus', onClick: () => startFreeBuild('box') },
     { label: '自由搭建托盘', icon: 'plus', onClick: () => startFreeBuild('pallet') },
     { label: '存为我的模板', icon: 'star', onClick: saveAsTemplate },
+    { label: '按国标配规格', icon: 'ruler', onClick: openStdAudit },
     { label: '规则库', icon: 'inspect', onClick: openRuleLibrary },
     { label: '导入结构 JSON', icon: 'upload', onClick: importJSON },
     { label: '导出项目 JSON', icon: 'download', onClick: exportJSON },
@@ -4195,8 +4316,15 @@ function moreMenu() {
 function resetInstance() {
   if (!state.instance) return;
   const tid = state.instance.templateId;
-  dialog({ title: '重置当前结构', body: '<div>将丢弃当前参数、构件与公式改动，恢复模板默认值。继续？</div>', okText: '重置', tone: 'danger' }).then(ok => {
-    if (ok) createInstance(tid);
+  const free = state.freeBuild || !tid;
+  dialog({
+    title: free ? '重置自由搭建' : '重置当前结构',
+    body: free ? '<div>将清空当前自由搭建的构件与参数，从空白重新开始。继续？</div>' : '<div>将丢弃当前参数、构件与公式改动，恢复模板默认值。继续？</div>',
+    okText: '重置', tone: 'danger'
+  }).then(ok => {
+    if (!ok) return;
+    if (free) startFreeBuild(state.instance.category);
+    else createInstance(tid);
   });
 }
 function exportMenu() {
@@ -4294,7 +4422,9 @@ function showHelp() {
       <h3 style="margin:0 0 6px;color:var(--primary);">这是什么</h3>
       <p>把木箱/托盘的“尺寸 → 构件 → 3D/2D → 料单 → 工程报告”做成一个可编辑的参数化工作台。标准模式只改参数，专家模式可加构件、写公式、调装配。</p>
       <h3 style="margin:14px 0 6px;color:var(--primary);">三步开始</h3>
-      <ol><li>在左侧目录或画布卡片选择一个结构模板。</li><li>在左栏改尺寸、货重、堆码与进叉；右侧看方案、校验与报告。</li><li>需要时切到“专家”，在底部构件表选中单元格，用 fx 栏写公式或新增自定义构件。</li></ol>
+      <ol><li>在左侧目录或画布卡片选择一个结构模板。</li><li>在右侧「参数」页改尺寸、货重、堆码与进叉；在「检查」「输出」看校验与报告。</li><li>需要时切到“专家”，到「构件 → 构件表」选中单元格，用 fx 栏写公式或新增自定义构件。</li></ol>
+      <h3 style="margin:14px 0 6px;color:var(--primary);">国标审计</h3>
+      <p>「参数」页快捷操作或「规则 → 国标知识包」打开审计：按模板标准匹配知识包，给出板厚、滑木、墩块、框架、横档的推荐值，叠加公司标准下限与库存匹配，用绿/黄/红三色标出可否应用；红项不做批量写入。</p>
       <h3 style="margin:14px 0 6px;color:var(--primary);">快捷键</h3>
       <p><span class="kbd">Ctrl</span> + <span class="kbd">S</span> 保存 · <span class="kbd">Ctrl</span> + <span class="kbd">Z</span> 撤销 · <span class="kbd">Ctrl</span> + <span class="kbd">Shift</span> + <span class="kbd">Z</span> 重做</p>
       <h3 style="margin:14px 0 6px;color:var(--primary);">数据</h3>
@@ -4319,25 +4449,28 @@ function showFormulaHelp() {
 }
 
 /* ================= 初始化 / 事件 ================= */
-function toggleChrome() {
-  state.chrome = !state.chrome;
-  document.body.classList.toggle('chrome', state.chrome);
-  setTimeout(() => { if (typeof resize3D === 'function') resize3D(); }, 220);
+function toggleLeft() {
+  const opening = !state.panel.left;
+  if (opening && state.rightWide) { state.rightWide = false; state.leftBeforeWide = true; }
+  state.panel.left = opening;
+  renderLeft();
+  renderToolPanel();
+  saveLayout();
+  setTimeout(() => typeof resize3D === 'function' && resize3D(), 220);
 }
-function toggleLeft() { state.panel.left = !state.panel.left; renderLeft(); setTimeout(() => typeof resize3D === 'function' && resize3D(), 220); }
-function toggleRight() { state.panel.right = !state.panel.right; renderRight(); saveLayout(); setTimeout(() => typeof resize3D === 'function' && resize3D(), 220); }
-function toggleBottom() { state.panel.bottom = !state.panel.bottom; renderBottom(); saveLayout(); setTimeout(() => typeof resize3D === 'function' && resize3D(), 80); }
+function toggleRight() { state.panel.right = !state.panel.right; renderToolPanel(); saveLayout(); setTimeout(() => typeof resize3D === 'function' && resize3D(), 220); }
+function toggleBottom() { state.panel.bottom = !state.panel.bottom; renderToolPanel(); saveLayout(); setTimeout(() => typeof resize3D === 'function' && resize3D(), 80); }
 function toggleFocus() {
   const anyOpen = state.panel.left || state.panel.right;
+  state.rightWide = false;
   state.panel.left = !anyOpen;
   state.panel.right = !anyOpen;
-  renderLeft(); renderRight(); saveLayout();
+  renderLeft(); renderToolPanel(); saveLayout();
   setTimeout(() => { if (typeof resize3D === 'function') resize3D(); if (state.view === '2d' || state.view === 'split' || state.view === 'drawing') renderCanvas(); }, 240);
 }
 function toggleGhost() {
   state.ghostOthers = !state.ghostOthers;
-  renderBottom();
-  if (state.rightTab === 'assembly') renderRight();
+  renderToolPanel();
   renderCanvasSelection();
 }
 function runSelfTest() {
@@ -4418,7 +4551,7 @@ function initRightResize() {
   });
   handle.addEventListener('pointermove', (e) => {
     if (!dragging) return;
-    const w = clamp(startW - (e.clientX - startX), 280, 520);
+    const w = clamp(startW - (e.clientX - startX), 420, 800);
     state.rightWidth = w;
     panel.style.width = w + 'px';
     panel.style.flexBasis = w + 'px';
@@ -4444,7 +4577,6 @@ function initEvents() {
   $('#saveBtn').onclick = saveProject;
   $('#exportBtn').onclick = exportMenu;
   $('#moreBtn').onclick = moreMenu;
-  $('#chromeBtn').onclick = toggleChrome;
   $('#leftCollapseBtn').onclick = toggleLeft;
   $('#leftMini').onclick = toggleLeft;
   $('#rightCollapseBtn').onclick = toggleRight;
@@ -4459,8 +4591,25 @@ function initEvents() {
   $$('#rightTabs .rp-tab[data-rp]').forEach(b => b.onclick = () => setRightTab(b.dataset.rp));
   const rightSub = $('#rightSubTabs');
   if (rightSub) rightSub.onclick = (e) => {
-    const b = e.target.closest('[data-ext]');
-    if (b) setRightTab(b.getAttribute('data-ext'));
+    const b = e.target.closest('[data-sub]');
+    if (!b) return;
+    state.rightSub = state.rightSub || {};
+    state.rightSub[state.rightTab] = b.getAttribute('data-sub');
+    renderToolPanel();
+  };
+  const rightWide = $('#rightWideBtn');
+  if (rightWide) rightWide.onclick = () => {
+    state.rightWide = !state.rightWide;
+    if (state.rightWide) {
+      state.leftBeforeWide = state.panel.left;
+      state.panel.left = false;
+    } else if (typeof state.leftBeforeWide === 'boolean') {
+      state.panel.left = state.leftBeforeWide;
+    }
+    saveLayout();
+    renderLeft();
+    renderToolPanel();
+    setTimeout(() => { if (typeof resize3D === 'function') resize3D(); }, 220);
   };
   const rightRail = $('#rightRail');
   if (rightRail) rightRail.onclick = (e) => {
@@ -4468,41 +4617,24 @@ function initEvents() {
     if (!b) return;
     state.rightTab = b.getAttribute('data-rail');
     state.panel.right = true;
-    renderRight();
+    renderToolPanel();
     saveLayout();
     setTimeout(() => { if (typeof resize3D === 'function') resize3D(); }, 220);
   };
-  const bottomLauncher = $('#bottomLauncher');
-  if (bottomLauncher) bottomLauncher.onclick = (e) => {
-    const b = e.target.closest('[data-rail-bottom]');
-    if (!b) return;
-    state.bottomTab = b.getAttribute('data-rail-bottom');
-    state.panel.bottom = true;
-    renderBottom();
-    saveLayout();
-    setTimeout(() => { if (typeof resize3D === 'function') resize3D(); }, 80);
-  };
-  const rightMore = $('#rightMoreBtn');
-  if (rightMore) rightMore.onclick = () => openMenu(rightMore, [
-    { label: '规则', icon: 'inspect', onClick: () => setRightTab('rules') },
-    { label: '装配诊断', icon: 'cube', onClick: () => setRightTab('assembly') },
-    { label: '工程报告', icon: 'chart', onClick: () => setRightTab('report') },
-    { label: '材料对比', icon: 'layers', onClick: () => setRightTab('material') }
-  ]);
-  $$('#bottomTabs .bp-tab[data-bp]').forEach(b => b.onclick = () => setBottomTab(b.dataset.bp));
-  const bottomMore = $('#bottomMoreBtn');
-  if (bottomMore) bottomMore.onclick = () => openMenu(bottomMore, [
-    { label: '规则明细', icon: 'table', onClick: () => setBottomTab('basis') }
-  ]);
 
+  const stdHost = $('#stdAudit');
+  if (stdHost) {
+    stdHost.addEventListener('click', onStdAuditClick);
+    stdHost.addEventListener('change', onStdAuditChange);
+  }
   $('#leftBody').addEventListener('click', onLeftClick);
   $('#leftBody').addEventListener('input', onLeftInput);
   $('#leftBody').addEventListener('change', onLeftInput);
   $('#emptyState').addEventListener('click', onLeftClick);
   $('#rightBody').addEventListener('click', onRightClick);
+  $('#rightBody').addEventListener('input', onRightInput);
   $('#rightBody').addEventListener('change', onRightInput);
-  $('#bottomBody').addEventListener('click', onBottomClick);
-  $('#bottomBody').addEventListener('keydown', (e) => {
+  $('#rightBody').addEventListener('keydown', (e) => {
     if (e.target && e.target.id === 'fxInput') {
       if (e.key === 'Enter') { e.preventDefault(); commitFormula(); }
       if (e.key === 'Escape') { e.preventDefault(); cancelFormula(); }
@@ -4556,6 +4688,7 @@ function onLeftClick(e) {
     if (a === 'import') importJSON();
     else if (a === 'help') showHelp();
     else if (a === 'auto-spec') applyAutoSpec();
+    else if (a === 'std-audit') openStdAudit();
     else if (a === 'formula-help') showFormulaHelp();
     else if (a === 'free-finish') saveAsTemplate();
     else if (a === 'free-exit') exitFreeBuild();
@@ -4582,12 +4715,31 @@ function onLeftInput(e) {
   if (inst) { updateInstanceField(inst.getAttribute('data-inst'), inst.value); }
 }
 function onRightClick(e) {
+  const fzone = e.target.closest('[data-free-zone]');
+  if (fzone) {
+    state.freeZone = fzone.getAttribute('data-free-zone');
+    state.freeStep = freeStepOfZone(state.freeZone);
+    renderToolPanel();
+    return;
+  }
+  const fadd = e.target.closest('[data-free-add]');
+  if (fadd) { addFreePart(fadd.getAttribute('data-free-add')); return; }
+  const fstep = e.target.closest('[data-free-step]');
+  if (fstep) {
+    const s = fstep.getAttribute('data-free-step');
+    if (s === 'size') { state.freeStep = 'size'; renderToolPanel(); return; }
+    state.freeStep = s;
+    state.freeZone = s === 'sides' ? 'side' : s;
+    renderToolPanel();
+    return;
+  }
   const act = e.target.closest('[data-act]');
   if (act) {
     const a = act.getAttribute('data-act');
     if (a === 'go-report') setRightTab('report');
     else if (a === 'go-assembly') setRightTab('assembly');
     else if (a === 'open-rule-library') openRuleLibrary();
+    else if (a === 'std-audit') openStdAudit();
     else if (a === 'upgrade-template-rules') upgradeTemplateRules();
     else if (a === 'self-test') runSelfTest();
     else if (a === 'toggle-ghost') toggleGhost();
@@ -4596,9 +4748,10 @@ function onRightClick(e) {
     else if (a === 'locate-part') { if (typeof focus3DPart === 'function' && state.selectedPartId) focus3DPart(state.selectedPartId); toast('已在 3D 中定位选中构件'); }
     else if (a === 'duplicate-part') duplicateSelectedPart();
     else if (a === 'delete-part') deleteSelectedPart();
-    else if (a === 'toggle-autospec') { state.instance.rules.autoSpec = state.instance.rules.autoSpec === false; renderRight(); }
+    else if (a === 'delete-part-row') { e.stopPropagation(); deletePartById(act.getAttribute('data-id')); }
+    else if (a === 'toggle-autospec') { state.instance.rules.autoSpec = state.instance.rules.autoSpec === false; renderToolPanel(); }
     else if (a === 'auto-spec') applyAutoSpec();
-    else if (a === 'recheck') { recompute(); renderRight(); toast('已重新校验'); }
+    else if (a === 'recheck') { recompute(); renderToolPanel(); toast('已重新校验'); }
     else if (a === 'formula-help') showFormulaHelp();
     else if (a === 'open-report') openReportDialog();
     else if (a === 'print-report') printReport();
@@ -4607,8 +4760,35 @@ function onRightClick(e) {
       applyMaterialToPart(state.pendingMaterial || (sel && sel.materialId) || 'pine');
       state.pendingMaterial = null;
     }
+    else if (a === 'fx-ok') commitFormula();
+    else if (a === 'fx-cancel') cancelFormula();
+    else if (a === 'free-finish') saveAsTemplate();
+    else if (a === 'free-exit') exitFreeBuild();
+    else if (a === 'import') importJSON();
+    else if (a === 'help') showHelp();
     return;
   }
+  const psel = e.target.closest('[data-psel]');
+  if (psel) {
+    const key = psel.getAttribute('data-psel');
+    const p = state.instance.params;
+    const opts = key === 'basis' ? [{ v: 'outer', label: '外尺寸' }, { v: 'inner', label: '内尺寸' }]
+      : key === 'forkEntry' ? [{ v: '2', label: '两面进叉' }, { v: '4', label: '四面进叉' }]
+        : key === 'transport' ? [{ v: 'exportSea', label: '出口 · 海运' }, { v: 'domestic', label: '国内 · 陆运' }, { v: 'exportAir', label: '出口 · 空运' }, { v: 'warehouse', label: '长期仓储' }]
+          : [{ v: '通用出口', label: '通用出口' }, { v: '欧盟', label: '欧盟' }, { v: '美国/加拿大', label: '美国/加拿大' }, { v: '澳大利亚/新西兰', label: '澳大利亚/新西兰' }, { v: '日本', label: '日本' }, { v: '国内', label: '国内' }];
+    openSelect(psel, opts, p[key], (v) => updateParam(key, v, true));
+    return;
+  }
+  const cell = e.target.closest('[data-cell]');
+  if (cell) {
+    const [pid, field] = cell.getAttribute('data-cell').split(':');
+    state.formula = { partId: pid, field };
+    renderToolPanel();
+    setTimeout(() => { const inp = $('#fxInput'); if (inp) { inp.focus(); inp.select(); } }, 20);
+    return;
+  }
+  const row = e.target.closest('[data-row]');
+  if (row) { selectPartById(row.getAttribute('data-row'), false); return; }
   const ps = e.target.closest('[data-part-select]');
   if (ps) { selectPartById(ps.getAttribute('data-part-select')); return; }
   const fsel = e.target.closest('[data-fsel]');
@@ -4642,6 +4822,12 @@ function onRightClick(e) {
   if (fp) { applyFormulaPreset(fp.getAttribute('data-fpreset')); return; }
 }
 function onRightInput(e) {
+  const fparam = e.target.closest('[data-free-param]');
+  if (fparam) { updateParam(fparam.getAttribute('data-free-param'), fparam.value, false); return; }
+  const param = e.target.closest('[data-param]');
+  if (param) { updateParam(param.getAttribute('data-param'), param.value, false); return; }
+  const inst = e.target.closest('[data-inst]');
+  if (inst) { updateInstanceField(inst.getAttribute('data-inst'), inst.value); return; }
   const pf = e.target.closest('[data-pf]');
   if (pf) { updatePart(pf.getAttribute('data-pf'), pf.value, false); return; }
   const rule = e.target.closest('[data-rule]');
@@ -4672,6 +4858,7 @@ function onBottomClick(e) {
 }
 function init() {
   loadRuleSets();
+  loadStock();
   loadStore();
   ensureTemplateRuleRefs();
   loadLayout();
@@ -4682,8 +4869,6 @@ function init() {
   if (typeof init3D === 'function') {
     try { init3D(); } catch (e) { console.warn('3D 初始化失败', e); }
   }
-  if (state.instance && state.panel.left) state.leftView = 'params';
-  renderLeft();
 }
 window.addEventListener('DOMContentLoaded', init);
 
@@ -5058,15 +5243,21 @@ function startFreeBuild(category) {
     partSources: {},
     createdAt: new Date().toISOString()
   };
+  const wasWelcome = !state.instance;
   state.instance = inst;
   state.freeBuild = true;
   state.freeZone = 'bottom';
   state.freeStep = 'size';
-  state.leftView = 'params';
+  state.leftView = 'tree';
   state.selectedTemplateId = null;
   state.selectedPartId = null;
-  state.rightTab = 'part';
-  state.panel.left = true;
+  state.rightTab = 'params';
+  state.rightSub = {};
+  state.panel.right = true;
+  if (wasWelcome) {
+    state.panel.left = false;
+    state.rightWide = false;
+  }
   state.undo = []; state.redo = [];
   state.formula = { partId: null, field: null };
   state.zoom = 1;
@@ -5074,7 +5265,7 @@ function startFreeBuild(category) {
   recompute();
   renderAll();
   if (typeof reset3D === 'function') reset3D();
-  toast('已进入自由搭建：先定目标尺寸，再从底部开始加构件');
+  toast('已进入自由搭建：在右侧先定目标尺寸，再从底部结构开始加构件');
 }
 function syncFreeBaseHeight(inst) {
   if (!inst) return;
@@ -5088,10 +5279,12 @@ function syncFreeBaseHeight(inst) {
     else if (stringer) p.baseHeight = num(stringer.thickness, 0);
     else if (runner) p.baseHeight = num(runner.thickness, 0);
   } else {
+    /* 底座实际叠高 = 墩块 + 滑木/纵梁 + 垫木；STRINGER 也要计入，不能只看 RUNNER */
+    const baseRunner = runner || stringer;
     let base = 0;
     if (block) base += num(block.thickness, 0);
+    if (baseRunner) base += num(baseRunner.thickness, 0);
     if (dun) base += num(dun.thickness, 0);
-    else if (runner) base += num(runner.thickness, 0);
     p.baseHeight = base;
   }
 }
@@ -5129,7 +5322,7 @@ function addFreePart(kind) {
   state.instance.partSources[part.id] = part.role === 'CUSTOM' ? 'custom' : 'manual';
   syncFreeBaseHeight(state.instance);
   state.selectedPartId = part.id;
-  state.rightTab = 'part';
+  state.rightTab = 'params';
   state.dirty = true;
   recompute();
   renderAll();
@@ -5233,6 +5426,653 @@ function exitFreeBuild() {
   if (state.instance && state.instance.parts.length) {
     dialog({ title: '退出自由搭建？', body: '<div>当前自由搭建的结构还没有保存为模板，退出后会丢失。</div>', okText: '退出', tone: 'danger' }).then(ok => { if (ok) doExit(); });
   } else doExit();
+}
+
+/* ==== app3g.js ==== */
+/* ================= ED-03 国标知识包 / 库存 / 三色审计 ================= */
+const STOCK_STORE = 'mcc_param_stock_v1';
+
+const STOCK_SEED = [
+  { id: 'st_ply_12', materialId: 'plywood', kind: 'sheet', name: '胶合板 2440×1220×12', spec: { l: 2440, w: 1220, t: 12 }, qty: 36, unit: '张' },
+  { id: 'st_ply_15', materialId: 'plywood', kind: 'sheet', name: '胶合板 2440×1220×15', spec: { l: 2440, w: 1220, t: 15 }, qty: 24, unit: '张' },
+  { id: 'st_ply_18', materialId: 'plywood', kind: 'sheet', name: '胶合板 2440×1220×18', spec: { l: 2440, w: 1220, t: 18 }, qty: 14, unit: '张' },
+  { id: 'st_ply_21', materialId: 'plywood', kind: 'sheet', name: '胶合板 2440×1220×21', spec: { l: 2440, w: 1220, t: 21 }, qty: 2, unit: '张' },
+  { id: 'st_ply_22', materialId: 'plywood', kind: 'sheet', name: '胶合板 2440×1220×22', spec: { l: 2440, w: 1220, t: 22 }, qty: 10, unit: '张' },
+  { id: 'st_ply_25', materialId: 'plywood', kind: 'sheet', name: '胶合板 2440×1220×25', spec: { l: 2440, w: 1220, t: 25 }, qty: 4, unit: '张' },
+  { id: 'st_osb_15', materialId: 'osb', kind: 'sheet', name: 'OSB 2440×1220×15', spec: { l: 2440, w: 1220, t: 15 }, qty: 12, unit: '张' },
+  { id: 'st_osb_18', materialId: 'osb', kind: 'sheet', name: 'OSB 2440×1220×18', spec: { l: 2440, w: 1220, t: 18 }, qty: 8, unit: '张' },
+  { id: 'st_pine_90x45', materialId: 'pine', kind: 'bar', name: '松木 90×45', spec: { l: 4000, w: 90, t: 45 }, qty: 60, unit: '根' },
+  { id: 'st_pine_90x60', materialId: 'pine', kind: 'bar', name: '松木 90×60', spec: { l: 4000, w: 90, t: 60 }, qty: 40, unit: '根' },
+  { id: 'st_pine_90x90', materialId: 'pine', kind: 'bar', name: '松木 90×90', spec: { l: 4000, w: 90, t: 90 }, qty: 35, unit: '根' },
+  { id: 'st_pine_100x90', materialId: 'pine', kind: 'bar', name: '松木 100×90', spec: { l: 4000, w: 100, t: 90 }, qty: 20, unit: '根' },
+  { id: 'st_pine_100x100', materialId: 'pine', kind: 'bar', name: '松木 100×100', spec: { l: 4000, w: 100, t: 100 }, qty: 12, unit: '根' },
+  { id: 'st_pine_120x120', materialId: 'pine', kind: 'bar', name: '松木 120×120', spec: { l: 4000, w: 120, t: 120 }, qty: 6, unit: '根' },
+  { id: 'st_pine_50x20', materialId: 'pine', kind: 'bar', name: '松木 50×20', spec: { l: 4000, w: 50, t: 20 }, qty: 150, unit: '根' },
+  { id: 'st_pine_50x25', materialId: 'pine', kind: 'bar', name: '松木 50×25', spec: { l: 4000, w: 50, t: 25 }, qty: 120, unit: '根' },
+  { id: 'st_pine_60x25', materialId: 'pine', kind: 'bar', name: '松木 60×25', spec: { l: 4000, w: 60, t: 25 }, qty: 80, unit: '根' },
+  { id: 'st_pine_60x30', materialId: 'pine', kind: 'bar', name: '松木 60×30', spec: { l: 4000, w: 60, t: 30 }, qty: 60, unit: '根' },
+  { id: 'st_pine_90x20', materialId: 'pine', kind: 'bar', name: '松木铺板 90×20', spec: { l: 4000, w: 90, t: 20 }, qty: 120, unit: '根' },
+  { id: 'st_pine_90x22', materialId: 'pine', kind: 'bar', name: '松木铺板 90×22', spec: { l: 4000, w: 90, t: 22 }, qty: 80, unit: '根' },
+  { id: 'st_pine_90x25', materialId: 'pine', kind: 'bar', name: '松木铺板 90×25', spec: { l: 4000, w: 90, t: 25 }, qty: 50, unit: '根' },
+  { id: 'st_radiata_90x90', materialId: 'radiata', kind: 'bar', name: '辐射松 90×90', spec: { l: 4000, w: 90, t: 90 }, qty: 16, unit: '根' },
+  { id: 'st_pine_block_90_45', materialId: 'pine', kind: 'block', name: '松木墩块 90×90×45', spec: { l: 90, w: 90, t: 45 }, qty: 20, unit: '块' },
+  { id: 'st_pine_block_90_70', materialId: 'pine', kind: 'block', name: '松木墩块 90×90×70', spec: { l: 90, w: 90, t: 70 }, qty: 24, unit: '块' },
+  { id: 'st_pine_block_90_90', materialId: 'pine', kind: 'block', name: '松木墩块 90×90×90', spec: { l: 90, w: 90, t: 90 }, qty: 12, unit: '块' },
+  { id: 'st_pine_block_100_80', materialId: 'pine', kind: 'block', name: '松木墩块 100×100×80', spec: { l: 100, w: 100, t: 80 }, qty: 8, unit: '块' },
+  { id: 'st_pine_block_100_90', materialId: 'pine', kind: 'block', name: '松木墩块 100×100×90', spec: { l: 100, w: 100, t: 90 }, qty: 6, unit: '块' }
+];
+
+function getStock() {
+  if (!Array.isArray(state.stock) || !state.stock.length) state.stock = clone(STOCK_SEED);
+  return state.stock;
+}
+function loadStock() {
+  try {
+    const raw = localStorage.getItem(STOCK_STORE);
+    if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr) && arr.length) state.stock = arr; }
+  } catch (e) {}
+  if (!Array.isArray(state.stock) || !state.stock.length) { state.stock = clone(STOCK_SEED); saveStock(); }
+}
+function saveStock() {
+  try { localStorage.setItem(STOCK_STORE, JSON.stringify(getStock())); } catch (e) {}
+}
+
+function packTargets(opts) {
+  const o = opts || {};
+  const t = [{
+    key: 'board', label: '板厚', kind: 'param', param: 'boardThickness', rec: 'board',
+    roles: ['SIDE_PANEL', 'END_DECK', 'TOP_COVER', 'TOP_DECK', 'BOTTOM_DECK'], panelOnly: true
+  }];
+  if (o.runner) t.push({ key: 'runner', label: '滑木 / 纵梁', kind: 'part', roles: o.runner, fields: ['width', 'thickness'], rec: 'runner' });
+  if (o.block) t.push({ key: 'block', label: '墩块', kind: 'part', roles: ['BLOCK'], fields: ['length', 'width', 'thickness'], rec: 'block', stockKind: 'block' });
+  if (o.frame) t.push({ key: 'frame', label: '立柱 / 框架', kind: 'part', roles: ['FRAME'], fields: ['length', 'width'], rec: 'frame', filter: p => p.layout === 'corners' });
+  t.push({ key: 'batten', label: '横档', kind: 'part', roles: ['BATTEN'], fields: ['width', 'thickness'], rec: 'batten', filter: p => ['side-battens', 'end-battens'].includes(p.layout) });
+  return t;
+}
+
+const KNOWLEDGE_PACKS = [
+  {
+    id: 'kp_gb7284', code: 'GB/T 7284-2016', name: '框架木箱', category: 'box', version: '2016',
+    scope: '框架木箱 · 常用推荐（演示）', source: 'GB/T 7284-2016《框架木箱》',
+    disclaimer: '演示用推荐表，不是完整标准条文；正式投产须由包装工程师按适用标准复核，并以实物试验为准。',
+    bands: [
+      { min: 0, max: 500, board: 12, runner: '90×90', block: '90×90×70', frame: '60×30', batten: '50×20', note: '轻载档' },
+      { min: 500, max: 1500, board: 15, runner: '90×90', block: '90×90×90', frame: '90×30', batten: '50×25', note: '中载档' },
+      { min: 1500, max: 3000, board: 18, runner: '100×90', block: '100×100×90', frame: '90×45', batten: '60×25', note: '重载档' },
+      { min: 3000, max: 99999, board: 21, runner: '120×120', block: '120×120×100', frame: '120×45', batten: '60×30', note: '超重载档' }
+    ],
+    targets: packTargets({ runner: ['RUNNER', 'STRINGER'], block: true, frame: true })
+  },
+  {
+    id: 'kp_gb18925', code: 'GB/T 18925-2016', name: '滑木箱', category: 'box', version: '2016',
+    scope: '滑木箱 · 常用推荐（演示）', source: 'GB/T 18925-2016《滑木箱》',
+    disclaimer: '演示用推荐表，不是完整标准条文；正式投产须由包装工程师按适用标准复核，并以实物试验为准。',
+    bands: [
+      { min: 0, max: 500, board: 12, runner: '90×45', batten: '50×20', note: '轻载档' },
+      { min: 500, max: 1500, board: 15, runner: '90×60', batten: '50×25', note: '中载档' },
+      { min: 1500, max: 3000, board: 18, runner: '100×60', batten: '60×25', note: '重载档' },
+      { min: 3000, max: 99999, board: 21, runner: '120×90', batten: '60×30', note: '超重载档' }
+    ],
+    targets: packTargets({ runner: ['RUNNER', 'STRINGER'], frame: true })
+  },
+  {
+    id: 'kp_gb12464', code: 'GB/T 12464-2016', name: '普通木箱', category: 'box', version: '2016',
+    scope: '普通木箱 · 常用推荐（演示）', source: 'GB/T 12464-2016《普通木箱》',
+    disclaimer: '演示用推荐表，不是完整标准条文；正式投产须由包装工程师按适用标准复核，并以实物试验为准。',
+    bands: [
+      { min: 0, max: 500, board: 12, batten: '50×20', note: '轻载档' },
+      { min: 500, max: 1500, board: 15, batten: '50×25', note: '中载档' },
+      { min: 1500, max: 3000, board: 18, batten: '60×25', note: '重载档' },
+      { min: 3000, max: 99999, board: 21, batten: '60×30', note: '超重载档' }
+    ],
+    targets: packTargets({})
+  },
+  {
+    id: 'kp_pallet', code: 'ISO 8611 / GB/T 4996', name: '托盘', category: 'pallet', version: '行业常用',
+    scope: '托盘 · 常用推荐（演示）', source: 'ISO 8611 / GB/T 4996 托盘试验与常用构造',
+    disclaimer: '演示用推荐表，不是完整标准条文；托盘承载与堆码须按实际工况做实物试验。',
+    bands: [
+      { min: 0, max: 500, deck: 20, bottom: 20, stringer: '90×90', midboard: '90×20', block: '90×90×70', runner: '90×90', note: '轻载档' },
+      { min: 500, max: 1500, deck: 22, bottom: 22, stringer: '100×100', midboard: '90×22', block: '100×100×80', runner: '100×100', note: '中载档' },
+      { min: 1500, max: 3000, deck: 25, bottom: 25, stringer: '120×120', midboard: '90×25', block: '120×120×90', runner: '120×120', note: '重载档' },
+      { min: 3000, max: 99999, deck: 25, bottom: 25, stringer: '120×120', midboard: '90×25', block: '120×120×100', runner: '120×120', note: '超重载档' }
+    ],
+    targets: [
+      { key: 'deck', label: '面板厚度', kind: 'part', roles: ['TOP_DECK', 'TOP_COVER'], fields: ['thickness'], rec: 'deck' },
+      { key: 'bottom', label: '底板厚度', kind: 'part', roles: ['BOTTOM_DECK'], fields: ['thickness'], rec: 'bottom' },
+      { key: 'stringer', label: '纵梁', kind: 'part', roles: ['STRINGER'], fields: ['width', 'thickness'], rec: 'stringer' },
+      { key: 'midboard', label: '中间纵梁板', kind: 'part', roles: ['STRINGER_BOARD'], fields: ['width', 'thickness'], rec: 'midboard' },
+      { key: 'block', label: '墩块', kind: 'part', roles: ['BLOCK'], fields: ['length', 'width', 'thickness'], rec: 'block', stockKind: 'block' },
+      { key: 'runner', label: '滑木', kind: 'part', roles: ['RUNNER'], fields: ['width', 'thickness'], rec: 'runner' }
+    ]
+  }
+];
+
+const STD_STATUS_TEXT = { green: '通过', amber: '注意', red: '阻断', skip: '跳过' };
+const STD_STATUS_BADGE = { green: 'green', amber: 'amber', red: 'red', skip: 'gray' };
+
+function pickKnowledgePack(inst, tpl) {
+  const text = `${(tpl && tpl.standard) || ''} ${(tpl && tpl.subtype) || ''} ${(tpl && tpl.name) || ''} ${(inst && inst.name) || ''}`;
+  if ((inst && inst.category === 'pallet') || /8611|4996|托盘/.test(text)) return KNOWLEDGE_PACKS.find(p => p.id === 'kp_pallet');
+  if (/7284|框架/.test(text)) return KNOWLEDGE_PACKS.find(p => p.id === 'kp_gb7284');
+  if (/18925|滑木/.test(text)) return KNOWLEDGE_PACKS.find(p => p.id === 'kp_gb18925');
+  if (!tpl && inst && (inst.parts || []).some(p => ['RUNNER', 'STRINGER', 'BLOCK', 'FRAME'].includes(p.role))) {
+    return KNOWLEDGE_PACKS.find(p => p.id === 'kp_gb7284');
+  }
+  return KNOWLEDGE_PACKS.find(p => p.id === 'kp_gb12464');
+}
+function stdMatchPack(std, pack) {
+  const s = String(std || '');
+  if (pack.id === 'kp_gb7284') return /7284|框架/.test(s);
+  if (pack.id === 'kp_gb18925') return /18925|滑木/.test(s);
+  if (pack.id === 'kp_gb12464') return /12464|普通木箱/.test(s);
+  if (pack.id === 'kp_pallet') return /8611|4996|托盘/.test(s);
+  return true;
+}
+function pickPackBand(pack, kg) {
+  const bands = (pack.bands || []).slice().sort((a, b) => num(a.min, 0) - num(b.min, 0));
+  let band = bands.find(b => kg >= num(b.min, 0) && kg <= num(b.max, 0));
+  let outOfBand = false;
+  if (!band) { band = bands[bands.length - 1]; outOfBand = true; }
+  return { band, outOfBand };
+}
+function parseSpec3(text) {
+  const m = String(text || '').match(/(\d+(?:\.\d+)?)\s*[×xX*]\s*(\d+(?:\.\d+)?)\s*[×xX*]\s*(\d+(?:\.\d+)?)/);
+  return m ? { l: +m[1], w: +m[2], t: +m[3] } : null;
+}
+function recOf(target, band) {
+  if (!band) return null;
+  if (target.rec === 'board' || target.rec === 'deck' || target.rec === 'bottom') {
+    const v = num(band[target.rec], 0);
+    return v > 0 ? { kind: 'scalar', value: v, text: `${v} mm` } : null;
+  }
+  if (target.rec === 'block') {
+    const x = parseSpec3(band.block);
+    return x ? { kind: 'block', l: x.l, w: x.w, t: x.t, text: `${x.l}×${x.w}×${x.t}` } : null;
+  }
+  const x = parseSpec(band[target.rec]);
+  return x ? { kind: 'pair', w: x.w, t: x.t, text: `${x.w}×${x.t}` } : null;
+}
+function specTextOf(target, p) {
+  const f = target.fields || [];
+  if (f.includes('length') && f.includes('width') && !f.includes('thickness')) return `${fmt(p.r_length)}×${fmt(p.r_width)}`;
+  if (f.includes('length')) return `${fmt(p.r_length)}×${fmt(p.r_width)}×${fmt(p.r_thickness)}`;
+  if (f.includes('width')) return `${fmt(p.r_width)}×${fmt(p.r_thickness)}`;
+  return `${fmt(p.r_thickness)} mm`;
+}
+function currentOf(target, inst, d) {
+  const rawById = {};
+  (inst.parts || []).forEach(p => { rawById[p.id] = p; });
+  const affected = (d.parts || []).filter(p => {
+    if (!target.roles || !target.roles.includes(p.role)) return false;
+    if (target.panelOnly && !(p.material && p.material.type === 'panel')) return false;
+    if (target.filter && !target.filter(p)) return false;
+    return true;
+  });
+  if (!affected.length) return null;
+  const rawParts = affected.map(p => rawById[p.id]).filter(Boolean);
+  if (target.kind === 'param') {
+    const value = num(inst.params[target.param], 0);
+    const mismatched = affected.some(p => {
+      const raw = rawById[p.id];
+      return raw && typeof raw.thickness === 'number' && Math.abs(num(raw.thickness, 0) - value) > 0.01;
+    });
+    const formulaConflict = affected.some(p => {
+      const raw = rawById[p.id];
+      if (!raw || !isFormula(raw.thickness)) return false;
+      return String(raw.thickness).trim() !== '=boardThickness';
+    });
+    return { kind: 'param', value, text: `${fmt(value)} mm`, affected, rawParts, mismatched, formulaConflict };
+  }
+  const specs = [...new Set(affected.map(p => specTextOf(target, p)))];
+  return {
+    kind: 'part',
+    text: specs.length === 1 ? specs[0] : `多规格（${specs.length} 种）`,
+    specs, affected, rawParts,
+    formulaConflict: rawParts.some(r => (target.fields || []).some(f => isFormula(r[f]))),
+    mismatched: false
+  };
+}
+function stockUnit(kind) {
+  return kind === 'sheet' ? '张' : kind === 'block' ? '块' : '根';
+}
+function stockSpecMatch(kind, spec, rec) {
+  if (!spec || !rec) return false;
+  if (rec.kind === 'scalar') return Math.abs(num(spec.t, 0) - num(rec.value, 0)) <= 0.01;
+  if (rec.kind === 'pair') return Math.abs(num(spec.w, 0) - num(rec.w, 0)) <= 0.01 && Math.abs(num(spec.t, 0) - num(rec.t, 0)) <= 0.01;
+  if (rec.kind === 'block') return Math.abs(num(spec.l, 0) - num(rec.l, 0)) <= 0.01 && Math.abs(num(spec.w, 0) - num(rec.w, 0)) <= 0.01 && Math.abs(num(spec.t, 0) - num(rec.t, 0)) <= 0.01;
+  return false;
+}
+function stockSpecNear(kind, spec, rec) {
+  if (!spec || !rec) return false;
+  if (rec.kind === 'scalar') return Math.abs(num(spec.t, 0) - num(rec.value, 0)) <= 2;
+  if (rec.kind === 'pair') return Math.abs(num(spec.w, 0) - num(rec.w, 0)) <= 10 && Math.abs(num(spec.t, 0) - num(rec.t, 0)) <= 5;
+  if (rec.kind === 'block') return Math.abs(num(spec.l, 0) - num(rec.l, 0)) <= 10 && Math.abs(num(spec.w, 0) - num(rec.w, 0)) <= 10 && Math.abs(num(spec.t, 0) - num(rec.t, 0)) <= 10;
+  return false;
+}
+function stockNeed(kind, affected, d, rec) {
+  if (kind === 'sheet') {
+    const ids = new Set(affected.map(p => p.id));
+    const area = (d.bom.rows || []).filter(r => ids.has(r.partId)).reduce((s, r) => s + num(r.area, 0), 0);
+    return Math.max(1, Math.ceil(area / (2.44 * 1.22)));
+  }
+  return Math.max(1, affected.reduce((s, p) => s + num(p.r_quantity, 0), 0));
+}
+function stockMatch(target, rec, affected, d) {
+  if (!rec || !affected.length) return { match: 'none', available: 0, need: 0, note: '无目标构件' };
+  const mat = affected[0].material || matById('pine');
+  const stockKind = target.stockKind === 'block' ? 'block' : (target.stockKind || (mat.type === 'panel' ? 'sheet' : 'bar'));
+  const materialId = target.materialId || affected[0].materialId || (stockKind === 'sheet' ? 'plywood' : 'pine');
+  const need = stockNeed(stockKind, affected, d, rec);
+  const pool = getStock().filter(s => s.kind === stockKind);
+  const sameMat = pool.filter(s => s.materialId === materialId);
+  const exact = sameMat.filter(s => stockSpecMatch(stockKind, s.spec, rec));
+  const available = exact.reduce((sum, s) => sum + Math.max(0, num(s.qty, 0) - num(s.reserved, 0)), 0);
+  if (available >= need) return { match: 'exact', available, need, note: `库存 ${available} ${stockUnit(stockKind)} 可用` };
+  if (available > 0) return { match: 'partial', available, need, note: `库存 ${available}/${need} ${stockUnit(stockKind)}，不足` };
+  const near = sameMat.find(s => stockSpecNear(stockKind, s.spec, rec) && Math.max(0, num(s.qty, 0)) > 0);
+  if (near) return { match: 'near', available: Math.max(0, num(near.qty, 0)), need, note: `近似料：${near.name || near.id}` };
+  const sub = pool.find(s => s.materialId !== materialId && stockSpecMatch(stockKind, s.spec, rec) && Math.max(0, num(s.qty, 0)) >= need);
+  if (sub) return { match: 'substitute', available: Math.max(0, num(sub.qty, 0)), need, note: `可替代：${matById(sub.materialId).name}` };
+  return { match: 'none', available: 0, need, note: `无可用库存，需 ${need} ${stockUnit(stockKind)}` };
+}
+function stdLimits(kg) {
+  const rs = getRuleSet();
+  const data = rs ? rs.published.data : defaultRuleData();
+  const list = data.standards || [];
+  const std = list.find(s => kg <= num(s.max, 99999)) || list[list.length - 1] || {};
+  return { minBoard: num(std.minBoard, 0), minRunnerW: num(std.minRunnerW, 0), minRunnerT: num(std.minRunnerT, 0) };
+}
+function totalDiag(c) {
+  c = c || {};
+  return num(c.unplaced, 0) + num(c.floating, 0) + num(c.invalid, 0);
+}
+function syncPalletHeight(inst) {
+  if (!inst || inst.category !== 'pallet') return;
+  const first = roles => (inst.parts || []).find(p => roles.includes(p.role));
+  const th = p => p ? num(p.thickness, 0) : 0;
+  const bottom = th(first(['BOTTOM_DECK']));
+  const block = th(first(['BLOCK']));
+  const mid = th(first(['STRINGER_BOARD']) || first(['STRINGER']) || first(['RUNNER']));
+  const top = th(first(['TOP_DECK', 'TOP_COVER']));
+  const stack = bottom + block + mid + top;
+  if (stack > 0) inst.params.height = round(stack, 1);
+}
+function applyStdRowToInstance(inst, row, opts) {
+  opts = opts || {};
+  const simulate = !!opts.simulate;
+  const t = row.target, rec = row.rec;
+  const rawById = {};
+  (inst.parts || []).forEach(p => { rawById[p.id] = p; });
+  const affectedRaw = (row.current.affected || []).map(p => rawById[p.id]).filter(Boolean);
+  let applied = 0, skipped = 0;
+  const mark = p => { if (!simulate) { inst.partSources = inst.partSources || {}; inst.partSources[p.id] = 'standard'; } };
+  if (t.kind === 'param') {
+    inst.params[t.param] = rec.value;
+    affectedRaw.forEach(raw => {
+      if (isFormula(raw.thickness)) { skipped++; return; }
+      if (typeof raw.thickness === 'number') { raw.thickness = rec.value; applied++; mark(raw); }
+      else skipped++;
+    });
+    /* 参数本身也是一次写入；公式面板会随参数联动 */
+    return { applied: applied + 1, skipped };
+  }
+  affectedRaw.forEach(raw => {
+    let touched = false;
+    (t.fields || []).forEach(f => {
+      const v = f === 'length' ? rec.l : f === 'width' ? rec.w : (rec.kind === 'scalar' ? rec.value : rec.t);
+      if (v == null) return;
+      if (isFormula(raw[f])) { skipped++; return; }
+      raw[f] = v; touched = true;
+    });
+    if (touched) { applied++; mark(raw); } else skipped++;
+  });
+  return { applied, skipped };
+}
+function evaluateStdRow(row, inst, d, outOfBand) {
+  const reasons = [];
+  let status = 'green';
+  const t = row.target, cur = row.current, rec = row.rec;
+  if (!rec || !cur) return row;
+  if (outOfBand) { status = 'amber'; reasons.push('货重超出知识包推荐区间，已取最近档'); }
+  if (cur.mismatched) { if (status !== 'red') status = 'amber'; reasons.push('部分面板厚度与参数不一致，应用后统一'); }
+  if (cur.formulaConflict) { if (status !== 'red') status = 'amber'; reasons.push('目标字段含公式，应用时会跳过'); }
+  const limits = stdLimits(num(inst.params.loadWeight, 0));
+  if (t.kind === 'param' && limits.minBoard && cur.value < limits.minBoard) {
+    status = 'red'; reasons.push(`低于公司标准下限 ${limits.minBoard} mm`);
+  }
+  if (t.key === 'runner' && limits.minRunnerW && cur.affected.some(p => p.r_width < limits.minRunnerW || p.r_thickness < limits.minRunnerT)) {
+    status = 'red'; reasons.push(`低于公司标准下限 ${limits.minRunnerW}×${limits.minRunnerT}`);
+  }
+  if (t.kind === 'param' && rec.value && cur.value > rec.value + 2) {
+    if (status !== 'red') status = 'amber';
+    reasons.push('当前板厚高于推荐，成本偏高');
+  }
+  const st = stockMatch(t, rec, cur.affected, d);
+  row.stock = st;
+  if (st.match === 'none') { status = 'red'; reasons.push(st.note); }
+  else if (['partial', 'near', 'substitute'].includes(st.match)) { if (status !== 'red') status = 'amber'; reasons.push(st.note); }
+  else if (st.match === 'exact') reasons.push(st.note);
+  const copy = clone(inst);
+  applyStdRowToInstance(copy, row, { simulate: true });
+  syncFreeBaseHeight(copy);
+  syncPalletHeight(copy);
+  const d2 = derive(copy);
+  const worse = totalDiag(d2.diagnostics.counts) > totalDiag(d.diagnostics.counts);
+  row.assemblyWorse = worse;
+  if (worse) { status = 'red'; reasons.push('单独应用后装配诊断变差'); }
+  row.status = status; row.reasons = reasons;
+  return row;
+}
+function buildStdAudit(inst, packId) {
+  const tpl = getTemplate();
+  const pack = KNOWLEDGE_PACKS.find(p => p.id === packId) || pickKnowledgePack(inst, tpl);
+  const d = state.derived || derive(inst);
+  const kg = num(inst.params.loadWeight, 0);
+  const { band, outOfBand } = pickPackBand(pack, kg);
+  const rows = [];
+  (pack.targets || []).forEach(target => {
+    const rec = recOf(target, band);
+    if (!rec) return;
+    const cur = currentOf(target, inst, d);
+    if (!cur) return;
+    const row = { key: target.key, label: target.label, target, rec, current: cur, status: 'skip', reasons: [], stock: null, selected: false };
+    evaluateStdRow(row, inst, d, outOfBand);
+    row.selected = row.status === 'green';
+    rows.push(row);
+  });
+  const copyAll = clone(inst);
+  rows.forEach(row => applyStdRowToInstance(copyAll, row, { simulate: true }));
+  syncFreeBaseHeight(copyAll);
+  syncPalletHeight(copyAll);
+  const afterAll = derive(copyAll);
+  const counts = { green: 0, amber: 0, red: 0, skip: 0 };
+  rows.forEach(r => { counts[r.status] = (counts[r.status] || 0) + 1; });
+  const std = (tpl && tpl.standard) || '';
+  let packNotice = '';
+  if (tpl && inst.category !== pack.category) packNotice = '当前结构类型与知识包类型不一致，结果仅作参考。';
+  else if (tpl && std && pack.code && !stdMatchPack(std, pack)) packNotice = `当前模板标准「${std}」与知识包「${pack.code}」不一致，结果仅作参考。`;
+  return { pack, band, outOfBand, kg, tpl, before: d, afterAll, rows, counts, packNotice, limits: stdLimits(kg) };
+}
+function stdDiffText(row) {
+  const t = row.target, c = row.current, r = row.rec;
+  if (t.kind === 'param') {
+    const d = num(r.value, 0) - num(c.value, 0);
+    return d === 0 ? '无差异' : `${d > 0 ? '+' : ''}${fmt(d, 1)} mm`;
+  }
+  const first = c.affected[0];
+  if (!first) return '—';
+  const f = t.fields || [];
+  if (f.includes('length') && f.includes('width') && !f.includes('thickness')) {
+    const dl = num(r.l, 0) - num(first.r_length, 0), dw = num(r.w, 0) - num(first.r_width, 0);
+    const sign = v => `${v > 0 ? '+' : ''}${fmt(v, 0)}`;
+    return `${sign(dl)} / ${sign(dw)} mm`;
+  }
+  if (f.includes('length')) {
+    const dl = num(r.l, 0) - num(first.r_length, 0), dw = num(r.w, 0) - num(first.r_width, 0), dt = num(r.t, 0) - num(first.r_thickness, 0);
+    const sign = v => `${v > 0 ? '+' : ''}${fmt(v, 0)}`;
+    return `${sign(dl)} / ${sign(dw)} / ${sign(dt)} mm`;
+  }
+  if ((t.fields || []).includes('width')) {
+    const dw = num(r.w, 0) - num(first.r_width, 0), dt = num(r.t, 0) - num(first.r_thickness, 0);
+    const sign = v => `${v > 0 ? '+' : ''}${fmt(v, 0)}`;
+    return `${sign(dw)} / ${sign(dt)} mm`;
+  }
+  const dt = num(r.value, 0) - num(first.r_thickness, 0);
+  return dt === 0 ? '无差异' : `${dt > 0 ? '+' : ''}${fmt(dt, 1)} mm`;
+}
+function stdStatusPill(status) {
+  return `<span class="badge ${STD_STATUS_BADGE[status] || 'gray'}">${STD_STATUS_TEXT[status] || status}</span>`;
+}
+function renderStdAudit() {
+  const host = $('#stdAudit');
+  if (!host) return;
+  const a = state.stdAudit;
+  if (!a || !state.stdAuditOpen) { host.hidden = true; return; }
+  host.hidden = false;
+  const inst = state.instance;
+  const transportText = { exportSea: '出口 · 海运', domestic: '国内 · 陆运', exportAir: '出口 · 空运', warehouse: '长期仓储' }[inst.params.transport] || inst.params.transport || '—';
+  const counts = a.counts || {};
+  const selCount = a.rows.filter(r => r.selected && r.status !== 'red').length;
+  const beforeC = a.before.diagnostics.counts, afterC = a.afterAll.diagnostics.counts;
+  const costDelta = num(a.afterAll.bom.cost, 0) - num(a.before.bom.cost, 0);
+  const weightDelta = num(a.afterAll.bom.weight, 0) - num(a.before.bom.weight, 0);
+  const heightDelta = num(a.afterAll.env.outerH, 0) - num(a.before.env.outerH, 0);
+  const issues = a.rows.filter(r => r.stock && ['none', 'partial', 'near', 'substitute'].includes(r.stock.match));
+  const opts = KNOWLEDGE_PACKS.map(p => `<option value="${esc(p.id)}" ${p.id === a.pack.id ? 'selected' : ''}>${esc(p.code)} · ${esc(p.name)}</option>`).join('');
+  const rowsHtml = a.rows.map(row => {
+    const disabled = row.status === 'red' || row.status === 'skip';
+    return `<tr class="${row.selected ? 'on' : ''} ${row.status === 'skip' ? 'skip' : ''}" title="${esc(a.pack.code + ' · ' + (a.band.note || '常用推荐'))}">
+      <td class="std-check"><input type="checkbox" data-std-row="${esc(row.key)}" ${row.selected ? 'checked' : ''} ${disabled ? 'disabled' : ''}></td>
+      <td><b>${esc(row.label)}</b><div class="std-reason">当前 ${esc(row.current.text)} → 推荐 ${esc(row.rec.text)}</div><div class="std-reason">差异 ${esc(stdDiffText(row))} · 影响 ${row.current.affected.length} 项</div></td>
+      <td><div class="std-reason">${esc(row.stock ? row.stock.note : '—')}</div></td>
+      <td>${stdStatusPill(row.status)}<div class="std-reason">${row.reasons.map(esc).join('；')}</div></td>
+    </tr>`;
+  }).join('');
+  const issueHtml = issues.length ? issues.map(r => `<div class="audit-stock-line"><span>${esc(r.label)}</span><b>${esc(r.stock.note)}</b></div>`).join('') : `<div class="status-row ok">${icon('check')}<span>库存全部精确匹配</span></div>`;
+  const worse = totalDiag(afterC) > totalDiag(beforeC);
+  host.innerHTML = `<div class="rule-head">
+    <button class="btn sm" data-std-act="close">← 返回工作台</button>
+    <span class="title">按国标配规格</span>
+    <span class="badge blue">ED-03</span>
+    <span class="muted" style="font-size:11px;">${esc(a.pack.scope || '')}</span>
+    <span style="flex:1"></span>
+    <label class="muted" style="font-size:11px;">知识包</label>
+    <select class="std-select" data-std-pack>${opts}</select>
+  </div>
+  <div class="audit-body">
+    <div class="audit-left">
+      ${a.packNotice ? `<div class="audit-warn">${esc(a.packNotice)}</div>` : ''}
+      <div class="card"><div class="card-title">结构输入</div>
+        <div class="kv"><span class="k">结构</span><span class="v">${esc(inst.name)}</span></div>
+        <div class="kv"><span class="k">模板</span><span class="v">${esc(a.tpl ? a.tpl.name : '自由搭建')}</span></div>
+        <div class="kv"><span class="k">外尺寸</span><span class="v">${fmt(a.before.env.outerL)}×${fmt(a.before.env.outerW)}×${fmt(a.before.env.outerH)}</span></div>
+        <div class="kv"><span class="k">货重 / 堆码</span><span class="v">${fmt(a.kg)} kg / ${num(inst.params.stackLayers, 1)} 层</span></div>
+        <div class="kv"><span class="k">口径 / 运输</span><span class="v">${inst.params.basis === 'inner' ? '内尺寸' : '外尺寸'} · ${esc(transportText)}</span></div>
+      </div>
+      <div class="card"><div class="card-title">知识包</div>
+        <div class="audit-pack-title"><b>${esc(a.pack.code)}</b><span class="badge gray">${esc(a.pack.version || '')}</span></div>
+        <div class="kv"><span class="k">名称</span><span class="v">${esc(a.pack.name)}</span></div>
+        <div class="kv"><span class="k">来源</span><span class="v" style="max-width:150px;white-space:normal;text-align:right;">${esc(a.pack.source || '')}</span></div>
+        <div class="hint">${esc(a.pack.disclaimer || '')}</div>
+      </div>
+      <div class="card"><div class="card-title">命中档位</div>
+        <div class="kv"><span class="k">当前货重</span><span class="v">${fmt(a.kg)} kg</span></div>
+        <div class="kv"><span class="k">推荐区间</span><span class="v">${a.band.min}–${a.band.max >= 99999 ? '∞' : a.band.max} kg</span></div>
+        <div class="kv"><span class="k">档位说明</span><span class="v">${esc(a.band.note || '常用推荐')}</span></div>
+      </div>
+      <div class="card"><div class="card-title">公司标准下限</div>
+        <div class="kv"><span class="k">板厚下限</span><span class="v">${fmt(a.limits.minBoard)} mm</span></div>
+        <div class="kv"><span class="k">滑木下限</span><span class="v">${fmt(a.limits.minRunnerW)}×${fmt(a.limits.minRunnerT)}</span></div>
+        <div class="hint">下限来自公司规则集；知识包推荐高于下限不代表“合规”，只代表推荐。</div>
+      </div>
+    </div>
+    <div class="audit-center">
+      <div class="audit-summary">
+        ${stdStatusPill('green')} <b>${counts.green || 0}</b>
+        ${stdStatusPill('amber')} <b>${counts.amber || 0}</b>
+        ${stdStatusPill('red')} <b>${counts.red || 0}</b>
+        <span class="sp"></span>
+        <span class="muted" id="stdSelCount" style="font-size:10.5px;">已选 ${selCount} 项</span>
+      </div>
+      <div class="audit-table-wrap">
+        <table class="audit-table">
+          <thead><tr><th class="std-check"></th><th>建议项（当前 → 推荐）</th><th>库存匹配</th><th>三色结论</th></tr></thead>
+          <tbody>${rowsHtml || '<tr><td colspan="4" style="padding:22px;text-align:center;color:var(--ink-3);">当前结构没有可审计的推荐项。</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="audit-right">
+      <div class="kpi-grid">
+        <div class="kpi"><div class="lab">通过</div><div class="num" style="color:var(--primary);">${counts.green || 0}</div><div class="unit">项</div></div>
+        <div class="kpi"><div class="lab">注意</div><div class="num" style="color:var(--warn);">${counts.amber || 0}</div><div class="unit">项</div></div>
+        <div class="kpi"><div class="lab">阻断</div><div class="num" style="color:${counts.red ? 'var(--danger)' : 'var(--ink)'};">${counts.red || 0}</div><div class="unit">项</div></div>
+        <div class="kpi"><div class="lab">已选</div><div class="num">${selCount}</div><div class="unit">项</div></div>
+      </div>
+      <div class="card"><div class="card-title">影响预估 <span class="sub">应用全部建议</span></div>
+        <div class="kv"><span class="k">材料费</span><span class="v">${costDelta >= 0 ? '+' : ''}${fmt(costDelta, 0)} 元</span></div>
+        <div class="kv"><span class="k">重量</span><span class="v">${weightDelta >= 0 ? '+' : ''}${fmt(weightDelta, 1)} kg</span></div>
+        ${heightDelta ? `<div class="kv"><span class="k">总高</span><span class="v">${heightDelta >= 0 ? '+' : ''}${fmt(heightDelta, 1)} mm</span></div>` : ''}
+        <div class="hint">相对当前结构，按所选知识包全部建议计算；仅作方案筛查。</div>
+      </div>
+      <div class="card"><div class="card-title">装配预演</div>
+        <div class="status-row ${worse ? 'err' : 'ok'}">${icon(worse ? 'alert' : 'check')}<span>${worse ? '应用全部建议后装配诊断变差' : '应用全部建议后装配状态不下降'}</span></div>
+        <div class="kv"><span class="k">未放置 / 悬空 / 不合法</span><span class="v">${afterC.unplaced} / ${afterC.floating} / ${afterC.invalid}</span></div>
+        <div class="hint">预演在副本上运行，不会修改当前结构；红项建议逐项确认。</div>
+      </div>
+      <div class="card"><div class="card-title">库存缺口 <span class="sub">${issues.length} 项</span></div>${issueHtml}</div>
+      <div class="card"><div class="card-title">操作</div>
+        <div class="btn-row">
+          <button class="btn sm" data-std-act="select-green">仅选绿色</button>
+          <button class="btn sm" data-std-act="select-all">全选可用</button>
+          <button class="btn sm" data-std-act="clear">清空</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn sm primary" id="stdApplyBtn" data-std-act="apply" ${selCount ? '' : 'disabled'}>应用选中（${selCount}）</button>
+          <button class="btn sm" data-std-act="recalc">重新计算</button>
+        </div>
+        <div class="btn-row"><button class="btn sm" data-std-act="export">导出审计 CSV</button></div>
+      </div>
+      <div class="lp-note">三色口径：绿=达到下限且库存精确；黄=高于/低于推荐、近似库存、替代料或公式冲突；红=低于硬下限、无库存或应用后装配变差。知识包与库存均为演示种子数据，非完整国标库、非实时 ERP 库存。</div>
+    </div>
+  </div>`;
+}
+function updateStdAuditSelectionDom() {
+  const a = state.stdAudit;
+  if (!a) return;
+  const n = a.rows.filter(r => r.selected && r.status !== 'red').length;
+  const cnt = document.getElementById('stdSelCount');
+  if (cnt) cnt.textContent = `已选 ${n} 项`;
+  const btn = document.getElementById('stdApplyBtn');
+  if (btn) { btn.disabled = !n; btn.textContent = `应用选中（${n}）`; }
+}
+function openStdAudit() {
+  if (!state.instance) { toast('请先选择一个结构模板', 'warn'); return; }
+  try {
+    const pack = pickKnowledgePack(state.instance, getTemplate());
+    state.stdAuditPackId = pack.id;
+    state.stdAudit = buildStdAudit(state.instance, pack.id);
+    state.stdAuditOpen = true;
+    renderStdAudit();
+  } catch (e) {
+    console.warn('国标审计失败', e);
+    toast('审计生成失败：' + e.message, 'err');
+  }
+}
+function closeStdAudit() {
+  state.stdAuditOpen = false;
+  state.stdAudit = null;
+  const host = $('#stdAudit');
+  if (host) { host.hidden = true; host.innerHTML = ''; }
+}
+async function applyStdAudit() {
+  const a = state.stdAudit, inst = state.instance;
+  if (!a || !inst) return;
+  const rows = a.rows.filter(r => r.selected && r.status !== 'red');
+  if (!rows.length) { toast('请至少勾选一项可应用建议', 'warn'); return; }
+  pushUndo(true);
+  const beforeInst = clone(inst);
+  const beforeCounts = state.derived.diagnostics.counts;
+  let applied = 0, skipped = 0;
+  rows.forEach(row => {
+    const r = applyStdRowToInstance(inst, row, { simulate: false });
+    applied += r.applied; skipped += r.skipped;
+  });
+  syncFreeBaseHeight(inst);
+  syncPalletHeight(inst);
+  state.dirty = true;
+  recompute();
+  if (!applied) {
+    state.instance = beforeInst;
+    recompute();
+    renderAll();
+    toast('选中项都是公式字段，未写入', 'warn');
+    return;
+  }
+  const afterCounts = state.derived.diagnostics.counts;
+  if (totalDiag(afterCounts) > totalDiag(beforeCounts)) {
+    const keep = await dialog({
+      title: '应用后装配诊断变差',
+      body: `<div>应用后：${afterCounts.unplaced} 未放置 / ${afterCounts.floating} 悬空 / ${afterCounts.invalid} 不合法。</div><div class="hint">可以保留并到“装配”页查看，或撤销本次写入。</div>`,
+      okText: '保留并查看', cancelText: '撤销', tone: 'danger'
+    });
+    if (!keep) {
+      state.instance = beforeInst;
+      state.dirty = true;
+      recompute();
+      renderAll();
+      closeStdAudit();
+      toast('已撤销本次应用', 'warn');
+      return;
+    }
+  }
+  inst.stdAudit = { packId: a.pack.id, code: a.pack.code, version: a.pack.version, at: new Date().toISOString(), applied: rows.map(r => r.key), skipped };
+  saveStore();
+  state.dirty = false;
+  renderAll();
+  closeStdAudit();
+  toast(`已应用 ${rows.length} 项国标建议${applied !== rows.length ? '，写入 ' + applied + ' 个字段' : ''}${skipped ? '，跳过 ' + skipped + ' 项公式字段' : ''}`);
+}
+function exportStdAuditCsv() {
+  const a = state.stdAudit;
+  if (!a) return;
+  const rows = [
+    ['知识包', a.pack.code, a.pack.name, '版本', a.pack.version],
+    ['结构', state.instance.name, '货重kg', a.kg, '档位', `${a.band.min}–${a.band.max}`],
+    ['建议项', '当前', '推荐', '差异', '库存', '三色', '原因', '来源']
+  ];
+  a.rows.forEach(r => rows.push([
+    r.label, r.current.text, r.rec.text, stdDiffText(r),
+    r.stock ? r.stock.note : '', STD_STATUS_TEXT[r.status] || r.status,
+    r.reasons.join('；'), `${a.pack.code} · ${a.band.note || ''}`
+  ]));
+  const csv = '\uFEFF' + rows.map(row => row.map(csvEscape).join(',')).join('\r\n');
+  downloadFile('国标审计-' + (state.instance.name || '结构') + '.csv', csv, 'text/csv;charset=utf-8');
+  toast('已导出审计 CSV');
+}
+function onStdAuditClick(e) {
+  const btn = e.target.closest('[data-std-act]');
+  if (!btn) return;
+  const a = btn.getAttribute('data-std-act');
+  if (a === 'close') closeStdAudit();
+  else if (a === 'apply') applyStdAudit();
+  else if (a === 'export') exportStdAuditCsv();
+  else if (a === 'recalc') {
+    if (!state.instance) return;
+    state.stdAudit = buildStdAudit(state.instance, state.stdAudit ? state.stdAudit.pack.id : state.stdAuditPackId);
+    renderStdAudit();
+  } else if (a === 'select-green' || a === 'select-all' || a === 'clear') {
+    if (!state.stdAudit) return;
+    state.stdAudit.rows.forEach(r => {
+      r.selected = a === 'clear' ? false : a === 'select-green' ? r.status === 'green' : ['green', 'amber'].includes(r.status);
+    });
+    renderStdAudit();
+  }
+}
+function onStdAuditChange(e) {
+  const packSel = e.target.closest('[data-std-pack]');
+  if (packSel) {
+    if (!state.instance) return;
+    state.stdAuditPackId = packSel.value;
+    try {
+      state.stdAudit = buildStdAudit(state.instance, packSel.value);
+      renderStdAudit();
+    } catch (err) {
+      console.warn(err);
+      toast('知识包切换失败：' + err.message, 'err');
+    }
+    return;
+  }
+  const cb = e.target.closest('[data-std-row]');
+  if (cb && state.stdAudit) {
+    const row = state.stdAudit.rows.find(r => r.key === cb.getAttribute('data-std-row'));
+    if (row) {
+      row.selected = cb.checked;
+      const tr = cb.closest('tr');
+      if (tr) tr.classList.toggle('on', cb.checked);
+      updateStdAuditSelectionDom();
+    }
+  }
 }
 
 /* ==== app4.js ==== */

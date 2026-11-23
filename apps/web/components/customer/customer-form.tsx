@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/api-error';
 import { randomUuid } from '@/lib/uuid';
 
 // 客户表单（product/customer.md R-客户-001；页面模式规范见 product/平台布局.md）：
@@ -86,25 +87,23 @@ export function CustomerForm({
     setSubmitting(true);
     try {
       if (customerId) {
-        const { response } = await api.PUT('/api/v1/customers/{id}', {
+        const { error: apiError, response } = await api.PUT('/api/v1/customers/{id}', {
           params: { path: { id: customerId } },
           body: parsed.data,
         });
         if (!response.ok) {
-          const body = (await response.json().catch(() => null)) as { message?: string } | null;
-          setError(body?.message ?? '保存失败，请稍后重试');
+          setError(apiErrorMessage(apiError, response.status));
           return;
         }
         router.push(`/admin/customers/${customerId}`);
         return;
       }
-      const { data, response } = await api.POST('/api/v1/customers', {
+      const { data, error: apiError, response } = await api.POST('/api/v1/customers', {
         body: parsed.data,
         headers: { 'Idempotency-Key': randomUuid() },
       });
       if (!response.ok || !data) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '保存失败，请稍后重试');
+        setError(apiErrorMessage(apiError, response.status));
         return;
       }
       router.push(`/admin/customers/${data.id}`);

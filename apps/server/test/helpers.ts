@@ -1,3 +1,5 @@
+import { MIGRATION_ROLE_TEMPLATES, SYSTEM_ROLE_ID } from '@mcc/shared';
+import type { PrismaClient } from '@mcc/db';
 import { runWithTenant } from '../src/modules/tenant/tenant-context.js';
 
 // 集成测试的租户夹具：setup.ts 创建 TN-90001 并在每个文件前清空其业务数据，
@@ -42,4 +44,49 @@ export function scopedClient<T extends object>(client: T, tenantId = TEST_TENANT
       },
     });
   return wrap(client) as T;
+}
+
+export type TestRoleCode = 'ADMIN' | 'SALES' | 'FINANCE' | 'WORKER';
+
+/**
+ * 测试账号的角色夹具（R-账号与权限-006）：
+ * ADMIN → 系统全局角色；SALES / FINANCE / WORKER → 本租户迁移角色（按旧矩阵建一次）。
+ * setup.ts 会清空 it-tenant 的业务数据，因此每个 spec 首次调用时按需重建。
+ */
+export async function testRoleId(
+  db: PrismaClient,
+  role: TestRoleCode,
+): Promise<string> {
+  if (role === 'ADMIN') {
+    return SYSTEM_ROLE_ID;
+  }
+  const template = MIGRATION_ROLE_TEMPLATES.find((item) => item.code === role);
+  if (!template) {
+    throw new Error(`未知测试角色：${role}`);
+  }
+  const existing = await db.role.findFirst({
+    where: { tenantId: TEST_TENANT_ID, code: role },
+    select: { id: true },
+  });
+  if (existing) {
+    return existing.id;
+  }
+  const created = await db.role.create({
+    data: {
+      tenantId: TEST_TENANT_ID,
+      code: template.code,
+      name: template.name,
+      description: template.description,
+      isMigration: true,
+    },
+    select: { id: true },
+  });
+  await db.rolePermission.createMany({
+    data: template.scopes.map((scope) => ({
+      tenantId: TEST_TENANT_ID,
+      roleId: created.id,
+      scope,
+    })),
+  });
+  return created.id;
 }

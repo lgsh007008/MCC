@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { tenantUpdateSchema, type ApiSchemas } from '@mcc/shared';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
 import {
   Dialog,
   DialogContent,
@@ -27,6 +28,8 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { opsApi } from '@/lib/ops/api';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
+import { useTransientMessage } from '@/lib/use-transient-message';
 
 // 租户列表（design/租户.md §7）：筛选 + 分页；账号数经 auth 批量接口客户端组合。
 type TenantRow = ApiSchemas['TenantListItemDto'];
@@ -47,8 +50,9 @@ export default function OpsTenantsPage(): React.ReactElement {
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ code: '', name: '', status: '', planId: '', source: '' });
   const [applied, setApplied] = useState(filters);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { message: feedback, tone: feedbackTone, show: showFeedback, clear: clearFeedback } =
+    useTransientMessage();
+  const [dialogError, setDialogError] = useState<string | null>(null);
 
   const [editTarget, setEditTarget] = useState<TenantRow | null>(null);
   const [editForm, setEditForm] = useState({ name: '', note: '' });
@@ -92,6 +96,7 @@ export default function OpsTenantsPage(): React.ReactElement {
   });
 
   const data = listQuery.data ?? EMPTY_LIST;
+  const listError = listQuery.isError ? '加载失败，请稍后重试' : null;
   const tenantIds = data.items.map((item) => item.id);
 
   const countsQuery = useQuery({
@@ -119,11 +124,13 @@ export default function OpsTenantsPage(): React.ReactElement {
 
   const submit = (event: React.FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
+    clearFeedback();
     setApplied({ ...filters });
     setPage(1);
   };
 
   const reset = (): void => {
+    clearFeedback();
     const next = { code: '', name: '', status: '', planId: '', source: '' };
     setFilters(next);
     setApplied(next);
@@ -135,35 +142,34 @@ export default function OpsTenantsPage(): React.ReactElement {
     if (!editTarget) {
       return;
     }
-    setError(null);
-    setNotice(null);
+    setDialogError(null);
     const parsed = tenantUpdateSchema.safeParse(editForm);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '输入不合法');
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
     }
     setSubmitting(true);
     try {
-      const { response } = await opsApi.PUT('/api/v1/ops/tenants/{id}', {
+      const { error: apiError, response } = await opsApi.PUT('/api/v1/ops/tenants/{id}', {
         params: { path: { id: editTarget.id } },
         body: parsed.data,
       });
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '保存失败，请稍后重试');
+        setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
       setEditTarget(null);
-      setNotice('租户信息已更新');
+      showFeedback('租户信息已更新');
       await queryClient.invalidateQueries({ queryKey: ['ops-tenants'] });
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleToggleStatus(row: TenantRow): Promise<void> {
-    setError(null);
-    setNotice(null);
+    clearFeedback();
     const nextStatus = row.status === 'active' ? 'suspended' : 'active';
     if (nextStatus === 'suspended') {
       const ok = await confirm({
@@ -176,17 +182,23 @@ export default function OpsTenantsPage(): React.ReactElement {
         return;
       }
     }
-    const { response } = await opsApi.PATCH('/api/v1/ops/tenants/{id}/status', {
-      params: { path: { id: row.id } },
-      body: { status: nextStatus },
-    });
-    if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { message?: string } | null;
-      setError(body?.message ?? '操作失败，请稍后重试');
-      return;
+    try {
+      const { error: apiError, response } = await opsApi.PATCH(
+        '/api/v1/ops/tenants/{id}/status',
+        {
+          params: { path: { id: row.id } },
+          body: { status: nextStatus },
+        },
+      );
+      if (!response.ok) {
+        showFeedback(apiErrorMessage(apiError, response.status), 'error');
+        return;
+      }
+      showFeedback(nextStatus === 'active' ? '租户已启用' : '租户已停用');
+      await queryClient.invalidateQueries({ queryKey: ['ops-tenants'] });
+    } catch {
+      showFeedback(networkErrorMessage(), 'error');
     }
-    setNotice(nextStatus === 'active' ? '租户已启用' : '租户已停用');
-    await queryClient.invalidateQueries({ queryKey: ['ops-tenants'] });
   }
 
   const total = data.total;
@@ -260,8 +272,8 @@ export default function OpsTenantsPage(): React.ReactElement {
         <Button onClick={() => router.push('/ops/tenants/new')}>开通租户</Button>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
+      {listError ? <InlineFeedback text={listError} tone="error" /> : null}
+      <InlineFeedback text={feedback} tone={feedbackTone} />
 
       <div className="min-h-60 flex-1 rounded-lg border border-border bg-card">
         <Table containerClassName="h-full overflow-y-auto">
@@ -317,6 +329,8 @@ export default function OpsTenantsPage(): React.ReactElement {
                         variant="outline"
                         size="sm"
                         onClick={() => {
+                          setDialogError(null);
+                          clearFeedback();
                           setEditTarget(row);
                           setEditForm({ name: row.name, note: row.note });
                         }}
@@ -364,7 +378,15 @@ export default function OpsTenantsPage(): React.ReactElement {
         </Button>
       </div>
 
-      <Dialog open={editTarget !== null} onOpenChange={(open) => !open && setEditTarget(null)}>
+      <Dialog
+        open={editTarget !== null}
+        onOpenChange={(next) => {
+          if (!next) {
+            setEditTarget(null);
+            setDialogError(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>编辑租户</DialogTitle>
@@ -387,6 +409,7 @@ export default function OpsTenantsPage(): React.ReactElement {
                 onChange={(event) => setEditForm({ ...editForm, note: event.target.value })}
               />
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>
                 取消

@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
 import {
   Dialog,
   DialogContent,
@@ -31,6 +32,8 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { opsApi } from '@/lib/ops/api';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
+import { useTransientMessage } from '@/lib/use-transient-message';
 
 // 套餐管理（design/租户.md §7）：列表 + 新建 / 编辑弹窗 + 启停；功能只列可售功能，基础功能不在选项中。
 type PlanRow = ApiSchemas['PlanDto'];
@@ -41,8 +44,9 @@ const EMPTY_LIST: PlanList = { total: 0, items: [] };
 export default function OpsPlansPage(): React.ReactElement {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { message: feedback, tone: feedbackTone, show: showFeedback, clear: clearFeedback } =
+    useTransientMessage();
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [target, setTarget] = useState<PlanRow | null>(null);
   const [open, setOpen] = useState(false);
@@ -64,11 +68,13 @@ export default function OpsPlansPage(): React.ReactElement {
     },
   });
   const data = listQuery.data ?? EMPTY_LIST;
+  const listError = listQuery.isError ? '加载失败，请稍后重试' : null;
 
   function openCreate(): void {
     setTarget(null);
     setForm({ name: '', maxAccounts: '20', note: '', featureCodes: new Set() });
-    setError(null);
+    setDialogError(null);
+    clearFeedback();
     setOpen(true);
   }
 
@@ -80,14 +86,14 @@ export default function OpsPlansPage(): React.ReactElement {
       note: plan.note,
       featureCodes: new Set(plan.featureCodes),
     });
-    setError(null);
+    setDialogError(null);
+    clearFeedback();
     setOpen(true);
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    setError(null);
-    setNotice(null);
+    setDialogError(null);
     const parsed = planCreateSchema.safeParse({
       name: form.name,
       maxAccounts: Number(form.maxAccounts),
@@ -95,7 +101,7 @@ export default function OpsPlansPage(): React.ReactElement {
       featureCodes: [...form.featureCodes],
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '输入不合法');
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
     }
     setSubmitting(true);
@@ -107,21 +113,21 @@ export default function OpsPlansPage(): React.ReactElement {
           })
         : await opsApi.POST('/api/v1/ops/plans', { body: parsed.data });
       if (!result.response.ok) {
-        const body = (await result.response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '保存失败，请稍后重试');
+        setDialogError(apiErrorMessage(result.error, result.response.status));
         return;
       }
       setOpen(false);
-      setNotice(target ? '套餐已更新' : '套餐已创建');
+      showFeedback(target ? '套餐已更新' : '套餐已创建');
       await queryClient.invalidateQueries({ queryKey: ['ops-plans'] });
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleToggleStatus(plan: PlanRow): Promise<void> {
-    setError(null);
-    setNotice(null);
+    clearFeedback();
     const nextStatus = plan.status === 'active' ? 'inactive' : 'active';
     if (nextStatus === 'inactive') {
       const ok = await confirm({
@@ -134,16 +140,23 @@ export default function OpsPlansPage(): React.ReactElement {
         return;
       }
     }
-    const { response } = await opsApi.PATCH('/api/v1/ops/plans/{id}/status', {
-      params: { path: { id: plan.id } },
-      body: { status: nextStatus },
-    });
-    if (!response.ok) {
-      setError('操作失败，请稍后重试');
-      return;
+    try {
+      const { error: apiError, response } = await opsApi.PATCH(
+        '/api/v1/ops/plans/{id}/status',
+        {
+          params: { path: { id: plan.id } },
+          body: { status: nextStatus },
+        },
+      );
+      if (!response.ok) {
+        showFeedback(apiErrorMessage(apiError, response.status), 'error');
+        return;
+      }
+      showFeedback(nextStatus === 'active' ? '套餐已启用' : '套餐已停用');
+      await queryClient.invalidateQueries({ queryKey: ['ops-plans'] });
+    } catch {
+      showFeedback(networkErrorMessage(), 'error');
     }
-    setNotice(nextStatus === 'active' ? '套餐已启用' : '套餐已停用');
-    await queryClient.invalidateQueries({ queryKey: ['ops-plans'] });
   }
 
   return (
@@ -152,8 +165,8 @@ export default function OpsPlansPage(): React.ReactElement {
         <Button onClick={openCreate}>新建套餐</Button>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
+      {listError ? <InlineFeedback text={listError} tone="error" /> : null}
+      <InlineFeedback text={feedback} tone={feedbackTone} />
 
       <div className="min-h-60 flex-1 rounded-lg border border-border bg-card">
         <Table containerClassName="h-full overflow-y-auto">
@@ -221,7 +234,15 @@ export default function OpsPlansPage(): React.ReactElement {
         </Table>
       </div>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) {
+            setDialogError(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>{target ? '编辑套餐' : '新建套餐'}</DialogTitle>
@@ -280,6 +301,7 @@ export default function OpsPlansPage(): React.ReactElement {
                 onChange={(event) => setForm({ ...form, note: event.target.value })}
               />
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 取消

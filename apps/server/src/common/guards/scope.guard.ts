@@ -1,7 +1,8 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
-import { hasScope, type Scope } from '@mcc/shared';
+import { hasPermission, type Scope } from '@mcc/shared';
+import { RolesService } from '../../modules/auth/index.js';
 import { AuditService } from '../../modules/audit/index.js';
 import { runWithTenant } from '../../modules/tenant/index.js';
 import type { AuthUser } from '../decorators/current-user.decorator.js';
@@ -25,9 +26,10 @@ export class ScopeGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly audit: AuditService,
+    private readonly roles: RolesService,
   ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
@@ -53,7 +55,16 @@ export class ScopeGuard implements CanActivate {
     if (!user) {
       return true;
     }
-    if (required.every((scope) => hasScope(user.role, scope))) {
+
+    // 有效 scope 由服务端按 roleId 解析（系统 ADMIN → 常量，自定义角色 → role_permissions + 缓存）
+    const effective = await this.roles.resolveEffectiveRole(user.tenantId, user.roleId);
+    if (!effective) {
+      throw problem(401, 'TOKEN_INVALID', '当前角色不存在，请重新登录');
+    }
+    if (!effective.isActive) {
+      throw problem(403, 'ROLE_INACTIVE', '当前角色已停用，请联系管理员');
+    }
+    if (required.every((scope) => hasPermission(effective.permissions, scope))) {
       return true;
     }
 
@@ -73,7 +84,7 @@ export class ScopeGuard implements CanActivate {
         this.audit.write({
           actorId: user.userId,
           actorUsername: user.username,
-          actorRole: user.role,
+          actorRole: user.roleCode,
           domain: meta?.domain ?? fallback.domain,
           action: meta?.action ?? fallback.action,
           actionLabel: meta?.label ?? null,

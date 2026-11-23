@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { opsApi } from '@/lib/ops/api';
+import { apiErrorMessage } from '@/lib/api-error';
 import { randomUuid } from '@/lib/uuid';
 
 // 开通租户（design/租户.md §6.1）：两步——先建租户，再建首管理员；
@@ -81,8 +82,7 @@ export default function OpsTenantNewPage(): React.ReactElement {
         headers: { 'Idempotency-Key': randomUuid() },
       });
       if (!created.response.ok || !created.data) {
-        const body = (await created.response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '开通失败，请稍后重试');
+        setError(apiErrorMessage(created.error, created.response.status));
         return;
       }
       const tenantId = created.data.id;

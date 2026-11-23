@@ -182,15 +182,22 @@ test('登录 → 包装设计 → 订单菜单 → 销售单列表 → 退出 �
   await expect(page.getByRole('cell', { name: 'admin', exact: true })).toBeVisible();
   await expect(page.getByText(/第 1 \/ \d+ 页 · 共 \d+ 条/)).toBeVisible();
 
-  // 角色权限说明：只读弹窗展示四角色矩阵与端权限说明
-  await page.getByRole('button', { name: '角色权限说明' }).click();
-  const permissionsDialog = page.getByTestId('role-permissions-dialog');
-  await expect(permissionsDialog).toBeVisible();
-  await expect(permissionsDialog.getByText('管理员', { exact: true })).toBeVisible();
-  await expect(permissionsDialog.getByText('工人', { exact: true })).toBeVisible();
-  await expect(permissionsDialog.getByText(/PC 与手机端共用同一套权限/)).toBeVisible();
-  await permissionsDialog.getByRole('button', { name: '关闭' }).click();
-  await expect(permissionsDialog).toHaveCount(0);
+  // 角色管理：独立 /admin/roles 主从编辑页，系统 ADMIN 只读可复制（R-账号与权限-006）
+  await page.getByRole('button', { name: '角色管理', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/roles$/);
+  await expect(page.getByText('管理员', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: '复制', exact: true })).toBeVisible();
+  // 主从编辑页：页面本身不出现横向滚动（1440 / 1024 两档）
+  for (const width of [1440, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+      )
+      .toBe(true);
+  }
 
   // 退出登录 → 回登录页
   await page.getByRole('button', { name: '账号菜单' }).click();

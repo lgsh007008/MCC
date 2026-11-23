@@ -95,14 +95,15 @@ export class UsersController {
 
   @Patch(':id/role')
   @AuditAction({ domain: 'auth', action: 'change-user-role', label: '修改账号角色', objectType: 'user' })
-  @ApiOperation({ summary: '修改角色（不能降级最后一个启用管理员）' })
+  @ApiOperation({ summary: '修改角色（不能修改自己，不能降级最后一个启用管理员）' })
   @ApiBody({ type: UserRoleBodyDto })
   @ApiOkResponse({ type: UserDto })
   setRole(
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(userRoleInputSchema)) body: UserRoleInput,
+    @CurrentUser() user: AuthUser,
   ): Promise<UserDto> {
-    return this.usersService.setRole(id, body);
+    return this.usersService.setRole(id, body, user.userId);
   }
 
   @Post(':id/reset-password')

@@ -100,7 +100,7 @@ describe('自助注册（契约/集成）', () => {
     const res = await register({}, agent);
     expect(res.status).toBe(201);
     expect(res.body.accessToken).toBeTypeOf('string');
-    expect(res.body.role).toBe('ADMIN');
+    expect(res.body.role.code).toBe('ADMIN');
     expect(res.body.mustChangePassword).toBe(false);
     // 注册默认「记住登录」：刷新令牌 Cookie 带 Max-Age
     const cookie = String(res.headers['set-cookie'] ?? '');

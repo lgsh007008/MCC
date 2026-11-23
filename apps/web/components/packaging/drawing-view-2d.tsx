@@ -261,7 +261,7 @@ export function DrawingView2D({
     };
     return (
       <g>
-        {sortPiecesForIsometric(pieces).map((piece) => {
+        {sortPiecesForIsometric(pieces).map((piece, index) => {
           const { x, y, z, l, w, h } = piece;
           const selected = piece.componentIndex === selectedIndex;
           const stroke = selected ? SELECTED_STROKE : NORMAL_STROKE;
@@ -272,7 +272,7 @@ export function DrawingView2D({
             : [pt(x, y + w, z), pt(x + l, y + w, z), pt(x + l, y + w, z + h), pt(x, y + w, z + h)].join(' ');
           return (
             <g
-              key={`${piece.componentIndex}-${piece.label}-iso`}
+              key={`${piece.componentIndex}-${piece.label}-${piece.x}-${piece.y}-${piece.z}-${index}-iso`}
               onClick={() => onSelect?.(piece.componentIndex)}
               style={{
                 cursor: 'pointer',

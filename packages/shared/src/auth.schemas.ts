@@ -1,4 +1,13 @@
 import { z } from 'zod';
+import {
+  FORBIDDEN_CUSTOM_SCOPE,
+  ROLE_CODE_PATTERN,
+  ROLE_DESCRIPTION_MAX,
+  ROLE_NAME_MAX,
+  SCOPES,
+  isReservedRoleCode,
+  normalizeScopes,
+} from './auth.permissions';
 
 // 账号与权限领域的边界校验 schema（design/账号与权限.md §3）：
 // 前后端共用同一份（技术方案 §8.4），服务层以 ZodValidationPipe 落地。
@@ -101,15 +110,69 @@ export const changePasswordSchema = z.object({
 });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
-// ── 账号管理（R-账号与权限-002）────────────────────────────
-export const userRoleSchema = z.enum(['ADMIN', 'SALES', 'FINANCE', 'WORKER']);
-export type UserRoleValue = z.infer<typeof userRoleSchema>;
+// ── 角色管理（R-账号与权限-006）────────────────────────────
+export const roleCodeSchema = z
+  .string()
+  .trim()
+  .min(1, '请输入角色 code')
+  .regex(ROLE_CODE_PATTERN, '角色 code 只能使用大写字母、数字与下划线，且以字母开头')
+  .refine((value) => !isReservedRoleCode(value), 'ADMIN 为系统保留 code');
 
+export const roleNameSchema = z
+  .string()
+  .trim()
+  .min(1, '请输入角色名称')
+  .max(ROLE_NAME_MAX, `角色名称不能超过 ${ROLE_NAME_MAX} 字`);
+
+export const roleDescriptionSchema = z
+  .string()
+  .trim()
+  .max(ROLE_DESCRIPTION_MAX, `角色描述不能超过 ${ROLE_DESCRIPTION_MAX} 字`);
+
+export const roleScopesSchema = z
+  .array(z.enum(SCOPES))
+  .min(1, '至少选择 1 个权限')
+  .refine(
+    (scopes) => !scopes.includes(FORBIDDEN_CUSTOM_SCOPE),
+    '自定义角色不能包含账号管理权限',
+  )
+  .transform(normalizeScopes);
+
+export const roleCreateSchema = z.object({
+  name: roleNameSchema,
+  code: roleCodeSchema,
+  description: roleDescriptionSchema.default(''),
+  scopes: roleScopesSchema,
+  isActive: z.boolean().default(true),
+});
+export type RoleCreateInput = z.infer<typeof roleCreateSchema>;
+
+export const roleUpdateSchema = z.object({
+  name: roleNameSchema,
+  description: roleDescriptionSchema,
+  scopes: roleScopesSchema,
+});
+export type RoleUpdateInput = z.infer<typeof roleUpdateSchema>;
+
+// 启用 / 停用与编辑分离：状态是独立操作，不随角色表单提交
+export const roleStatusSchema = z.object({
+  isActive: z.boolean(),
+});
+export type RoleStatusInput = z.infer<typeof roleStatusSchema>;
+
+export const roleCloneSchema = z.object({
+  name: roleNameSchema,
+  code: roleCodeSchema,
+});
+export type RoleCloneInput = z.infer<typeof roleCloneSchema>;
+
+// ── 账号管理（R-账号与权限-002）────────────────────────────
+// 一个用户一个角色；角色必填、无默认（R-账号与权限-006）。
 export const userCreateSchema = z.object({
   username: z.string().trim().min(1, '请输入姓名').max(64),
   phone: phoneSchema,
   password: z.string().min(8, '密码至少 8 位').max(128),
-  role: userRoleSchema,
+  roleId: z.string().uuid('请选择角色'),
 });
 export type UserCreateInput = z.infer<typeof userCreateSchema>;
 
@@ -124,7 +187,7 @@ export const userStatusInputSchema = z.object({
 export type UserStatusInput = z.infer<typeof userStatusInputSchema>;
 
 export const userRoleInputSchema = z.object({
-  role: userRoleSchema,
+  roleId: z.string().uuid('请选择角色'),
 });
 export type UserRoleInput = z.infer<typeof userRoleInputSchema>;
 

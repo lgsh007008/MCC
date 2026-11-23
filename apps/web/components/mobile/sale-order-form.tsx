@@ -23,6 +23,7 @@ import { MobileField } from '@/components/mobile/field';
 import { MobileActionBar, MobileHeader } from '@/components/mobile/mobile-shell';
 import type { SaleOrderFormInitial } from '@/components/order/sale-order-form';
 import { api } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/api-error';
 import { hasNoValidTimberCost, isMaterialCostPending } from '@/lib/timber-cost';
 import { randomUuid } from '@/lib/uuid';
 
@@ -296,7 +297,7 @@ export function MobileSaleOrderForm({
           return;
         }
       }
-      const { data, response } = orderId
+      const { data, error: apiError, response } = orderId
         ? await api.PUT('/api/v1/sale-orders/{id}', {
             params: { path: { id: orderId } },
             body: parsed.data,
@@ -306,8 +307,7 @@ export function MobileSaleOrderForm({
             headers: { 'Idempotency-Key': randomUuid() },
           });
       if (!response.ok || !data) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '保存失败，请稍后重试');
+        setError(apiErrorMessage(apiError, response.status));
         return;
       }
       await queryClient.invalidateQueries({ queryKey: ['sale-orders'] });

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { PALLET_TEMPLATE_OPTIONS } from '@mcc/shared';
@@ -54,10 +55,15 @@ export function AuthShell({
       <section className="flex min-h-screen flex-col px-5 py-6 md:px-10 lg:px-12 lg:py-10">
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
-            <span className="grid size-8 place-items-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
-              梅
-            </span>
-            梅好木业
+            <Image
+              src="/icon.svg"
+              alt=""
+              width={32}
+              height={32}
+              unoptimized
+              className="size-8"
+            />
+            万木
           </Link>
           <Link
             href="/"
@@ -109,7 +115,7 @@ export function AuthShell({
         </div>
 
         <p className="hidden text-[11px] text-muted-foreground lg:block">
-          © 2026 梅好木业 · 木质包装参数化设计
+          © 2026 万木 · 一站式包装平台
         </p>
       </section>
 

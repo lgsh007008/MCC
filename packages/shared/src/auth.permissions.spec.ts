@@ -1,55 +1,74 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ASSIGNABLE_SCOPES,
+  FORBIDDEN_CUSTOM_SCOPE,
+  LEGACY_ROLE_LABELS,
+  MIGRATION_ROLE_TEMPLATES,
   PLATFORM_ROLE_LABELS,
   PLATFORM_ROLE_SCOPES,
   PLATFORM_ROLES,
   PLATFORM_SCOPES,
-  ROLE_DESCRIPTIONS,
-  ROLE_LABELS,
-  ROLE_SCOPES,
   SCOPES,
-  USER_ROLES,
+  SYSTEM_ROLE_CODE,
+  SYSTEM_ROLE_ID,
+  SYSTEM_ROLE_SCOPES,
+  hasPermission,
   hasPlatformScope,
-  hasScope,
+  isAssignableScope,
   isPlatformRole,
+  isReservedRoleCode,
+  normalizeScopes,
   platformScopeSatisfied,
   scopeSatisfied,
-  scopesOf,
 } from './auth.permissions';
 import type { PlatformScope, Scope } from './auth.permissions';
 
-// 角色矩阵完整性（product/账号与权限.md R-账号与权限-003）：
-// 新增角色时必须同时补标签、说明与 scope，否则账号管理与权限说明会出现空缺。
-describe('角色与权限矩阵', () => {
-  it('每个角色都有标签与说明', () => {
-    for (const role of USER_ROLES) {
-      expect(ROLE_LABELS[role]).toBeTruthy();
-      expect(ROLE_DESCRIPTIONS[role]).toBeTruthy();
-    }
+// 角色与权限目录（product/账号与权限.md R-账号与权限-003 / R-006）：
+// 系统角色仅 ADMIN 且拥有全部 scope；自定义角色权限来自 SCOPES 且不能含 account:manage。
+describe('系统角色与权限目录', () => {
+  it('系统角色只有 ADMIN，拥有全部 scope', () => {
+    expect(SYSTEM_ROLE_CODE).toBe('ADMIN');
+    expect(SYSTEM_ROLE_ID).toMatch(/^[0-9a-f-]{36}$/);
+    expect(SYSTEM_ROLE_SCOPES).toEqual(SCOPES);
+    expect(isReservedRoleCode('ADMIN')).toBe(true);
+    expect(isReservedRoleCode('SALES')).toBe(false);
   });
 
-  it('每个角色的 scope 都在合法清单内', () => {
-    for (const role of USER_ROLES) {
-      for (const scope of ROLE_SCOPES[role]) {
+  it('自定义角色不能包含 account:manage，且至少保留一个可分配 scope', () => {
+    expect(ASSIGNABLE_SCOPES).not.toContain('account:manage');
+    expect(ASSIGNABLE_SCOPES.length).toBeGreaterThan(0);
+    expect(isAssignableScope('account:manage')).toBe(false);
+    expect(isAssignableScope('order:view')).toBe(true);
+    expect(isAssignableScope('order:read')).toBe(false);
+  });
+
+  it('迁移模板权限合法且不含 account:manage', () => {
+    expect(MIGRATION_ROLE_TEMPLATES.map((role) => role.code)).toEqual([
+      'SALES',
+      'FINANCE',
+      'WORKER',
+    ]);
+    for (const role of MIGRATION_ROLE_TEMPLATES) {
+      expect(role.scopes.length).toBeGreaterThan(0);
+      for (const scope of role.scopes) {
         expect(SCOPES).toContain(scope);
+        expect(scope).not.toBe(FORBIDDEN_CUSTOM_SCOPE);
       }
     }
+    expect(MIGRATION_ROLE_TEMPLATES.find((role) => role.code === 'WORKER')?.scopes).toEqual([
+      'order:view',
+    ]);
+    expect(LEGACY_ROLE_LABELS.WORKER).toBe('工人');
   });
 
-  it('管理员拥有全部 scope；工人仅订单查看', () => {
-    expect(scopesOf('ADMIN')).toEqual(SCOPES);
-    expect(scopesOf('WORKER')).toEqual(['order:view']);
+  it('权限归一化去重并按目录顺序排序', () => {
+    expect(normalizeScopes(['order:manage', 'order:view', 'order:manage', 'bad'])).toEqual([
+      'order:view',
+      'order:manage',
+    ]);
   });
 
-  it('审计日志仅管理员可查看', () => {
-    expect(hasScope('ADMIN', 'audit:view')).toBe(true);
-    expect(hasScope('SALES', 'audit:view')).toBe(false);
-    expect(hasScope('FINANCE', 'audit:view')).toBe(false);
-    expect(hasScope('WORKER', 'audit:view')).toBe(false);
-    expect(SCOPES).not.toContain('audit:manage');
-  });
-
-  // 技术方案 §8.2：manage 默认包含同域 view；角色矩阵只列 manage 时也能查看
+  // 技术方案 §8.2：manage 默认包含同域 view；权限目录只列 manage 时也能查看
   it('manage 包含同域 view，反之不成立', () => {
     expect(scopeSatisfied(['order:manage'], 'order:view')).toBe(true);
     expect(scopeSatisfied(['finance:manage'], 'finance:view')).toBe(true);
@@ -59,25 +78,12 @@ describe('角色与权限矩阵', () => {
     expect(scopeSatisfied(['audit:view'], 'audit:manage' as Scope)).toBe(false);
   });
 
-  it('材料毛利仅管理员可查看', () => {
-    expect(hasScope('ADMIN', 'profit:view')).toBe(true);
-    expect(hasScope('SALES', 'profit:view')).toBe(false);
-    expect(hasScope('FINANCE', 'profit:view')).toBe(false);
-    expect(hasScope('WORKER', 'profit:view')).toBe(false);
-  });
-
-  it('未知角色无任何 scope', () => {
-    expect(scopesOf(null)).toEqual([]);
-    expect(scopesOf('GUEST')).toEqual([]);
-  });
-
-  it('销售含财务维护；财务可看订单与客户但不能维护', () => {
-    expect(hasScope('SALES', 'finance:manage')).toBe(true);
-    expect(hasScope('FINANCE', 'finance:manage')).toBe(true);
-    expect(hasScope('FINANCE', 'order:view')).toBe(true);
-    expect(hasScope('FINANCE', 'order:manage')).toBe(false);
-    expect(hasScope('FINANCE', 'customer:view')).toBe(true);
-    expect(hasScope('FINANCE', 'customer:manage')).toBe(false);
+  it('权限判定忽略未知值，空权限一律拒绝', () => {
+    expect(hasPermission(['order:manage'], 'order:view')).toBe(true);
+    expect(hasPermission(['order:view', 'unknown'], 'order:manage')).toBe(false);
+    expect(hasPermission(null, 'order:view')).toBe(false);
+    expect(hasPermission([], 'audit:view')).toBe(false);
+    expect(hasPermission(['profit:view'], 'profit:view')).toBe(true);
   });
 });
 
@@ -109,7 +115,7 @@ describe('平台运营权限', () => {
   it('租户角色不能获得平台 scope，平台角色不能获得租户 scope', () => {
     expect(isPlatformRole('ADMIN')).toBe(false);
     expect(hasPlatformScope('ADMIN', 'platform:tenant:view')).toBe(false);
-    expect(hasScope('PLATFORM_ADMIN', 'order:view')).toBe(false);
+    expect(hasPermission(['account:manage'], 'order:view')).toBe(false);
   });
 
   it('未知平台角色无任何 scope', () => {

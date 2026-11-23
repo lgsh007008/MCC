@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useMemo, useState } from 'react';
+import { use, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -18,6 +18,7 @@ import { usePageCrumb } from '@/components/admin/page-breadcrumb';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
 import {
   Dialog,
   DialogContent,
@@ -39,6 +40,8 @@ import {
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { opsApi } from '@/lib/ops/api';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
+import { useTransientMessage } from '@/lib/use-transient-message';
 
 // 租户详情（design/租户.md §7）：信息条 + 功能区 + 管理员区 + 操作区。
 type TenantDetail = ApiSchemas['TenantDetailDto'];
@@ -68,10 +71,9 @@ export default function OpsTenantDetailPage({
   const confirm = useConfirm();
   const queryClient = useQueryClient();
   const { id } = use(params);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(
-    searchParams.get('admin') === 'missing' ? '租户已开通，但首管理员未创建，请补建管理员。' : null,
-  );
+  const { message: feedback, tone: feedbackTone, show: showFeedback, clear: clearFeedback } =
+    useTransientMessage();
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [editOpen, setEditOpen] = useState(false);
@@ -89,6 +91,13 @@ export default function OpsTenantDetailPage({
 
   // Next 15 的 params 为 Promise，客户端组件用 use() 解包
   const resolvedId = useMemo(() => id, [id]);
+  const adminMissing = searchParams.get('admin') === 'missing';
+
+  useEffect(() => {
+    if (adminMissing) {
+      showFeedback('租户已开通，但首管理员未创建，请补建管理员。', 'error');
+    }
+  }, [adminMissing, showFeedback]);
 
   const detailQuery = useQuery({
     queryKey: ['ops-tenant', resolvedId],
@@ -158,25 +167,27 @@ export default function OpsTenantDetailPage({
 
   async function handleEdit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    setError(null);
+    setDialogError(null);
     const parsed = tenantUpdateSchema.safeParse(editForm);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '输入不合法');
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
     }
     setSubmitting(true);
     try {
-      const { response } = await opsApi.PUT('/api/v1/ops/tenants/{id}', {
+      const { error: apiError, response } = await opsApi.PUT('/api/v1/ops/tenants/{id}', {
         params: { path: { id: resolvedId } },
         body: parsed.data,
       });
       if (!response.ok) {
-        setError('保存失败，请稍后重试');
+        setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
       setEditOpen(false);
-      setNotice('租户信息已更新');
+      showFeedback('租户信息已更新');
       await invalidate();
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
@@ -184,23 +195,27 @@ export default function OpsTenantDetailPage({
 
   async function handleChangePlan(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    setError(null);
+    setDialogError(null);
     setSubmitting(true);
     try {
-      const { data, response } = await opsApi.PUT('/api/v1/ops/tenants/{id}/plan', {
-        params: { path: { id: resolvedId } },
-        body: { planId },
-      });
+      const { data, error: apiError, response } = await opsApi.PUT(
+        '/api/v1/ops/tenants/{id}/plan',
+        {
+          params: { path: { id: resolvedId } },
+          body: { planId },
+        },
+      );
       if (!response.ok || !data) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '改套餐失败，请稍后重试');
+        setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
       setPlanOpen(false);
-      setNotice(
+      showFeedback(
         `套餐已切换；新增功能 ${data.added.length} 项，关闭功能 ${data.removed.length} 项。`,
       );
       await invalidate();
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
@@ -208,24 +223,29 @@ export default function OpsTenantDetailPage({
 
   async function handleSaveFeatures(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    setError(null);
+    setDialogError(null);
     setSubmitting(true);
     try {
       const overrides = SELLABLE_FEATURES.map((code) => ({
         featureCode: code as SellableFeatureCode,
         enabled: checked.has(code),
       }));
-      const { response } = await opsApi.PUT('/api/v1/ops/tenants/{id}/features', {
-        params: { path: { id: resolvedId } },
-        body: { overrides },
-      });
+      const { error: apiError, response } = await opsApi.PUT(
+        '/api/v1/ops/tenants/{id}/features',
+        {
+          params: { path: { id: resolvedId } },
+          body: { overrides },
+        },
+      );
       if (!response.ok) {
-        setError('保存功能配置失败，请稍后重试');
+        setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
       setFeaturesOpen(false);
-      setNotice('功能配置已保存');
+      showFeedback('功能配置已保存');
       await invalidate();
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
@@ -235,7 +255,7 @@ export default function OpsTenantDetailPage({
     if (!detail) {
       return;
     }
-    setError(null);
+    clearFeedback();
     const nextStatus = detail.status === 'active' ? 'suspended' : 'active';
     if (nextStatus === 'suspended') {
       const ok = await confirm({
@@ -248,41 +268,52 @@ export default function OpsTenantDetailPage({
         return;
       }
     }
-    const { response } = await opsApi.PATCH('/api/v1/ops/tenants/{id}/status', {
-      params: { path: { id: resolvedId } },
-      body: { status: nextStatus },
-    });
-    if (!response.ok) {
-      setError('操作失败，请稍后重试');
-      return;
+    try {
+      const { error: apiError, response } = await opsApi.PATCH(
+        '/api/v1/ops/tenants/{id}/status',
+        {
+          params: { path: { id: resolvedId } },
+          body: { status: nextStatus },
+        },
+      );
+      if (!response.ok) {
+        showFeedback(apiErrorMessage(apiError, response.status), 'error');
+        return;
+      }
+      showFeedback(nextStatus === 'active' ? '租户已启用' : '租户已停用');
+      await invalidate();
+    } catch {
+      showFeedback(networkErrorMessage(), 'error');
     }
-    setNotice(nextStatus === 'active' ? '租户已启用' : '租户已停用');
-    await invalidate();
   }
 
   async function handleCreateAdmin(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    setError(null);
+    setDialogError(null);
     const parsed = tenantAdminCreateSchema.safeParse(adminForm);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '输入不合法');
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
     }
     setSubmitting(true);
     try {
-      const { response } = await opsApi.POST('/api/v1/ops/tenants/{tenantId}/admins', {
-        params: { path: { tenantId: resolvedId } },
-        body: parsed.data,
-      });
+      const { error: apiError, response } = await opsApi.POST(
+        '/api/v1/ops/tenants/{tenantId}/admins',
+        {
+          params: { path: { tenantId: resolvedId } },
+          body: parsed.data,
+        },
+      );
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '补建失败，请稍后重试');
+        setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
       setAdminOpen(false);
       setAdminForm({ username: '', phone: '', password: '' });
-      setNotice('管理员已创建，首次登录需修改初始密码');
+      showFeedback('管理员已创建，首次登录需修改初始密码');
       await invalidate();
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
@@ -293,15 +324,15 @@ export default function OpsTenantDetailPage({
     if (!resetTarget) {
       return;
     }
-    setError(null);
+    setDialogError(null);
     const parsed = tenantAdminResetPasswordSchema.safeParse({ password: resetPassword });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '输入不合法');
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
     }
     setSubmitting(true);
     try {
-      const { response } = await opsApi.POST(
+      const { error: apiError, response } = await opsApi.POST(
         '/api/v1/ops/tenants/{tenantId}/admins/{userId}/reset-password',
         {
           params: { path: { tenantId: resolvedId, userId: resetTarget.id } },
@@ -309,12 +340,14 @@ export default function OpsTenantDetailPage({
         },
       );
       if (!response.ok) {
-        setError('重置失败，请稍后重试');
+        setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
       setResetTarget(null);
       setResetPassword('');
-      setNotice('管理员密码已重置，该账号需重新登录并修改密码');
+      showFeedback('管理员密码已重置，该账号需重新登录并修改密码');
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
@@ -325,15 +358,15 @@ export default function OpsTenantDetailPage({
     if (!phoneTarget) {
       return;
     }
-    setError(null);
+    setDialogError(null);
     const parsed = tenantAdminPhoneInputSchema.safeParse({ phone: phoneValue });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '输入不合法');
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
     }
     setSubmitting(true);
     try {
-      const { response } = await opsApi.PATCH(
+      const { error: apiError, response } = await opsApi.PATCH(
         '/api/v1/ops/tenants/{tenantId}/admins/{userId}/phone',
         {
           params: { path: { tenantId: resolvedId, userId: phoneTarget.id } },
@@ -341,14 +374,15 @@ export default function OpsTenantDetailPage({
         },
       );
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '修改失败，请稍后重试');
+        setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
       setPhoneTarget(null);
       setPhoneValue('');
-      setNotice('管理员手机号已修改，该账号需用新手机号重新登录');
+      showFeedback('管理员手机号已修改，该账号需用新手机号重新登录');
       await invalidate();
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
@@ -369,6 +403,8 @@ export default function OpsTenantDetailPage({
           <Button
             type="button"
             onClick={() => {
+              setDialogError(null);
+              clearFeedback();
               setEditForm({ name: detail.name, note: detail.note });
               setEditOpen(true);
             }}
@@ -379,6 +415,8 @@ export default function OpsTenantDetailPage({
             type="button"
             variant="outline"
             onClick={() => {
+              setDialogError(null);
+              clearFeedback();
               setPlanId(detail.planId);
               setPlanOpen(true);
             }}
@@ -400,8 +438,7 @@ export default function OpsTenantDetailPage({
       }
     >
       <div className="space-y-5">
-        {error ? <p className="text-sm text-destructive">{error}</p> : null}
-        {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
+        <InlineFeedback text={feedback} tone={feedbackTone} />
 
         <section className="rounded-lg border border-border bg-card p-4">
           <dl className="grid gap-3 text-sm sm:grid-cols-3">
@@ -446,6 +483,8 @@ export default function OpsTenantDetailPage({
               variant="outline"
               size="sm"
               onClick={() => {
+                setDialogError(null);
+                clearFeedback();
                 setChecked(new Set(detail.effectiveFeatures));
                 setFeaturesOpen(true);
               }}
@@ -468,6 +507,8 @@ export default function OpsTenantDetailPage({
               variant="outline"
               size="sm"
               onClick={() => {
+                setDialogError(null);
+                clearFeedback();
                 setAdminForm({ username: '', phone: '', password: '' });
                 setAdminOpen(true);
               }}
@@ -507,6 +548,8 @@ export default function OpsTenantDetailPage({
                             variant="outline"
                             size="sm"
                             onClick={() => {
+                              setDialogError(null);
+                              clearFeedback();
                               setResetTarget({ id: admin.id, username: admin.username });
                               setResetPassword('');
                             }}
@@ -518,6 +561,8 @@ export default function OpsTenantDetailPage({
                             variant="outline"
                             size="sm"
                             onClick={() => {
+                              setDialogError(null);
+                              clearFeedback();
                               setPhoneTarget({ id: admin.id, username: admin.username });
                               setPhoneValue(admin.phone ?? '');
                             }}
@@ -535,7 +580,15 @@ export default function OpsTenantDetailPage({
         </section>
       </div>
 
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+      <Dialog
+        open={editOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDialogError(null);
+          }
+          setEditOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>编辑租户</DialogTitle>
@@ -558,8 +611,16 @@ export default function OpsTenantDetailPage({
                 onChange={(event) => setEditForm({ ...editForm, note: event.target.value })}
               />
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setEditOpen(false);
+                  setDialogError(null);
+                }}
+              >
                 取消
               </Button>
               <Button type="submit" disabled={submitting}>
@@ -570,7 +631,15 @@ export default function OpsTenantDetailPage({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={planOpen} onOpenChange={setPlanOpen}>
+      <Dialog
+        open={planOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDialogError(null);
+          }
+          setPlanOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>修改套餐</DialogTitle>
@@ -592,8 +661,16 @@ export default function OpsTenantDetailPage({
                 className="w-full"
               />
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setPlanOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setPlanOpen(false);
+                  setDialogError(null);
+                }}
+              >
                 取消
               </Button>
               <Button type="submit" disabled={submitting}>
@@ -604,7 +681,15 @@ export default function OpsTenantDetailPage({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={featuresOpen} onOpenChange={setFeaturesOpen}>
+      <Dialog
+        open={featuresOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDialogError(null);
+          }
+          setFeaturesOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>功能开关</DialogTitle>
@@ -632,8 +717,16 @@ export default function OpsTenantDetailPage({
                 </label>
               ))}
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setFeaturesOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setFeaturesOpen(false);
+                  setDialogError(null);
+                }}
+              >
                 取消
               </Button>
               <Button type="submit" disabled={submitting}>
@@ -644,7 +737,15 @@ export default function OpsTenantDetailPage({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={adminOpen} onOpenChange={setAdminOpen}>
+      <Dialog
+        open={adminOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDialogError(null);
+          }
+          setAdminOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>补建管理员</DialogTitle>
@@ -682,8 +783,16 @@ export default function OpsTenantDetailPage({
                 autoComplete="new-password"
               />
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setAdminOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setAdminOpen(false);
+                  setDialogError(null);
+                }}
+              >
                 取消
               </Button>
               <Button type="submit" disabled={submitting}>
@@ -694,7 +803,15 @@ export default function OpsTenantDetailPage({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={phoneTarget !== null} onOpenChange={(open) => !open && setPhoneTarget(null)}>
+      <Dialog
+        open={phoneTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPhoneTarget(null);
+            setDialogError(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>修改管理员手机号</DialogTitle>
@@ -715,8 +832,16 @@ export default function OpsTenantDetailPage({
                 autoComplete="off"
               />
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setPhoneTarget(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setPhoneTarget(null);
+                  setDialogError(null);
+                }}
+              >
                 取消
               </Button>
               <Button type="submit" disabled={submitting}>
@@ -727,7 +852,15 @@ export default function OpsTenantDetailPage({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={resetTarget !== null} onOpenChange={(open) => !open && setResetTarget(null)}>
+      <Dialog
+        open={resetTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setResetTarget(null);
+            setDialogError(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>重置管理员密码</DialogTitle>
@@ -746,8 +879,16 @@ export default function OpsTenantDetailPage({
                 autoComplete="new-password"
               />
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setResetTarget(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setResetTarget(null);
+                  setDialogError(null);
+                }}
+              >
                 取消
               </Button>
               <Button type="submit" disabled={submitting}>

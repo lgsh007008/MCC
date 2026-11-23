@@ -14,7 +14,12 @@ export async function refreshSession(): Promise<boolean> {
     try {
       const { data, response } = await api.POST('/api/v1/auth/refresh', { body: {} });
       if (response.ok && data) {
-        authSession.set(data.accessToken, data.features, data.mustChangePassword);
+        authSession.set(data.accessToken, {
+          features: data.features,
+          permissions: data.permissions,
+          role: data.role,
+          mustChangePassword: data.mustChangePassword,
+        });
         return true;
       }
       return false;

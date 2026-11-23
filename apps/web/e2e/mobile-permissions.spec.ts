@@ -45,15 +45,26 @@ test('工人移动端越权路由被拦截，订单只读可访问', async ({ pa
     items: Array<{ id: string; username: string }>;
   };
   const existing = existingList.items.find((item) => item.username === username);
+
+  // 角色下拉来自角色接口（R-账号与权限-006）：默认租户已有迁移角色 WORKER
+  const rolesRes = await page.request.get('/api/v1/roles', { headers: adminAuth });
+  const roles = ((await rolesRes.json()) as { items: Array<{ id: string; code: string }> }).items;
+  const workerRole = roles.find((role) => role.code === 'WORKER');
+  expect(workerRole).toBeTruthy();
+
   let worker: { id: string };
   if (existing) {
-    // 已存在：重置密码并恢复启用，保证可用
+    // 已存在：重置密码、恢复启用并确保角色为工人，保证可用
     await page.request.post(`/api/v1/users/${existing.id}/reset-password`, {
       data: { password },
       headers: adminAuth,
     });
     await page.request.patch(`/api/v1/users/${existing.id}/phone`, {
       data: { phone: workerPhone },
+      headers: adminAuth,
+    });
+    await page.request.patch(`/api/v1/users/${existing.id}/role`, {
+      data: { roleId: workerRole!.id },
       headers: adminAuth,
     });
     await page.request.patch(`/api/v1/users/${existing.id}/status`, {
@@ -63,7 +74,7 @@ test('工人移动端越权路由被拦截，订单只读可访问', async ({ pa
     worker = existing;
   } else {
     const created = await page.request.post('/api/v1/users', {
-      data: { username, phone: workerPhone, password, role: 'WORKER' },
+      data: { username, phone: workerPhone, password, roleId: workerRole!.id },
       headers: adminAuth,
     });
     expect(created.ok()).toBeTruthy();

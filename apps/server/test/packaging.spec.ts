@@ -20,7 +20,7 @@ import { AppModule } from '../src/app.module.js';
 import { API_PREFIX } from '../src/common/api-prefix.js';
 import { PrismaService } from '../src/common/prisma.service.js';
 import { TenantService } from '../src/modules/tenant/tenant.service.js';
-import { scopedClient, TEST_TENANT_ID, testPhone } from './helpers.js';
+import { scopedClient, TEST_TENANT_ID, testPhone, testRoleId } from './helpers.js';
 
 // 包装设计接口关键路径（契约/集成层，技术方案 §10）：
 // 守卫 401 / 新建（PD 编号、合计重算）/ 列表 / 详情 / 更新 / 复制 / 发布 / 版本 / 软删除。
@@ -304,6 +304,7 @@ describe('包装设计接口（契约/集成）', () => {
         phone: testPhone(username),
         passwordHash: await hash(password),
         role: 'SALES',
+        roleId: await testRoleId(db, 'SALES'),
       },
     });
     const login = await request(app.getHttpServer()).post(`/${API_PREFIX}/auth/login`).send({
@@ -357,6 +358,7 @@ describe('包装设计接口（契约/集成）', () => {
         phone: testPhone(workerName),
         passwordHash: await hash('Secret#12345'),
         role: 'WORKER',
+        roleId: await testRoleId(db, 'WORKER'),
       },
     });
     const login = await http().post(`/${API_PREFIX}/auth/login`).send({

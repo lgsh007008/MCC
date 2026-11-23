@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { API_PREFIX } from '../src/common/api-prefix.js';
 import { PrismaService } from '../src/common/prisma.service.js';
-import { scopedClient, TEST_TENANT_ID } from './helpers.js';
+import { scopedClient, TEST_TENANT_ID, testRoleId } from './helpers.js';
 
 // 账号管理与 RBAC（product/账号与权限.md R-002 / R-003；技术方案 §8.2）：
 // 账号接口仅管理员可用；工人只读（订单可看、写与客户/财务/账号拒绝）；
@@ -52,6 +52,7 @@ describe('账号管理与 RBAC（契约/集成）', () => {
         phone: adminPhone,
         passwordHash: await hash(password),
         role: 'ADMIN',
+        roleId: await testRoleId(db, 'ADMIN'),
       },
     });
     adminId = admin.id;
@@ -62,6 +63,7 @@ describe('账号管理与 RBAC（契约/集成）', () => {
         phone: workerPhone,
         passwordHash: await hash(password),
         role: 'WORKER',
+        roleId: await testRoleId(db, 'WORKER'),
       },
     });
     workerId = worker.id;
@@ -111,14 +113,15 @@ describe('账号管理与 RBAC（契约/集成）', () => {
   });
 
   it('管理员新建账号；重名 409；列表不含密码', async () => {
+    const salesRoleId = await testRoleId(db, 'SALES');
     const created = await auth(http().post(`/${API_PREFIX}/users`), adminToken).send({
       username: `it-user-sales-${stamp}`,
       phone: salesPhone,
       password,
-      role: 'SALES',
+      roleId: salesRoleId,
     });
     expect(created.status).toBe(201);
-    expect(created.body.role).toBe('SALES');
+    expect(created.body.role.code).toBe('SALES');
     expect(created.body.status).toBe('active');
     expect(created.body.phone).toBe(salesPhone);
 
@@ -126,7 +129,7 @@ describe('账号管理与 RBAC（契约/集成）', () => {
       username: `it-user-sales-${stamp}`,
       phone: `134${String(stamp).slice(-8)}`,
       password,
-      role: 'SALES',
+      roleId: salesRoleId,
     });
     expect(duplicate.status).toBe(409);
     expect(duplicate.body.code).toBe('USERNAME_TAKEN');
@@ -135,7 +138,7 @@ describe('账号管理与 RBAC（契约/集成）', () => {
       username: `it-user-sales2-${stamp}`,
       phone: salesPhone,
       password,
-      role: 'SALES',
+      roleId: salesRoleId,
     });
     expect(phoneTaken.status).toBe(409);
     expect(phoneTaken.body.code).toBe('PHONE_TAKEN');
@@ -209,9 +212,9 @@ describe('账号管理与 RBAC（契约/集成）', () => {
     const changed = await auth(
       http().patch(`/${API_PREFIX}/users/${workerId}/role`),
       adminToken,
-    ).send({ role: 'FINANCE' });
+    ).send({ roleId: await testRoleId(db, 'FINANCE') });
     expect(changed.status).toBe(200);
-    expect(changed.body.role).toBe('FINANCE');
+    expect(changed.body.role.code).toBe('FINANCE');
 
     const financeLogin = await login(workerPhone, 'FinalSecret#123');
     const financeToken = financeLogin.body.accessToken as string;

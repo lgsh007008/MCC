@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { RoleSummaryDto } from './role.dto.js';
 
 // OpenAPI 契约的请求形状（ADR-006：契约由装饰器代码生成，不手写接口文档）。
 // 运行时校验以 @mcc/shared 的 zod schema 为准（ZodValidationPipe，技术方案 §8.4）。
@@ -20,7 +21,7 @@ export class LoginBodyDto {
 
 // 自助注册（R-账号与权限-005）：企业名称 + 首管理员，确认密码仅前端校验不提交。
 export class RegisterBodyDto {
-  @ApiProperty({ type: String, description: '企业名称', example: '梅好木业' })
+  @ApiProperty({ type: String, description: '企业名称', example: '万木' })
   companyName!: string;
 
   @ApiProperty({ type: String, description: '首管理员姓名', example: '张三' })
@@ -47,8 +48,11 @@ export class LoginResponseDto {
   @ApiProperty({ type: String, description: '姓名/显示名' })
   username!: string;
 
-  @ApiProperty({ type: String, description: '角色：ADMIN / SALES / FINANCE / WORKER' })
-  role!: string;
+  @ApiProperty({ type: () => RoleSummaryDto, description: '当前角色元数据' })
+  role!: RoleSummaryDto;
+
+  @ApiProperty({ type: [String], description: '当前角色有效 scope（前端菜单裁剪用）' })
+  permissions!: string[];
 
   @ApiProperty({ type: [String], description: '租户有效功能（菜单按 feature ∩ scope 裁剪）' })
   features!: string[];
@@ -69,6 +73,12 @@ export class RefreshRequestDto {
 export class RefreshResponseDto {
   @ApiProperty({ type: String, description: '新签发的访问令牌' })
   accessToken!: string;
+
+  @ApiProperty({ type: () => RoleSummaryDto, description: '当前角色元数据' })
+  role!: RoleSummaryDto;
+
+  @ApiProperty({ type: [String], description: '当前角色有效 scope（刷新后重新下发）' })
+  permissions!: string[];
 
   @ApiProperty({ type: [String], description: '租户有效功能（刷新后重新下发，菜单据此裁剪）' })
   features!: string[];

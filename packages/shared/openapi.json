@@ -1004,7 +1004,7 @@
             }
           }
         },
-        "summary": "修改角色（不能降级最后一个启用管理员）",
+        "summary": "修改角色（不能修改自己，不能降级最后一个启用管理员）",
         "tags": [
           "users"
         ]
@@ -1041,6 +1041,225 @@
         "summary": "重置账号密码（置待改密并撤销该账号全部刷新会话）",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/v1/roles": {
+      "get": {
+        "operationId": "RolesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "角色列表：系统 ADMIN + 本租户自定义角色（含已分配人数）",
+        "tags": [
+          "roles"
+        ]
+      },
+      "post": {
+        "operationId": "RolesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleCreateBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "新建自定义角色（权限不含 account:manage；code 创建后不可改）",
+        "tags": [
+          "roles"
+        ]
+      }
+    },
+    "/api/v1/roles/{id}": {
+      "put": {
+        "operationId": "RolesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleUpdateBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "编辑自定义角色；系统 ADMIN 返回 403；code 不可改",
+        "tags": [
+          "roles"
+        ]
+      },
+      "delete": {
+        "operationId": "RolesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "软删除自定义角色；已分配用户或系统 ADMIN 时拒绝",
+        "tags": [
+          "roles"
+        ]
+      }
+    },
+    "/api/v1/roles/{id}/status": {
+      "patch": {
+        "operationId": "RolesController_setStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleStatusBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "启用 / 停用自定义角色；系统 ADMIN 返回 403",
+        "tags": [
+          "roles"
+        ]
+      }
+    },
+    "/api/v1/roles/{id}/clone": {
+      "post": {
+        "operationId": "RolesController_clone",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleCloneBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "复制系统 / 自定义角色为新的自定义角色",
+        "tags": [
+          "roles"
+        ]
+      }
+    },
+    "/api/v1/permissions": {
+      "get": {
+        "operationId": "PermissionsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PermissionCatalogDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "权限目录（按领域分组）",
+        "tags": [
+          "permissions"
         ]
       }
     },
@@ -4746,7 +4965,7 @@
   },
   "info": {
     "title": "MCC 业务 API",
-    "description": "梅好木业数字化系统统一业务 API（ADR-002：人与 Agent 平级消费同一套接口）",
+    "description": "万木 · 一站式包装平台统一业务 API（ADR-002：人与 Agent 平级消费同一套接口）",
     "version": "v1",
     "contact": {}
   },
@@ -5150,7 +5369,7 @@
           "name": {
             "type": "string",
             "description": "租户名称",
-            "example": "梅好木业"
+            "example": "万木"
           },
           "planId": {
             "type": "string",
@@ -5411,6 +5630,33 @@
           "rememberMe"
         ]
       },
+      "RoleSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "角色 id"
+          },
+          "code": {
+            "type": "string",
+            "description": "角色 code（创建后不可改）"
+          },
+          "name": {
+            "type": "string",
+            "description": "角色名称"
+          },
+          "isSystem": {
+            "type": "boolean",
+            "description": "是否系统角色（仅 ADMIN）"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "isSystem"
+        ]
+      },
       "LoginResponseDto": {
         "type": "object",
         "properties": {
@@ -5423,8 +5669,19 @@
             "description": "姓名/显示名"
           },
           "role": {
-            "type": "string",
-            "description": "角色：ADMIN / SALES / FINANCE / WORKER"
+            "description": "当前角色元数据",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoleSummaryDto"
+              }
+            ]
+          },
+          "permissions": {
+            "description": "当前角色有效 scope（前端菜单裁剪用）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "features": {
             "description": "租户有效功能（菜单按 feature ∩ scope 裁剪）",
@@ -5442,6 +5699,7 @@
           "accessToken",
           "username",
           "role",
+          "permissions",
           "features",
           "mustChangePassword"
         ]
@@ -5452,7 +5710,7 @@
           "companyName": {
             "type": "string",
             "description": "企业名称",
-            "example": "梅好木业"
+            "example": "万木"
           },
           "username": {
             "type": "string",
@@ -5499,6 +5757,21 @@
             "type": "string",
             "description": "新签发的访问令牌"
           },
+          "role": {
+            "description": "当前角色元数据",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoleSummaryDto"
+              }
+            ]
+          },
+          "permissions": {
+            "description": "当前角色有效 scope（刷新后重新下发）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "features": {
             "description": "租户有效功能（刷新后重新下发，菜单据此裁剪）",
             "type": "array",
@@ -5513,6 +5786,8 @@
         },
         "required": [
           "accessToken",
+          "role",
+          "permissions",
           "features",
           "mustChangePassword"
         ]
@@ -5551,18 +5826,12 @@
             "description": "手机号（登录标识；停用账号可为空）"
           },
           "role": {
-            "type": "string",
-            "enum": [
-              "ADMIN",
-              "SALES",
-              "FINANCE",
-              "WORKER"
-            ],
-            "description": "角色"
-          },
-          "roleLabel": {
-            "type": "string",
-            "description": "角色显示名"
+            "description": "角色（一个用户一个角色）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoleSummaryDto"
+              }
+            ]
           },
           "status": {
             "type": "string",
@@ -5582,7 +5851,6 @@
           "username",
           "phone",
           "role",
-          "roleLabel",
           "status",
           "createdAt"
         ]
@@ -5650,22 +5918,16 @@
             "description": "初始密码（至少 8 位）",
             "example": "Mcc@2026"
           },
-          "role": {
+          "roleId": {
             "type": "string",
-            "enum": [
-              "ADMIN",
-              "SALES",
-              "FINANCE",
-              "WORKER"
-            ],
-            "description": "角色"
+            "description": "角色 id（必填，无默认）"
           }
         },
         "required": [
           "username",
           "phone",
           "password",
-          "role"
+          "roleId"
         ]
       },
       "UserPhoneBodyDto": {
@@ -5700,19 +5962,13 @@
       "UserRoleBodyDto": {
         "type": "object",
         "properties": {
-          "role": {
+          "roleId": {
             "type": "string",
-            "enum": [
-              "ADMIN",
-              "SALES",
-              "FINANCE",
-              "WORKER"
-            ],
-            "description": "新角色"
+            "description": "新角色 id（一个用户一个角色）"
           }
         },
         "required": [
-          "role"
+          "roleId"
         ]
       },
       "UserResetPasswordBodyDto": {
@@ -5726,6 +5982,234 @@
         },
         "required": [
           "password"
+        ]
+      },
+      "RoleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "角色 id"
+          },
+          "code": {
+            "type": "string",
+            "description": "角色 code（创建后不可改）"
+          },
+          "name": {
+            "type": "string",
+            "description": "角色名称"
+          },
+          "isSystem": {
+            "type": "boolean",
+            "description": "是否系统角色（仅 ADMIN）"
+          },
+          "description": {
+            "type": "string",
+            "description": "角色描述"
+          },
+          "isMigration": {
+            "type": "boolean",
+            "description": "是否迁移角色（旧角色一次性生成）"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "是否启用；停用后不可分配"
+          },
+          "scopes": {
+            "description": "权限 scope 列表",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assignedUserCount": {
+            "type": "number",
+            "description": "已分配账号数（未删除）"
+          },
+          "version": {
+            "type": "number",
+            "description": "权限版本号（变更即递增）"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "创建时间（ISO）"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "更新时间（ISO）"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "isSystem",
+          "description",
+          "isMigration",
+          "isActive",
+          "scopes",
+          "assignedUserCount",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "RoleListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "RoleCreateBodyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "角色名称（租户内唯一，≤32 字）",
+            "example": "销售主管"
+          },
+          "code": {
+            "type": "string",
+            "description": "角色 code（大写字母 / 数字 / 下划线，创建后不可改；ADMIN 保留）",
+            "example": "SALES_LEAD"
+          },
+          "description": {
+            "type": "string",
+            "description": "角色描述（≤200 字）"
+          },
+          "scopes": {
+            "description": "权限 scope；至少 1 个，不能包含 account:manage",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "是否启用，默认 true"
+          }
+        },
+        "required": [
+          "name",
+          "code",
+          "scopes"
+        ]
+      },
+      "RoleUpdateBodyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "角色名称（租户内唯一，≤32 字）"
+          },
+          "description": {
+            "type": "string",
+            "description": "角色描述（≤200 字）"
+          },
+          "scopes": {
+            "description": "权限 scope；至少 1 个，不能包含 account:manage",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "scopes"
+        ]
+      },
+      "RoleStatusBodyDto": {
+        "type": "object",
+        "properties": {
+          "isActive": {
+            "type": "boolean",
+            "description": "启用 / 停用；停用后不可分配"
+          }
+        },
+        "required": [
+          "isActive"
+        ]
+      },
+      "RoleCloneBodyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "新角色名称（租户内唯一）"
+          },
+          "code": {
+            "type": "string",
+            "description": "新角色 code（创建后不可改）"
+          }
+        },
+        "required": [
+          "name",
+          "code"
+        ]
+      },
+      "PermissionScopeDto": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "description": "scope 标识"
+          },
+          "label": {
+            "type": "string",
+            "description": "页面级档位（查看 / 维护 / 全部）"
+          }
+        },
+        "required": [
+          "scope",
+          "label"
+        ]
+      },
+      "PermissionDomainDto": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "description": "领域标识"
+          },
+          "label": {
+            "type": "string",
+            "description": "领域名称"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionScopeDto"
+            }
+          }
+        },
+        "required": [
+          "domain",
+          "label",
+          "scopes"
+        ]
+      },
+      "PermissionCatalogDto": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionDomainDto"
+            }
+          }
+        },
+        "required": [
+          "groups"
         ]
       },
       "PlatformLoginBodyDto": {

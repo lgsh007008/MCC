@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { API_PREFIX } from '../src/common/api-prefix.js';
 import { PrismaService } from '../src/common/prisma.service.js';
-import { scopedClient, TEST_TENANT_ID, testPhone } from './helpers.js';
+import { scopedClient, TEST_TENANT_ID, testPhone, testRoleId } from './helpers.js';
 
 // 供应商列表排序（design/supplier.md §5 / §6）：
 // 创建日期表头正 / 倒序，默认倒序；两条档案显式设置不同创建时间以断言相对顺序。
@@ -38,6 +38,7 @@ describe('供应商列表排序（契约/集成）', () => {
         phone: testPhone(username),
         passwordHash: await hash(password),
         role: 'SALES',
+        roleId: await testRoleId(db, 'SALES'),
       },
     });
     const login = await request(app.getHttpServer()).post(`/${API_PREFIX}/auth/login`).send({

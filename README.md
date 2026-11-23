@@ -2,53 +2,114 @@
 
 ## 环境要求
 
-| 工具 | 版本 |
+| 工具 | 版本 / 说明 |
 | --- | --- |
-| Node.js | >= 20 |
-| pnpm | 12.11.2（根 package.json 已声明，corepack 启用后自动切换） |
+| Node.js | >= 20.9（推荐 22 LTS） |
+| pnpm | 12.11.2（根 `package.json` 已声明，corepack 启用后自动切换） |
 | Docker Desktop | 需要（本地 PostgreSQL 16 + Redis 7 跑在容器里） |
 
-## 快速开始
+首次使用先启用 pnpm（Windows 建议在 PowerShell 中执行；若提示权限不足，用管理员终端）：
 
-1. 安装依赖：
+```
+corepack enable
+corepack prepare pnpm@12.11.2 --activate
+```
+
+仍无法使用 pnpm 时，可改用 `npm install -g pnpm@12.11.2`。
+
+## 首次准备（新电脑从零开始）
+
+按顺序执行，缺一步都可能导致服务起不来。
+
+### 1. 安装依赖
 
 ```
 pnpm install
 ```
 
-2. 启动数据库与 Redis（首次会拉取镜像）：
+### 2. 启动数据库与 Redis
+
+先打开 Docker Desktop，等状态变为 Engine running，然后在项目根目录执行：
 
 ```
 docker compose up -d
+docker compose ps
 ```
 
-3. 初始化环境变量（PowerShell，复制后即可用，默认值已适配本地）：
+首次会拉取镜像。Postgres 首次初始化需要几秒，等容器状态稳定后再执行下一步。
+
+### 3. 初始化环境变量
+
+PowerShell：
 
 ```
 Copy-Item apps\web\.env.example apps\web\.env.local
 Copy-Item apps\server\.env.example apps\server\.env
 Copy-Item apps\agent\.env.example apps\agent\.env
+Copy-Item packages\db\.env.example packages\db\.env
 ```
 
-4. 启动：
+复制后还需编辑 `apps\server\.env`，至少填写以下两项（示例文件中的默认值为空，不能直接使用）：
+
+```
+JWT_SECRET=dev-only-please-change-0123456789abcdef0123456789abcdef
+SEED_ADMIN_PHONE=13800000001
+```
+
+- `JWT_SECRET`：任意 >= 32 位随机字符串；生产环境必须单独生成，不得复用本地值。
+- `SEED_ADMIN_PHONE`：本地开发与 E2E 统一使用 `13800000001`；必须是 11 位手机号。
+- `packages\db\.env` 仅供 Prisma CLI 使用，默认连接串已适配本地 `docker compose`，通常不用改。
+- 其余变量保持默认即可；web 的 API 代理默认指向 `http://localhost:3001`，无需配置。
+
+### 4. 初始化数据库（首次必做）
+
+```
+pnpm db:migrate:dev
+pnpm db:generate
+```
+
+`db:migrate:dev` 会建表并写入首个租户、标准版套餐与系统 `ADMIN` 角色；`db:generate` 生成 Prisma Client。若迁移失败，先确认 5432 端口可用、Postgres 容器已就绪。
+
+### 5. 初始化账号
+
+```
+pnpm --filter @mcc/server run seed
+```
+
+创建两个初始账号：
+
+- 租户管理员 `admin`，登录手机号为 `SEED_ADMIN_PHONE`，初始密码 `Mcc@2026`
+- 平台运营账号 `opsadmin`，初始密码 `Mcc@2026`
+
+seed 幂等，可重复执行；修改 `SEED_ADMIN_PHONE` 后重跑会补齐缺失手机号。
+
+### 6. 启动开发服务
 
 ```
 pnpm dev
 ```
 
-5. 访问：
+### 7. 访问与登录
 
 | 入口 | 地址 |
 | --- | --- |
 | 落地页 | http://localhost:3000/ |
-| 登录页 | http://localhost:3000/login |
+| 租户登录 | http://localhost:3000/login |
 | 管理后台 | http://localhost:3000/admin |
+| 平台运营登录 | http://localhost:3000/ops/login |
 | 后端 API | http://localhost:3001/api/v1 |
+| API 文档 | http://localhost:3001/api/docs |
+
+| 身份 | 账号 | 初始密码 |
+| --- | --- | --- |
+| 租户管理员 | 手机号 `13800000001`（或你填入的 `SEED_ADMIN_PHONE`） | `Mcc@2026` |
+| 平台运营 | `opsadmin` | `Mcc@2026` |
+
+首次登录后建议尽快修改初始密码。
 
 ## 日常启动（以后每次开发）
 
-1. 打开 Docker Desktop，等状态变为 Engine running（设置里可勾选开机自启，省掉这步）；
-
+1. 打开 Docker Desktop，等状态变为 Engine running（设置里可勾选开机自启，省掉这步）。
 2. 启动数据库（容器常驻，镜像已下载过会很快）：
 
 ```
@@ -56,7 +117,13 @@ cd d:\0000MCC
 docker compose up -d
 ```
 
-3. 启动开发服务：
+3. 如果刚拉取了包含新迁移的代码，先执行：
+
+```
+pnpm db:migrate:dev
+```
+
+4. 启动开发服务：
 
 ```
 pnpm dev
@@ -64,7 +131,7 @@ pnpm dev
 
 浏览器访问 http://localhost:3000/login（管理后台 http://localhost:3000/admin）。
 
-> `pnpm install` 与复制 `.env` 只在初次 / 新机器上需要，日常启动不用。停止开发服务按 `Ctrl+C`；停数据库用 `docker compose down`（一般不用停）。
+> `pnpm install`、复制 `.env`、首次迁移与 seed 只在初次 / 新机器上需要，日常启动不用。停止开发服务按 `Ctrl+C`；停数据库用 `docker compose down`（一般不用停）。
 
 ## 常用命令
 
@@ -74,12 +141,53 @@ pnpm dev
 | pnpm build | 构建全部应用 |
 | pnpm lint | 代码检查 |
 | pnpm typecheck | 类型检查 |
-| pnpm test | 运行测试 |
+| pnpm test | 运行测试（需数据库已迁移） |
 | pnpm format | 代码格式化 |
+| pnpm docs:check | 文档体系校验 |
+| pnpm db:generate | 生成 Prisma Client |
+| pnpm db:migrate:dev | 应用迁移并生成 Client（开发环境） |
+| pnpm db:migrate:deploy | 仅应用已有迁移（生产 / CI 口径） |
+| pnpm db:studio | 打开 Prisma Studio |
+| pnpm --filter @mcc/server run seed | 初始化租户管理员与平台运营账号（幂等） |
+
+## 测试（分层与落点见技术方案 §10）
+
+本地跑测试前，先确保：
+
+1. `docker compose up -d` 已启动 PostgreSQL 与 Redis；
+2. 数据库已执行迁移（`pnpm db:migrate:dev`）；
+3. E2E 额外需要安装浏览器并执行 seed。
+
+| 命令 | 层次 | 说明 |
+| --- | --- | --- |
+| `pnpm lint` | 静态门禁 | 全仓 eslint，含模块边界规则（§4.2：跨模块只许走 index） |
+| `pnpm test` | 单测/契约集成 | server（auth / 订单关键路径，需 PG/Redis 且已迁移）、shared 计算纯函数、web 纯函数 |
+| `pnpm --filter @mcc/web run test:e2e` | E2E 冒烟 | Playwright 登录→首页→订单菜单→销售单列表→登出→守卫全链路；web 与 server 由 playwright 配置本机代起（已在跑则复用） |
+
+E2E 首次运行：
+
+```
+pnpm --filter @mcc/web exec playwright install chromium
+pnpm --filter @mcc/server run seed
+pnpm --filter @mcc/web run test:e2e
+```
+
+E2E 用例使用固定测试号 `13800000001` / `Mcc@2026`，`SEED_ADMIN_PHONE` 应保持一致。
+
+## 常见问题
+
+1. **登录报“缺少 JWT_SECRET”**：`apps\server\.env` 未填写 `JWT_SECRET`，填写后重启 server。
+2. **seed 报“缺少 SEED_ADMIN_PHONE”**：填写 `apps\server\.env` 的 `SEED_ADMIN_PHONE`（11 位手机号）后重跑。
+3. **启动或类型检查报 Prisma Client 不存在 / 未导出**：执行 `pnpm db:generate`。
+4. **`prisma migrate` 连不上数据库**：确认 Docker Desktop 已启动、5432 未被占用，并检查 `packages\db\.env` 是否存在。
+5. **`pnpm` 不是内部或外部命令**：执行 `corepack enable` 后重开终端，或 `npm install -g pnpm@12.11.2`。
+6. **E2E 报浏览器未安装**：执行 `pnpm --filter @mcc/web exec playwright install chromium`。
+7. **端口被占用**：3000（web）、3001（server）、5432（Postgres）、6379（Redis）；用 `Get-NetTCPConnection -LocalPort 5432` 等方式排查。
+8. **Docker 拉取镜像超时**：见下方「国内网络：Docker 镜像加速」。
 
 ## 国内网络：Docker 镜像加速
 
-国内直连 Docker Hub 常超时（报 registry-1.docker.io 拉取失败），导致快速开始第 2 步卡住。遇到时：
+国内直连 Docker Hub 常超时（报 registry-1.docker.io 拉取失败），导致首次准备第 2 步卡住。遇到时：
 
 1. 在本机 %USERPROFILE%\.docker\daemon.json 里给 registry-mirrors 数组填入以下可用地址（可配多个）：
    - https://docker.1panel.live
@@ -110,11 +218,3 @@ pnpm --filter @mcc/shared run gen:client    # openapi.json → 类型化 client 
 ```
 
 前端 web 直接消费 `@mcc/shared` 的类型化 client，接口改动时前端编译即报错。
-
-## 测试（分层与落点见技术方案 §10）
-
-| 命令 | 层次 | 说明 |
-| --- | --- | --- |
-| `pnpm lint` | 静态门禁 | 全仓 eslint，含模块边界规则（§4.2：跨模块只许走 index） |
-| `pnpm test` | 单测/契约集成 | server（auth / 订单关键路径，需 PG/Redis 容器在跑）、shared 计算纯函数 |
-| `pnpm --filter @mcc/web run test:e2e` | E2E 冒烟 | Playwright 登录→首页→订单菜单→销售单列表→登出→守卫全链路；web 与 server 由 playwright 配置本机代起（已在跑则复用）；已接入 PR CI（`.github/workflows/ci.yml`，步骤内先 seed 再跑用例） |

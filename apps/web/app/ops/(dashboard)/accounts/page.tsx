@@ -9,6 +9,7 @@ import {
 } from '@mcc/shared';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
 import {
   Dialog,
   DialogContent,
@@ -28,6 +29,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { opsApi } from '@/lib/ops/api';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
+import { useTransientMessage } from '@/lib/use-transient-message';
 
 // 平台账号管理（design/账号与权限.md §7）：列表 + 新建 / 重置密码 / 启停；仅 platform:account:manage 可见。
 type PlatformUserRow = ApiSchemas['PlatformUserDto'];
@@ -42,8 +45,9 @@ export default function OpsAccountsPage(): React.ReactElement {
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
   const [appliedKeyword, setAppliedKeyword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { message: feedback, tone: feedbackTone, show: showFeedback, clear: clearFeedback } =
+    useTransientMessage();
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState({ username: '', password: '' });
@@ -69,31 +73,34 @@ export default function OpsAccountsPage(): React.ReactElement {
     },
   });
   const data = listQuery.data ?? EMPTY_LIST;
+  const listError = listQuery.isError ? '加载失败，请稍后重试' : null;
 
   const reload = (): Promise<void> =>
     queryClient.invalidateQueries({ queryKey: ['ops-accounts'] });
 
   async function handleCreate(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    setError(null);
-    setNotice(null);
+    setDialogError(null);
     const parsed = platformUserCreateSchema.safeParse(createForm);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '输入不合法');
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
     }
     setSubmitting(true);
     try {
-      const { response } = await opsApi.POST('/api/v1/ops/accounts', { body: parsed.data });
+      const { error: apiError, response } = await opsApi.POST('/api/v1/ops/accounts', {
+        body: parsed.data,
+      });
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '新建失败，请稍后重试');
+        setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
       setCreateOpen(false);
       setCreateForm({ username: '', password: '' });
-      setNotice('平台账号已创建');
+      showFeedback('平台账号已创建');
       await reload();
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
@@ -104,34 +111,37 @@ export default function OpsAccountsPage(): React.ReactElement {
     if (!resetTarget) {
       return;
     }
-    setError(null);
-    setNotice(null);
+    setDialogError(null);
     const parsed = platformUserResetPasswordSchema.safeParse({ password: resetPassword });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? '输入不合法');
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
     }
     setSubmitting(true);
     try {
-      const { response } = await opsApi.POST('/api/v1/ops/accounts/{id}/reset-password', {
-        params: { path: { id: resetTarget.id } },
-        body: parsed.data,
-      });
+      const { error: apiError, response } = await opsApi.POST(
+        '/api/v1/ops/accounts/{id}/reset-password',
+        {
+          params: { path: { id: resetTarget.id } },
+          body: parsed.data,
+        },
+      );
       if (!response.ok) {
-        setError('重置失败，请稍后重试');
+        setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
       setResetTarget(null);
       setResetPassword('');
-      setNotice('密码已重置，该账号需重新登录');
+      showFeedback('密码已重置，该账号需重新登录');
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleToggleStatus(row: PlatformUserRow): Promise<void> {
-    setError(null);
-    setNotice(null);
+    clearFeedback();
     const nextStatus = row.status === 'active' ? 'inactive' : 'active';
     if (nextStatus === 'inactive') {
       const ok = await confirm({
@@ -144,16 +154,23 @@ export default function OpsAccountsPage(): React.ReactElement {
         return;
       }
     }
-    const { response } = await opsApi.PATCH('/api/v1/ops/accounts/{id}/status', {
-      params: { path: { id: row.id } },
-      body: { status: nextStatus },
-    });
-    if (!response.ok) {
-      setError('操作失败，请稍后重试');
-      return;
+    try {
+      const { error: apiError, response } = await opsApi.PATCH(
+        '/api/v1/ops/accounts/{id}/status',
+        {
+          params: { path: { id: row.id } },
+          body: { status: nextStatus },
+        },
+      );
+      if (!response.ok) {
+        showFeedback(apiErrorMessage(apiError, response.status), 'error');
+        return;
+      }
+      showFeedback(nextStatus === 'active' ? '账号已启用' : '账号已停用');
+      await reload();
+    } catch {
+      showFeedback(networkErrorMessage(), 'error');
     }
-    setNotice(nextStatus === 'active' ? '账号已启用' : '账号已停用');
-    await reload();
   }
 
   const pages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
@@ -196,11 +213,19 @@ export default function OpsAccountsPage(): React.ReactElement {
       </form>
 
       <div className="flex items-center justify-start">
-        <Button onClick={() => setCreateOpen(true)}>新建平台账号</Button>
+        <Button
+          onClick={() => {
+            setDialogError(null);
+            clearFeedback();
+            setCreateOpen(true);
+          }}
+        >
+          新建平台账号
+        </Button>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
+      {listError ? <InlineFeedback text={listError} tone="error" /> : null}
+      <InlineFeedback text={feedback} tone={feedbackTone} />
 
       <div className="min-h-60 flex-1 rounded-lg border border-border bg-card">
         <Table containerClassName="h-full overflow-y-auto">
@@ -240,6 +265,8 @@ export default function OpsAccountsPage(): React.ReactElement {
                         variant="outline"
                         size="sm"
                         onClick={() => {
+                          setDialogError(null);
+                          clearFeedback();
                           setResetTarget(row);
                           setResetPassword('');
                         }}
@@ -287,7 +314,15 @@ export default function OpsAccountsPage(): React.ReactElement {
         </Button>
       </div>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(open) => {
+          setCreateOpen(open);
+          if (!open) {
+            setDialogError(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>新建平台账号</DialogTitle>
@@ -317,6 +352,7 @@ export default function OpsAccountsPage(): React.ReactElement {
                 autoComplete="new-password"
               />
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                 取消
@@ -329,7 +365,15 @@ export default function OpsAccountsPage(): React.ReactElement {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={resetTarget !== null} onOpenChange={(open) => !open && setResetTarget(null)}>
+      <Dialog
+        open={resetTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setResetTarget(null);
+            setDialogError(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>重置平台账号密码</DialogTitle>
@@ -348,6 +392,7 @@ export default function OpsAccountsPage(): React.ReactElement {
                 autoComplete="new-password"
               />
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setResetTarget(null)}>
                 取消

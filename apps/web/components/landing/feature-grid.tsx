@@ -44,10 +44,10 @@ export function FeatureGrid(): React.ReactElement {
               Capabilities
             </p>
             <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground md:text-4xl">
-              围绕木质包装的一条完整链路
+              已经上线的，是这条链路的起点
             </h2>
             <p className="mt-3 text-sm leading-7 text-muted-foreground">
-              从结构选择到图纸与材料清单，当前版本先做好包装设计这一件事。
+              设计这一步现在就能用：方案定下来，图纸和料单一起出来。
             </p>
           </div>
         </Reveal>

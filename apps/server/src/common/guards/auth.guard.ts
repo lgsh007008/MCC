@@ -45,6 +45,9 @@ export class AuthGuard implements CanActivate {
       throw problem(401, 'TOKEN_INVALID', '登录状态已失效，请重新登录');
     }
 
+    // 账号状态与角色 epoch：改角色 / 停用 / 软删后旧访问令牌立即失效（design/账号与权限.md §4）
+    await this.authService.assertAccessCurrent(user);
+
     // 待改密账号只允许调用改密接口（ADR-015）；其余业务接口统一拒绝，防止刷新绕过。
     const allowPending = this.reflector.getAllAndOverride<boolean>(ALLOW_PENDING_PASSWORD_KEY, [
       context.getHandler(),

@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { Play, Rotate3d } from 'lucide-react';
 import { PALLET_TEMPLATE_OPTIONS } from '@mcc/shared';
 import { DrawingView2D } from '@/components/packaging/drawing-view-2d';
-import { formatDemoNumber, type DemoPallet, type DemoTemplate } from '@/lib/landing/demo';
+import { formatDemoNumber, type DemoModel, type DemoTemplate } from '@/lib/landing/demo';
 
 const Stage3D = dynamic(() => import('./stage-3d'), {
   ssr: false,
@@ -19,7 +19,9 @@ const Stage3D = dynamic(() => import('./stage-3d'), {
 type ViewMode = '2d' | '3d';
 
 export interface PublicStageProps {
-  demo: DemoPallet;
+  demo: DemoModel;
+  /** 当前产品名，用于 2D 图的无障碍描述 */
+  productName?: string;
   template?: DemoTemplate;
   onTemplateChange?: (value: DemoTemplate) => void;
   /** 顶栏下方的结构胶囊，首屏使用 */
@@ -45,6 +47,7 @@ export interface PublicStageProps {
 // 桌面进入视口后懒加载 3D，手机点击「看 3D」再加载；离开视口或减少动态效果时停止旋转。
 export function PublicStage({
   demo,
+  productName = '托盘',
   template,
   onTemplateChange,
   showTemplates = false,
@@ -212,7 +215,7 @@ export function PublicStage({
             }}
           />
         ) : (
-          <div aria-label="托盘二维轴测图" className="h-full w-full">
+          <div aria-label={`${productName}二维轴测图`} className="h-full w-full">
             <DrawingView2D
               geometry={demo.geometry}
               view="iso"

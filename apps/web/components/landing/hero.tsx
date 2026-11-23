@@ -5,20 +5,43 @@ import Link from 'next/link';
 import { ArrowRight, MousePointerClick } from 'lucide-react';
 import { PALLET_TEMPLATE_OPTIONS } from '@mcc/shared';
 import { PublicStage } from './public-stage';
-import { buildDemoPallet, type DemoTemplate } from '@/lib/landing/demo';
+import { ProductSwitch } from './product-switch';
+import {
+  DEMO_CRATE_DEFAULTS,
+  DEMO_PRODUCT_LABELS,
+  buildDemoCrate,
+  buildDemoPallet,
+  type DemoProduct,
+  type DemoTemplate,
+} from '@/lib/landing/demo';
 
 // 首屏（product/落地页.md R-落地页-001 / 004）：
 // 全浅色；右侧白卡中的 3D 画布是页面唯一的深色重点，品牌绿只用于主按钮与强调。
 export function LandingHero(): React.ReactElement {
+  const [product, setProduct] = React.useState<DemoProduct>('pallet');
   const [template, setTemplate] = React.useState<DemoTemplate>('block');
-  const demo = React.useMemo(() => {
-    const option = PALLET_TEMPLATE_OPTIONS.find((item) => item.value === template);
-    return buildDemoPallet(
-      template,
-      option?.defaultLengthMm ?? 1200,
-      option?.defaultWidthMm ?? 800,
-    );
-  }, [template]);
+  const option = PALLET_TEMPLATE_OPTIONS.find((item) => item.value === template);
+
+  const palletDemo = React.useMemo(
+    () =>
+      buildDemoPallet(
+        template,
+        option?.defaultLengthMm ?? 1200,
+        option?.defaultWidthMm ?? 800,
+      ),
+    [template, option?.defaultLengthMm, option?.defaultWidthMm],
+  );
+  const crateDemo = React.useMemo(
+    () =>
+      buildDemoCrate(
+        DEMO_CRATE_DEFAULTS.innerLengthMm,
+        DEMO_CRATE_DEFAULTS.innerWidthMm,
+        DEMO_CRATE_DEFAULTS.innerHeightMm,
+      ),
+    [],
+  );
+  const demo = product === 'pallet' ? palletDemo : crateDemo;
+  const productLabel = DEMO_PRODUCT_LABELS[product];
 
   return (
     <section className="relative bg-background">
@@ -26,17 +49,17 @@ export function LandingHero(): React.ReactElement {
         <div>
           <p className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/40 px-3 py-1 text-xs text-muted-foreground">
             <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-            木质包装 · 参数化设计
+            万木 · 一站式包装平台
           </p>
 
           <h1 className="mt-6 text-3xl font-semibold leading-[1.15] tracking-tight text-foreground md:text-[3.4rem]">
-            把包装方案，
+            木箱、托盘，
             <br className="hidden md:block" />
-            从尺寸直接做到图纸和料单。
+            从一张图纸管到出货。
           </h1>
 
           <p className="mt-5 max-w-xl text-sm leading-7 text-muted-foreground md:text-base md:leading-8">
-            选择托盘结构、调整长宽，二维 / 三维视图、构件与木材料单同步重算。不是演示视频，是现在就能拖动的设计过程。
+            以包装设计为起点：方案定下来，料单、订单、生产、出货跟着走——一套系统管到底。
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -57,8 +80,8 @@ export function LandingHero(): React.ReactElement {
 
           <dl className="mt-9 grid max-w-lg grid-cols-3 gap-4 border-t border-border pt-5">
             <div>
-              <dt className="text-[11px] text-muted-foreground">托盘结构</dt>
-              <dd className="mt-1 text-lg font-semibold text-foreground">5 种</dd>
+              <dt className="text-[11px] text-muted-foreground">当前演示</dt>
+              <dd className="mt-1 text-lg font-semibold text-foreground">{productLabel}</dd>
             </div>
             <div>
               <dt className="text-[11px] text-muted-foreground">2D / 3D</dt>
@@ -74,20 +97,24 @@ export function LandingHero(): React.ReactElement {
         <div className="relative">
           <div className="landing-float absolute -right-2 -top-3 z-20 hidden items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[11px] text-muted-foreground md:inline-flex">
             <MousePointerClick className="size-3.5 text-primary" aria-hidden="true" />
-            点胶囊换结构
+            切换产品与结构
+          </div>
+          <div className="mb-3 flex justify-start">
+            <ProductSwitch product={product} onChange={setProduct} />
           </div>
           <PublicStage
             demo={demo}
+            productName={productLabel}
             template={template}
             onTemplateChange={setTemplate}
-            showTemplates
+            showTemplates={product === 'pallet'}
             autoRotate
-            label="在线演示 · 托盘"
+            label={`在线演示 · ${productLabel}`}
             testId="hero-stage"
             stageClassName="aspect-[4/3] md:aspect-[16/11]"
           />
           <p className="mt-3 text-center text-[11px] text-muted-foreground">
-            简化演示，只含托盘结构与尺寸；注册后使用完整工作台。
+            简化演示，只含结构与尺寸；注册后使用完整工作台。
           </p>
         </div>
       </div>

@@ -13,7 +13,7 @@ import {
 import { AppModule } from '../src/app.module.js';
 import { API_PREFIX } from '../src/common/api-prefix.js';
 import { PrismaService } from '../src/common/prisma.service.js';
-import { scopedClient, TEST_TENANT_ID, testPhone } from './helpers.js';
+import { scopedClient, TEST_TENANT_ID, testPhone, testRoleId } from './helpers.js';
 
 // 订单接口关键路径（契约/集成层，技术方案 §10）：
 // 守卫 401 / 新建（两种计价、计算落账、编号、幂等）/ 详情 / 列表筛选 / 更新重算 / 参数校验 / 软删除。
@@ -76,6 +76,7 @@ describe('订单接口（契约/集成）', () => {
         phone: testPhone(username),
         passwordHash: await hash(password),
         role: 'SALES',
+        roleId: await testRoleId(db, 'SALES'),
       },
     });
     const login = await request(app.getHttpServer()).post(`/${API_PREFIX}/auth/login`).send({

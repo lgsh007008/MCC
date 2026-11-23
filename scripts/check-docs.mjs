@@ -2,7 +2,7 @@
 /**
  * 文档体系校验（`0-文档驱动开发机制.md` 的可机器验证部分）。
  *
- * 检查八项：
+ * 检查九项：
  *   1. product / design 同名配对
  *   2. 领域地图登记与磁盘文件一致
  *   3. 需求编号唯一、格式合法、领域前缀与声明一致
@@ -11,6 +11,7 @@
  *   6. changelog 历史行只增不改（活跃区 + 指针指向的归档区双池）
  *   7. 归档文件只允许追加
  *   8. 活跃 changelog 不超过保留窗口（12 节 / 20,000 字符）
+ *   9. 活跃文档同一天只有一个版本小节（同日多阶段用 #### 子标题）
  *
  * 用法：pnpm docs:check
  * 环境变量：DOCS_BASE_REF（CI 基线提交；缺省 HEAD，即工作区改动对 HEAD）
@@ -78,6 +79,24 @@ function versionSectionIndexes(lines, start) {
     if (/^###\s+v\d{8}\b/.test(lines[i].trim())) indexes.push(i);
   }
   return indexes;
+}
+
+function duplicateVersionDates(lines, start) {
+  const firstSeen = new Map();
+  const duplicates = [];
+  if (start < 0) return duplicates;
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (/^#{1,2}\s/.test(lines[i])) break;
+    const match = lines[i].trim().match(/^###\s+v(\d{8})\b/);
+    if (!match) continue;
+    const date = match[1];
+    if (firstSeen.has(date)) {
+      duplicates.push({ date, line: i + 1, first: firstSeen.get(date) });
+    } else {
+      firstSeen.set(date, i + 1);
+    }
+  }
+  return duplicates;
 }
 
 const isTableRow = (line) => {
@@ -160,6 +179,21 @@ for (const doc of docs) {
       doc.file,
       start + 1,
       `changelog 仅 1 个版本小节但 ${regionChars} 字符，超过上限；单节不拆分，允许保留`,
+    );
+  }
+}
+
+// ---------- 2b. 同日重复版本小节 ----------
+
+for (const doc of docs) {
+  const start = changelogIndex(doc.lines);
+  if (start < 0) continue;
+  for (const dup of duplicateVersionDates(doc.lines, start)) {
+    addError(
+      "changelog",
+      doc.file,
+      dup.line,
+      `同一天出现多个版本小节（v${dup.date}，首个在 ${dup.first} 行）；请合并为一日一节，阶段用 #### 子标题`,
     );
   }
 }

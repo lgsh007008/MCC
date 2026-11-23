@@ -104,6 +104,7 @@ export default function MaterialIssuesPage(): React.ReactElement {
 
   useEffect(() => {
     setSelected(new Set());
+    setActionError(null);
   }, [page, applied]);
 
   function toggleRow(id: string, checked: boolean): void {

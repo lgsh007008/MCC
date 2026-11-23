@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { EyeIcon, MoreHorizontalIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import {
@@ -117,6 +117,11 @@ export default function FinanceCashPage(): React.ReactElement {
   >(null);
   const [accountDetail, setAccountDetail] = useState<AccountRow | null>(null);
   const [entryDetail, setEntryDetail] = useState<CashEntryRow | null>(null);
+
+  // 切换账户 / 翻页 / 改筛选即清空旧提示（页面模式规范）
+  useEffect(() => {
+    setActionError(null);
+  }, [selectedAccountId, page, applied]);
 
   const accountsQuery = useQuery({
     queryKey: ['finance-accounts'],

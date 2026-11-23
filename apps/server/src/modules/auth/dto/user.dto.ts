@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { RoleSummaryDto } from './role.dto.js';
 
 // 账号管理契约（ADR-006：由装饰器生成 OpenAPI，不手写接口文档）。
 
@@ -7,9 +8,8 @@ export class UserDto {
   @ApiProperty({ type: String, description: '姓名/显示名' }) username!: string;
   @ApiProperty({ type: String, nullable: true, description: '手机号（登录标识；停用账号可为空）' })
   phone!: string | null;
-  @ApiProperty({ type: String, enum: ['ADMIN', 'SALES', 'FINANCE', 'WORKER'], description: '角色' })
-  role!: string;
-  @ApiProperty({ type: String, description: '角色显示名' }) roleLabel!: string;
+  @ApiProperty({ type: () => RoleSummaryDto, description: '角色（一个用户一个角色）' })
+  role!: RoleSummaryDto;
   @ApiProperty({ type: String, enum: ['active', 'inactive'], description: '状态' }) status!: string;
   @ApiProperty({ type: String, description: '创建时间（ISO）' }) createdAt!: string;
 }
@@ -36,8 +36,8 @@ export class UserCreateBodyDto {
   @ApiProperty({ type: String, description: '初始密码（至少 8 位）', example: 'Mcc@2026' })
   password!: string;
 
-  @ApiProperty({ type: String, enum: ['ADMIN', 'SALES', 'FINANCE', 'WORKER'], description: '角色' })
-  role!: string;
+  @ApiProperty({ type: String, description: '角色 id（必填，无默认）' })
+  roleId!: string;
 }
 
 export class UserPhoneBodyDto {
@@ -51,8 +51,8 @@ export class UserStatusBodyDto {
 }
 
 export class UserRoleBodyDto {
-  @ApiProperty({ type: String, enum: ['ADMIN', 'SALES', 'FINANCE', 'WORKER'], description: '新角色' })
-  role!: string;
+  @ApiProperty({ type: String, description: '新角色 id（一个用户一个角色）' })
+  roleId!: string;
 }
 
 export class UserResetPasswordBodyDto {

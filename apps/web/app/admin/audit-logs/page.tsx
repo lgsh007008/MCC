@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { ROLE_LABELS, type UserRole } from '@mcc/shared';
+import { LEGACY_ROLE_LABELS } from '@mcc/shared';
 import type { ApiSchemas } from '@mcc/shared';
 import { api } from '@/lib/api';
 
@@ -64,7 +64,7 @@ const formatTime = (value: string): string => {
 };
 
 const roleLabel = (role?: string | null): string =>
-  role && role in ROLE_LABELS ? ROLE_LABELS[role as UserRole] : role || '—';
+  role ? LEGACY_ROLE_LABELS[role] ?? role : '—';
 
 export default function AuditLogsPage(): React.ReactElement {
   const initial = defaultFilters();

@@ -20,10 +20,10 @@ export function FinalCta(): React.ReactElement {
             Start here
           </p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground md:text-4xl">
-            从一个托盘尺寸开始。
+            从一个木箱、一块托盘开始。
           </h2>
           <p className="mt-2 text-sm leading-7 text-muted-foreground">
-            注册企业即可使用标准版，无需安装与配置。
+            免费注册，先把方案设计跑起来；订单、生产、出货逐步接入。
           </p>
         </div>
         <Link

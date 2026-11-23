@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MIGRATION_ROLE_TEMPLATES, SYSTEM_ROLE_SCOPES } from '@mcc/shared';
 import {
   findNavByPath,
   navGroups,
@@ -20,20 +21,22 @@ describe('导航图标', () => {
   });
 });
 
-// 菜单按角色 scope 裁剪（product/账号与权限.md R-账号与权限-003）
+// 菜单按角色有效权限裁剪（product/账号与权限.md R-账号与权限-003）
 describe('菜单可见性', () => {
   it('管理员可见全部业务分组', () => {
-    expect(visibleNavGroups('ADMIN').flatMap((group) => group.items)).toHaveLength(12);
+    expect(visibleNavGroups(SYSTEM_ROLE_SCOPES).flatMap((group) => group.items)).toHaveLength(12);
   });
 
   it('工人只看到销售单', () => {
-    const groups = visibleNavGroups('WORKER');
+    const worker = MIGRATION_ROLE_TEMPLATES.find((role) => role.code === 'WORKER')!;
+    const groups = visibleNavGroups(worker.scopes);
     expect(groups.map((group) => group.label)).toEqual(['销售']);
     expect(groups[0]?.items.map((item) => item.title)).toEqual(['销售单']);
   });
 
   it('财务看到设计、销售、采购、生产与财务，看不到账号管理（账号管理不在侧边菜单）', () => {
-    expect(visibleNavGroups('FINANCE').map((group) => group.label)).toEqual([
+    const finance = MIGRATION_ROLE_TEMPLATES.find((role) => role.code === 'FINANCE')!;
+    expect(visibleNavGroups(finance.scopes).map((group) => group.label)).toEqual([
       '设计',
       '销售',
       '采购',
@@ -43,7 +46,7 @@ describe('菜单可见性', () => {
   });
 
   it('包装设计在独立的「设计」分组', () => {
-    const design = visibleNavGroups('ADMIN').find((group) => group.label === '设计');
+    const design = visibleNavGroups(SYSTEM_ROLE_SCOPES).find((group) => group.label === '设计');
     expect(design?.items.map((item) => item.title)).toEqual(['包装设计']);
     expect(design?.items[0]?.href).toBe('/admin/packaging-design');
   });
@@ -53,6 +56,11 @@ describe('平台机制页', () => {
   it('审计日志入口仅 audit:view 可见', () => {
     const audit = platformNavItems.find((item) => item.href === '/admin/audit-logs');
     expect(audit?.scope).toBe('audit:view');
+  });
+
+  it('角色管理入口仅 account:manage 可见', () => {
+    const roles = platformNavItems.find((item) => item.href === '/admin/roles');
+    expect(roles?.scope).toBe('account:manage');
   });
 });
 
@@ -105,6 +113,7 @@ describe('路由 scope', () => {
     expect(scopeForPath('/admin/suppliers/new')).toBe('supplier:manage');
     expect(scopeForPath('/admin/suppliers/abc/edit')).toBe('supplier:manage');
     expect(scopeForPath('/admin/users')).toBe('account:manage');
+    expect(scopeForPath('/admin/roles')).toBe('account:manage');
     expect(scopeForPath('/admin/audit-logs')).toBe('audit:view');
     expect(scopeForPath('/admin/production/batches')).toBe('production:view');
     expect(scopeForPath('/admin/production/batches/abc')).toBe('production:view');

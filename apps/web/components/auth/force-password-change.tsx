@@ -14,6 +14,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/api-error';
 import { authSession } from '@/lib/auth/session';
 
 // 强制改密（ADR-015 / product/账号与权限.md R-账号与权限-001）：
@@ -38,10 +39,11 @@ export function ForcePasswordChangeDialog({
     }
     setSubmitting(true);
     try {
-      const { response } = await api.POST('/api/v1/auth/change-password', { body: parsed.data });
+      const { error: apiError, response } = await api.POST('/api/v1/auth/change-password', {
+        body: parsed.data,
+      });
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '修改失败，请稍后重试');
+        setError(apiErrorMessage(apiError, response.status));
         return;
       }
       // 改密成功后旧会话已撤销，必须用新密码重新登录

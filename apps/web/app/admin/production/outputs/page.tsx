@@ -88,6 +88,7 @@ export default function ProductionOutputsPage(): React.ReactElement {
 
   useEffect(() => {
     setSelected(new Set());
+    setActionError(null);
   }, [page, applied]);
 
   function toggleRow(id: string, checked: boolean): void {

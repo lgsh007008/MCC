@@ -12,23 +12,37 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { PublicStage } from './public-stage';
+import { ProductSwitch } from './product-switch';
 import {
+  DEMO_INNER_HEIGHT_RANGE,
   DEMO_LENGTH_RANGE,
+  DEMO_PRODUCT_LABELS,
   DEMO_WIDTH_RANGE,
   formatDemoNumber,
-  type DemoPallet,
+  type DemoModel,
+  type DemoProduct,
   type DemoTemplate,
 } from '@/lib/landing/demo';
 
-interface MiniWorkbenchProps {
+export interface MiniWorkbenchProps {
+  product: DemoProduct;
   template: DemoTemplate;
   lengthMm: number;
   widthMm: number;
-  demo: DemoPallet;
+  innerLengthMm: number;
+  innerWidthMm: number;
+  innerHeightMm: number;
+  demo: DemoModel;
+  onProductChange: (value: DemoProduct) => void;
   onTemplateChange: (value: DemoTemplate) => void;
   onLengthChange: (value: number) => void;
   onWidthChange: (value: number) => void;
+  onInnerLengthChange: (value: number) => void;
+  onInnerWidthChange: (value: number) => void;
+  onInnerHeightChange: (value: number) => void;
 }
+
+const CRATE_TEMPLATE_LABEL = '普通木箱 G 型';
 
 function materialName(code: string): string {
   return PALLET_DEFAULT_MATERIALS.find((item) => item.code === code)?.name ?? code;
@@ -73,35 +87,51 @@ function DimensionSlider({
 }
 
 function TemplateList({
+  product,
   template,
+  innerLengthMm,
+  innerWidthMm,
+  innerHeightMm,
   onTemplateChange,
-}: Pick<MiniWorkbenchProps, 'template' | 'onTemplateChange'>): React.ReactElement {
+}: Pick<
+  MiniWorkbenchProps,
+  'product' | 'template' | 'innerLengthMm' | 'innerWidthMm' | 'innerHeightMm' | 'onTemplateChange'
+>): React.ReactElement {
   return (
     <div className="flex min-w-0 max-w-full gap-2 overflow-x-auto rounded-lg border border-border bg-card p-2 lg:block lg:space-y-1 lg:overflow-visible">
       <p className="hidden px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground lg:block">
         结构模板
       </p>
-      {PALLET_TEMPLATE_OPTIONS.map((option) => {
-        const active = option.value === template;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onTemplateChange(option.value)}
-            className={`min-h-11 shrink-0 rounded-md px-3 py-2 text-left transition-colors lg:w-full ${
-              active
-                ? 'bg-primary/10 text-primary'
-                : 'text-muted-foreground hover:bg-muted'
-            }`}
-          >
-            <span className="block text-xs font-medium">{option.label}</span>
-            <span className="mt-0.5 block font-mono text-[10px] tabular-nums opacity-70">
-              {option.defaultLengthMm} × {option.defaultWidthMm} mm
-            </span>
-          </button>
-        );
-      })}
+      {product === 'pallet'
+        ? PALLET_TEMPLATE_OPTIONS.map((option) => {
+            const active = option.value === template;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onTemplateChange(option.value)}
+                className={`min-h-11 shrink-0 rounded-md px-3 py-2 text-left transition-colors lg:w-full ${
+                  active
+                    ? 'bg-primary/10 text-primary'
+                    : 'text-muted-foreground hover:bg-muted'
+                }`}
+              >
+                <span className="block text-xs font-medium">{option.label}</span>
+                <span className="mt-0.5 block font-mono text-[10px] tabular-nums opacity-70">
+                  {option.defaultLengthMm} × {option.defaultWidthMm} mm
+                </span>
+              </button>
+            );
+          })
+        : (
+            <div className="min-h-11 shrink-0 rounded-md bg-primary/10 px-3 py-2 text-left text-primary lg:w-full">
+              <span className="block text-xs font-medium">{CRATE_TEMPLATE_LABEL}</span>
+              <span className="mt-0.5 block font-mono text-[10px] tabular-nums opacity-70">
+                内 {innerLengthMm} × {innerWidthMm} × {innerHeightMm} mm
+              </span>
+            </div>
+          )}
     </div>
   );
 }
@@ -110,7 +140,7 @@ function BomTable({
   demo,
   testId,
 }: {
-  demo: DemoPallet;
+  demo: DemoModel;
   testId: string;
 }): React.ReactElement {
   return (
@@ -153,13 +183,21 @@ function BomTable({
 }
 
 function WorkbenchPanel({
+  product,
   template,
   lengthMm,
   widthMm,
+  innerLengthMm,
+  innerWidthMm,
+  innerHeightMm,
   demo,
+  onProductChange,
   onTemplateChange,
   onLengthChange,
   onWidthChange,
+  onInnerLengthChange,
+  onInnerWidthChange,
+  onInnerHeightChange,
   variant,
   autoRotate,
   suspend3d = false,
@@ -168,12 +206,22 @@ function WorkbenchPanel({
   autoRotate: boolean;
   suspend3d?: boolean;
 }): React.ReactElement {
+  const productLabel = DEMO_PRODUCT_LABELS[product];
   const templateLabel =
-    PALLET_TEMPLATE_OPTIONS.find((item) => item.value === template)?.label ?? template;
+    product === 'pallet'
+      ? (PALLET_TEMPLATE_OPTIONS.find((item) => item.value === template)?.label ?? template)
+      : CRATE_TEMPLATE_LABEL;
   const fullscreen = variant === 'fullscreen';
 
   return (
     <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <ProductSwitch product={product} onChange={onProductChange} />
+        <p className="text-[11px] text-muted-foreground">
+          当前：{productLabel} · {templateLabel}
+        </p>
+      </div>
+
       <div
         className={`grid min-w-0 gap-3 ${
           fullscreen
@@ -181,16 +229,24 @@ function WorkbenchPanel({
             : 'lg:grid-cols-[180px_minmax(0,1fr)_230px]'
         }`}
       >
-        <TemplateList template={template} onTemplateChange={onTemplateChange} />
+        <TemplateList
+          product={product}
+          template={template}
+          innerLengthMm={innerLengthMm}
+          innerWidthMm={innerWidthMm}
+          innerHeightMm={innerHeightMm}
+          onTemplateChange={onTemplateChange}
+        />
 
         <PublicStage
           demo={demo}
+          productName={productLabel}
           showViewToggle
           showStats={false}
           autoRotate={autoRotate}
           enableMobile3d={fullscreen}
           suspend3d={suspend3d}
-          label={fullscreen ? '全屏体验 · 托盘' : '托盘工作台'}
+          label={fullscreen ? `全屏体验 · ${productLabel}` : `${productLabel}工作台`}
           testId={fullscreen ? 'fullscreen-stage' : 'workbench-stage'}
           className="min-w-0"
           stageClassName={
@@ -208,22 +264,53 @@ function WorkbenchPanel({
           <p className="mt-1 text-[11px] text-muted-foreground">{templateLabel}</p>
 
           <div className="mt-4 space-y-3">
-            <DimensionSlider
-              label="长度"
-              value={lengthMm}
-              min={DEMO_LENGTH_RANGE.min}
-              max={DEMO_LENGTH_RANGE.max}
-              step={DEMO_LENGTH_RANGE.step}
-              onChange={onLengthChange}
-            />
-            <DimensionSlider
-              label="宽度"
-              value={widthMm}
-              min={DEMO_WIDTH_RANGE.min}
-              max={DEMO_WIDTH_RANGE.max}
-              step={DEMO_WIDTH_RANGE.step}
-              onChange={onWidthChange}
-            />
+            {product === 'pallet' ? (
+              <>
+                <DimensionSlider
+                  label="长度"
+                  value={lengthMm}
+                  min={DEMO_LENGTH_RANGE.min}
+                  max={DEMO_LENGTH_RANGE.max}
+                  step={DEMO_LENGTH_RANGE.step}
+                  onChange={onLengthChange}
+                />
+                <DimensionSlider
+                  label="宽度"
+                  value={widthMm}
+                  min={DEMO_WIDTH_RANGE.min}
+                  max={DEMO_WIDTH_RANGE.max}
+                  step={DEMO_WIDTH_RANGE.step}
+                  onChange={onWidthChange}
+                />
+              </>
+            ) : (
+              <>
+                <DimensionSlider
+                  label="内长"
+                  value={innerLengthMm}
+                  min={DEMO_LENGTH_RANGE.min}
+                  max={DEMO_LENGTH_RANGE.max}
+                  step={DEMO_LENGTH_RANGE.step}
+                  onChange={onInnerLengthChange}
+                />
+                <DimensionSlider
+                  label="内宽"
+                  value={innerWidthMm}
+                  min={DEMO_WIDTH_RANGE.min}
+                  max={DEMO_WIDTH_RANGE.max}
+                  step={DEMO_WIDTH_RANGE.step}
+                  onChange={onInnerWidthChange}
+                />
+                <DimensionSlider
+                  label="内高"
+                  value={innerHeightMm}
+                  min={DEMO_INNER_HEIGHT_RANGE.min}
+                  max={DEMO_INNER_HEIGHT_RANGE.max}
+                  step={DEMO_INNER_HEIGHT_RANGE.step}
+                  onChange={onInnerHeightChange}
+                />
+              </>
+            )}
           </div>
 
           <dl className="mt-4 space-y-2 border-t border-border pt-3 text-xs">
@@ -268,9 +355,10 @@ function WorkbenchPanel({
 }
 
 // 迷你工作台（product/落地页.md R-落地页-002 / design/落地页.md §7）：
-// 左模板 / 中舞台 / 右参数 / 下构件清单；全屏只放大同一份演示状态。
+// 左模板 / 中舞台 / 右参数 / 下构件清单；托盘与木箱共用，全屏只放大同一份演示状态。
 export function MiniWorkbench(props: MiniWorkbenchProps): React.ReactElement {
   const [fullscreen, setFullscreen] = React.useState(false);
+  const productLabel = DEMO_PRODUCT_LABELS[props.product];
 
   return (
     <>
@@ -298,14 +386,14 @@ export function MiniWorkbench(props: MiniWorkbenchProps): React.ReactElement {
           showCloseButton={false}
           className="top-0 left-0 z-[60] h-[100dvh] w-full max-w-none translate-x-0 translate-y-0 grid-cols-1 gap-0 overflow-hidden rounded-none border-0 bg-background p-0 text-foreground sm:max-w-none"
         >
-          <DialogTitle className="sr-only">在线工作台 · 托盘演示</DialogTitle>
+          <DialogTitle className="sr-only">在线工作台 · {productLabel}演示</DialogTitle>
           <DialogDescription className="sr-only">
-            全屏查看托盘结构、尺寸参数、三维视图与构件清单；按 ESC 关闭。
+            全屏查看{productLabel}结构、尺寸参数、三维视图与构件清单；按 ESC 关闭。
           </DialogDescription>
           <div className="flex h-full min-h-0 w-full min-w-0 flex-col">
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 md:px-6">
               <div>
-                <p className="text-sm font-semibold text-foreground">在线工作台 · 托盘演示</p>
+                <p className="text-sm font-semibold text-foreground">在线工作台 · {productLabel}演示</p>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
                   参数与清单实时联动；按 ESC 关闭
                 </p>

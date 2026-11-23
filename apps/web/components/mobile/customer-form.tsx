@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { MobileField } from '@/components/mobile/field';
 import { MobileActionBar, MobileHeader } from '@/components/mobile/mobile-shell';
 import { api } from '@/lib/api';
+import { apiErrorMessage } from '@/lib/api-error';
 import { randomUuid } from '@/lib/uuid';
 
 // 客户移动表单（product/customer.md 移动页）：新建与编辑共用；单列、Label 在上、保存吸底。
@@ -64,7 +65,7 @@ export function MobileCustomerForm({
     }
     setSubmitting(true);
     try {
-      const { data, response } = customerId
+      const { data, error: apiError, response } = customerId
         ? await api.PUT('/api/v1/customers/{id}', {
             params: { path: { id: customerId } },
             body: parsed.data,
@@ -74,8 +75,7 @@ export function MobileCustomerForm({
             headers: { 'Idempotency-Key': randomUuid() },
           });
       if (!response.ok || !data) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setError(body?.message ?? '保存失败，请稍后重试');
+        setError(apiErrorMessage(apiError, response.status));
         return;
       }
       router.push(`/m/customers/${data.id}`);

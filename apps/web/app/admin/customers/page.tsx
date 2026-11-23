@@ -10,6 +10,7 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { useCan } from '@/components/auth/permission-context';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import {
@@ -21,6 +22,8 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { api } from '@/lib/api';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
+import { useTransientMessage } from '@/lib/use-transient-message';
 
 // 客户列表页（product/customer.md R-客户-001；页面模式规范见 product/平台布局.md）：
 // 筛选 → 新建/批量启停用 → 表格（多选、方量排序、图标行操作）→ 分页。
@@ -120,7 +123,8 @@ export default function CustomersPage(): React.ReactElement {
   });
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [actionError, setActionError] = useState<string | null>(null);
+  const { message: feedback, tone: feedbackTone, show: showFeedback, clear: clearFeedback } =
+    useTransientMessage();
 
   const baseQuery = {
     name: applied.name || undefined,
@@ -212,29 +216,31 @@ export default function CustomersPage(): React.ReactElement {
     mode === 'full' ? sortedRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : sortedRows;
   const total = listQuery.data?.total ?? probeQuery.data ?? 0;
   const loading = probeQuery.isPending || (mode !== 'loading' && listQuery.isPending);
-  const error =
-    actionError ?? (probeQuery.isError || listQuery.isError ? '加载失败，请稍后重试' : null);
+  const listError =
+    probeQuery.isError || listQuery.isError ? '加载失败，请稍后重试' : null;
 
-  // 翻页 / 改筛选 / 改排序即清空选择（页面模式规范）
+  // 翻页 / 改筛选 / 改排序即清空选择与旧提示（页面模式规范）
   useEffect(() => {
     setSelected(new Set());
-  }, [page, applied, sort]);
+    clearFeedback();
+  }, [page, applied, sort, clearFeedback]);
 
   async function reload(): Promise<void> {
     await queryClient.invalidateQueries({ queryKey: ['customers'] });
   }
 
   async function patchStatus(id: string, status: 'active' | 'inactive'): Promise<void> {
-    const { response } = await api.PATCH('/api/v1/customers/{id}/status', {
+    const { error: apiError, response } = await api.PATCH('/api/v1/customers/{id}/status', {
       params: { path: { id } },
       body: { status },
     });
     if (!response.ok) {
-      throw new Error('状态切换失败');
+      throw new Error(apiErrorMessage(apiError, response.status));
     }
   }
 
   async function toggleStatus(customer: CustomerRow): Promise<void> {
+    clearFeedback();
     try {
       if (customer.status === 'active') {
         const ok = await confirm({
@@ -246,14 +252,19 @@ export default function CustomersPage(): React.ReactElement {
         });
         if (ok) {
           await reload();
+          showFeedback('客户已停用');
         }
         return;
       }
       // 单条启用为恢复性动作，不确认（product/平台布局.md 二次确认规范）
       await patchStatus(customer.id, 'active');
       await reload();
-    } catch {
-      setActionError('状态切换失败，请稍后重试');
+      showFeedback('客户已启用');
+    } catch (error) {
+      showFeedback(
+        error instanceof Error ? error.message : networkErrorMessage(),
+        'error',
+      );
     }
   }
 
@@ -268,6 +279,7 @@ export default function CustomersPage(): React.ReactElement {
       return;
     }
     const actionName = status === 'inactive' ? '停用' : '启用';
+    clearFeedback();
     try {
       const ok = await confirm({
         title: status === 'inactive' ? '批量停用客户' : '批量启用客户',
@@ -277,24 +289,29 @@ export default function CustomersPage(): React.ReactElement {
         confirmText: actionName,
         tone: status === 'inactive' ? 'danger' : 'default',
         onConfirm: async () => {
-          const { response } = await api.POST('/api/v1/customers/batch-status', {
+          const { error: apiError, response } = await api.POST('/api/v1/customers/batch-status', {
             body: { ids: selectedCustomers.map((item) => item.id), status },
           });
           if (!response.ok) {
-            throw new Error('批量状态切换失败');
+            throw new Error(apiErrorMessage(apiError, response.status));
           }
         },
       });
       if (ok) {
         setSelected(new Set());
         await reload();
+        showFeedback(`已${actionName} ${changing} 个客户`);
       }
-    } catch {
-      setActionError('批量状态切换失败，请稍后重试');
+    } catch (error) {
+      showFeedback(
+        error instanceof Error ? error.message : networkErrorMessage(),
+        'error',
+      );
     }
   }
 
   async function removeCustomer(customer: CustomerRow): Promise<void> {
+    clearFeedback();
     try {
       const ok = await confirm({
         title: '删除客户',
@@ -302,19 +319,23 @@ export default function CustomersPage(): React.ReactElement {
         confirmText: '删除',
         tone: 'danger',
         onConfirm: async () => {
-          const { response } = await api.DELETE('/api/v1/customers/{id}', {
+          const { error: apiError, response } = await api.DELETE('/api/v1/customers/{id}', {
             params: { path: { id: customer.id } },
           });
           if (!response.ok) {
-            throw new Error('删除失败');
+            throw new Error(apiErrorMessage(apiError, response.status));
           }
         },
       });
       if (ok) {
         await reload();
+        showFeedback('客户已删除');
       }
-    } catch {
-      setActionError('删除失败，请稍后重试');
+    } catch (error) {
+      showFeedback(
+        error instanceof Error ? error.message : networkErrorMessage(),
+        'error',
+      );
     }
   }
 
@@ -323,6 +344,7 @@ export default function CustomersPage(): React.ReactElement {
       return;
     }
     const orderCount = selectedCustomers.reduce((sum, customer) => sum + customer.orderCount, 0);
+    clearFeedback();
     try {
       const ok = await confirm({
         title: '批量删除客户',
@@ -330,20 +352,24 @@ export default function CustomersPage(): React.ReactElement {
         confirmText: '删除',
         tone: 'danger',
         onConfirm: async () => {
-          const { response } = await api.POST('/api/v1/customers/batch-delete', {
+          const { error: apiError, response } = await api.POST('/api/v1/customers/batch-delete', {
             body: { ids: selectedCustomers.map((customer) => customer.id) },
           });
           if (!response.ok) {
-            throw new Error('批量删除失败');
+            throw new Error(apiErrorMessage(apiError, response.status));
           }
         },
       });
       if (ok) {
         setSelected(new Set());
         await reload();
+        showFeedback(`已删除 ${selectedCustomers.length} 个客户`);
       }
-    } catch {
-      setActionError('批量删除失败，请稍后重试');
+    } catch (error) {
+      showFeedback(
+        error instanceof Error ? error.message : networkErrorMessage(),
+        'error',
+      );
     }
   }
 
@@ -497,7 +523,8 @@ export default function CustomersPage(): React.ReactElement {
         ) : null}
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {listError ? <InlineFeedback text={listError} tone="error" /> : null}
+      <InlineFeedback text={feedback} tone={feedbackTone} />
 
       <div className="min-h-60 flex-1 rounded-lg border border-border bg-card">
         <Table containerClassName="h-full overflow-y-auto">

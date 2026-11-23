@@ -39,7 +39,12 @@ export default function LoginPage(): React.ReactElement {
         body: parsed.data,
       });
       if (response.ok && data) {
-        authSession.set(data.accessToken, data.features, data.mustChangePassword);
+        authSession.set(data.accessToken, {
+          features: data.features,
+          permissions: data.permissions,
+          role: data.role,
+          mustChangePassword: data.mustChangePassword,
+        });
         // 两端共用登录页：窄屏进移动 Web 入口，宽屏进包装设计（当前阶段 PC 默认落地页）
         const narrow = window.matchMedia('(max-width: 767px)').matches;
         window.location.assign(narrow ? '/m' : '/admin/packaging-design');
@@ -56,7 +61,7 @@ export default function LoginPage(): React.ReactElement {
   return (
     <AuthShell
       title="登录"
-      subtitle="梅好木业数字化系统"
+      subtitle="万木 · 一站式包装平台"
       asideTitle="登录后，继续把方案做完。"
       asideDescription="右侧是托盘结构演示。登录后进入包装设计工作台，尺寸、视图、构件与料单都可以保存和出图。"
       stageLabel="托盘演示 · 登录页"

@@ -100,9 +100,10 @@ export default function SaleOrdersPage(): React.ReactElement {
   const loading = listQuery.isPending;
   const error = actionError ?? (listQuery.isError ? '加载失败，请稍后重试' : null);
 
-  // 翻页 / 改筛选 / 改排序即清空选择（页面模式规范）
+  // 翻页 / 改筛选 / 改排序即清空选择与旧提示（页面模式规范）
   useEffect(() => {
     setSelected(new Set());
+    setActionError(null);
   }, [page, applied, sort]);
 
   async function reload(): Promise<void> {

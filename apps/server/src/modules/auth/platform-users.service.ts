@@ -4,6 +4,7 @@ import { hash } from '@node-rs/argon2';
 import {
   isOverQuota,
   PLATFORM_ROLE_LABELS,
+  SYSTEM_ROLE_ID,
   type PlatformRole,
   type PlatformUserCreateInput,
   type PlatformUserListQuery,
@@ -168,7 +169,7 @@ export class PlatformUsersService {
     await this.requireTenant(tenantId);
     const rows = await runWithTenant(tenantId, async () => {
       return this.prisma.client.user.findMany({
-        where: { role: 'ADMIN', deletedAt: null },
+        where: { roleId: SYSTEM_ROLE_ID, deletedAt: null },
         orderBy: { createdAt: 'asc' },
         select: { id: true, username: true, phone: true, status: true, createdAt: true },
       });
@@ -198,6 +199,7 @@ export class PlatformUsersService {
             phone: input.phone,
             passwordHash: await hash(input.password),
             role: 'ADMIN',
+            roleId: SYSTEM_ROLE_ID,
             status: ACTIVE,
             mustChangePassword: true,
           },
@@ -230,7 +232,7 @@ export class PlatformUsersService {
     await this.requireTenant(tenantId);
     await runWithTenant(tenantId, async () => {
       const target = await this.prisma.client.user.findFirst({
-        where: { id: userId, role: 'ADMIN', deletedAt: null },
+        where: { id: userId, roleId: SYSTEM_ROLE_ID, deletedAt: null },
         select: { id: true },
       });
       if (!target) {
@@ -262,7 +264,7 @@ export class PlatformUsersService {
     await this.requireTenant(tenantId);
     await runWithTenant(tenantId, async () => {
       const target = await this.prisma.client.user.findFirst({
-        where: { id: userId, role: 'ADMIN', deletedAt: null },
+        where: { id: userId, roleId: SYSTEM_ROLE_ID, deletedAt: null },
         select: { id: true },
       });
       if (!target) {

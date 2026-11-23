@@ -1,21 +1,19 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ROLE_DESCRIPTIONS,
-  ROLE_LABELS,
-  USER_ROLES,
   userCreateSchema,
   userPhoneInputSchema,
   userResetPasswordSchema,
+  userRoleInputSchema,
   type ApiSchemas,
-  type UserRoleValue,
 } from '@mcc/shared';
-import { RolePermissionsDialog } from '@/components/auth/role-permissions-dialog';
 import { usePageCrumb } from '@/components/admin/page-breadcrumb';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
 import {
   Dialog,
   DialogContent,
@@ -36,12 +34,16 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { api } from '@/lib/api';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
+import { currentUserId } from '@/lib/auth/session';
+import { useTransientMessage } from '@/lib/use-transient-message';
 import { randomUuid } from '@/lib/uuid';
 
 // 账号管理页（product/账号与权限.md R-账号与权限-002）：
 // 列表 + 新建 / 重置密码 / 改角色 / 启停用弹窗；仅 account:manage 可见（菜单在顶栏头像下拉）。
 
 type UserRow = ApiSchemas['UserDto'];
+type RoleRow = ApiSchemas['RoleDto'];
 
 const PAGE_SIZE = 20;
 const EMPTY_LIST: ApiSchemas['UserListDto'] = {
@@ -50,29 +52,29 @@ const EMPTY_LIST: ApiSchemas['UserListDto'] = {
   quota: { used: 0, maxAccounts: 0 },
 };
 
-const roleOptions = USER_ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] }));
-
 const maskPhone = (phone: string | null): string =>
   phone ? `${phone.slice(0, 3)}****${phone.slice(-4)}` : '—';
 
 export default function UsersPage(): React.ReactElement {
   const confirm = useConfirm();
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const actorId = currentUserId();
   usePageCrumb([{ title: '账号管理' }]);
 
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
   const [appliedKeyword, setAppliedKeyword] = useState('');
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { message: feedback, tone: feedbackTone, show: showFeedback, clear: clearFeedback } =
+    useTransientMessage();
+  const [dialogError, setDialogError] = useState<string | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [createForm, setCreateForm] = useState({
     username: '',
     phone: '',
     password: '',
-    role: 'SALES' as UserRoleValue,
+    roleId: '',
   });
 
   const [resetTarget, setResetTarget] = useState<UserRow | null>(null);
@@ -80,8 +82,38 @@ export default function UsersPage(): React.ReactElement {
   const [phoneTarget, setPhoneTarget] = useState<UserRow | null>(null);
   const [phoneValue, setPhoneValue] = useState('');
   const [roleTarget, setRoleTarget] = useState<UserRow | null>(null);
-  const [roleValue, setRoleValue] = useState<UserRoleValue>('SALES');
+  const [roleValue, setRoleValue] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // 角色下拉来自角色接口（R-账号与权限-006）：系统 ADMIN + 本租户自定义角色
+  const rolesQuery = useQuery({
+    queryKey: ['roles'],
+    queryFn: async (): Promise<RoleRow[]> => {
+      const { data: res, response } = await api.GET('/api/v1/roles');
+      if (!response.ok || !res) {
+        throw new Error('角色加载失败');
+      }
+      return res.items;
+    },
+  });
+  const roles = rolesQuery.data ?? [];
+  const customRoles = roles.filter((role) => !role.isSystem);
+  const assignableRoles = roles.filter((role) => role.isActive);
+  const noCustomRole = rolesQuery.isSuccess && customRoles.length === 0;
+  const roleOptions = (
+    include?: { id: string; name: string; isSystem: boolean; isActive?: boolean } | null,
+  ): Array<{ value: string; label: string }> => {
+    const list: Array<{ id: string; name: string; isSystem: boolean; isActive?: boolean }> = [
+      ...assignableRoles,
+    ];
+    if (include && !list.some((role) => role.id === include.id)) {
+      list.push(include);
+    }
+    return list.map((role) => ({
+      value: role.id,
+      label: `${role.name}${role.isSystem ? '（系统）' : ''}${role.isActive === false ? '（已停用）' : ''}`,
+    }));
+  };
 
   const listQuery = useQuery({
     queryKey: ['users', page, appliedKeyword],
@@ -105,21 +137,23 @@ export default function UsersPage(): React.ReactElement {
   const items = data.items;
   const total = data.total;
   const loading = listQuery.isPending;
-  const error = actionError ?? (listQuery.isError ? '加载失败，请稍后重试' : null);
+  const error = listQuery.isError ? '加载失败，请稍后重试' : null;
 
   const reload = (): Promise<void> =>
     queryClient.invalidateQueries({ queryKey: ['users'] });
 
   const handleQuery = (event: React.FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    setActionError(null);
+    clearFeedback();
+    setDialogError(null);
     setAppliedKeyword(keyword);
     setPage(1);
     void queryClient.invalidateQueries({ queryKey: ['users'] });
   };
 
   const resetFilters = (): void => {
-    setActionError(null);
+    clearFeedback();
+    setDialogError(null);
     setKeyword('');
     setAppliedKeyword('');
     setPage(1);
@@ -128,29 +162,29 @@ export default function UsersPage(): React.ReactElement {
 
   async function handleCreate(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    setNotice(null);
-    setActionError(null);
+    setDialogError(null);
     const parsed = userCreateSchema.safeParse(createForm);
     if (!parsed.success) {
-      setActionError(parsed.error.issues[0]?.message ?? '输入不合法');
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
     }
     setSubmitting(true);
     try {
-      const { response } = await api.POST('/api/v1/users', {
+      const { error: apiError, response } = await api.POST('/api/v1/users', {
         body: parsed.data,
         headers: { 'Idempotency-Key': randomUuid() },
       });
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setActionError(body?.message ?? '新建失败，请稍后重试');
+        setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
       setCreateOpen(false);
-      setCreateForm({ username: '', phone: '', password: '', role: 'SALES' });
-      setNotice('账号已创建，首次登录需修改初始密码');
+      setCreateForm({ username: '', phone: '', password: '', roleId: '' });
+      showFeedback('账号已创建，首次登录需修改初始密码');
       setPage(1);
       await queryClient.invalidateQueries({ queryKey: ['users'] });
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
@@ -161,27 +195,27 @@ export default function UsersPage(): React.ReactElement {
     if (!resetTarget) {
       return;
     }
-    setNotice(null);
-    setActionError(null);
+    setDialogError(null);
     const parsed = userResetPasswordSchema.safeParse({ password: resetPassword });
     if (!parsed.success) {
-      setActionError(parsed.error.issues[0]?.message ?? '输入不合法');
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
     }
     setSubmitting(true);
     try {
-      const { response } = await api.POST('/api/v1/users/{id}/reset-password', {
+      const { error: apiError, response } = await api.POST('/api/v1/users/{id}/reset-password', {
         params: { path: { id: resetTarget.id } },
         body: parsed.data,
       });
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setActionError(body?.message ?? '重置失败，请稍后重试');
+        setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
       setResetTarget(null);
       setResetPassword('');
-      setNotice('密码已重置，该账号需重新登录并修改密码');
+      showFeedback('密码已重置，该账号需重新登录并修改密码');
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
@@ -192,28 +226,28 @@ export default function UsersPage(): React.ReactElement {
     if (!phoneTarget) {
       return;
     }
-    setNotice(null);
-    setActionError(null);
+    setDialogError(null);
     const parsed = userPhoneInputSchema.safeParse({ phone: phoneValue });
     if (!parsed.success) {
-      setActionError(parsed.error.issues[0]?.message ?? '输入不合法');
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
     }
     setSubmitting(true);
     try {
-      const { response } = await api.PATCH('/api/v1/users/{id}/phone', {
+      const { error: apiError, response } = await api.PATCH('/api/v1/users/{id}/phone', {
         params: { path: { id: phoneTarget.id } },
         body: parsed.data,
       });
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setActionError(body?.message ?? '修改失败，请稍后重试');
+        setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
       setPhoneTarget(null);
       setPhoneValue('');
-      setNotice('手机号已修改，该账号需用新手机号重新登录');
+      showFeedback('手机号已修改，该账号需用新手机号重新登录');
       await reload();
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
@@ -224,30 +258,34 @@ export default function UsersPage(): React.ReactElement {
     if (!roleTarget) {
       return;
     }
-    setNotice(null);
-    setActionError(null);
+    setDialogError(null);
+    const parsed = userRoleInputSchema.safeParse({ roleId: roleValue });
+    if (!parsed.success) {
+      setDialogError(parsed.error.issues[0]?.message ?? '请选择角色');
+      return;
+    }
     setSubmitting(true);
     try {
-      const { response } = await api.PATCH('/api/v1/users/{id}/role', {
+      const { error: apiError, response } = await api.PATCH('/api/v1/users/{id}/role', {
         params: { path: { id: roleTarget.id } },
-        body: { role: roleValue },
+        body: parsed.data,
       });
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { message?: string } | null;
-        setActionError(body?.message ?? '修改失败，请稍后重试');
+        setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
       setRoleTarget(null);
-      setNotice('角色已修改');
+      showFeedback('角色已修改');
       await reload();
+    } catch {
+      setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleToggleStatus(user: UserRow): Promise<void> {
-    setNotice(null);
-    setActionError(null);
+    clearFeedback();
     const nextStatus = user.status === 'active' ? 'inactive' : 'active';
     if (nextStatus === 'inactive') {
       const ok = await confirm({
@@ -260,17 +298,20 @@ export default function UsersPage(): React.ReactElement {
         return;
       }
     }
-    const { response } = await api.PATCH('/api/v1/users/{id}/status', {
-      params: { path: { id: user.id } },
-      body: { status: nextStatus },
-    });
-    if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { message?: string } | null;
-      setActionError(body?.message ?? '操作失败，请稍后重试');
-      return;
+    try {
+      const { error: apiError, response } = await api.PATCH('/api/v1/users/{id}/status', {
+        params: { path: { id: user.id } },
+        body: { status: nextStatus },
+      });
+      if (!response.ok) {
+        showFeedback(apiErrorMessage(apiError, response.status), 'error');
+        return;
+      }
+      showFeedback(nextStatus === 'active' ? '账号已启用' : '账号已停用');
+      await reload();
+    } catch {
+      showFeedback(networkErrorMessage(), 'error');
     }
-    setNotice(nextStatus === 'active' ? '账号已启用' : '账号已停用');
-    await reload();
   }
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -298,7 +339,11 @@ export default function UsersPage(): React.ReactElement {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <Button
-            onClick={() => setCreateOpen(true)}
+            onClick={() => {
+              setDialogError(null);
+              clearFeedback();
+              setCreateOpen(true);
+            }}
             disabled={data.quota.maxAccounts > 0 && data.quota.used >= data.quota.maxAccounts}
           >
             新建账号
@@ -307,13 +352,15 @@ export default function UsersPage(): React.ReactElement {
             已用 {data.quota.used} / 上限 {data.quota.maxAccounts}
           </span>
         </div>
-        <Button variant="outline" onClick={() => setPermissionsOpen(true)}>
-          角色权限说明
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => router.push('/admin/roles')}>
+            角色管理
+          </Button>
+        </div>
       </div>
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {notice ? <p className="text-sm text-muted-foreground">{notice}</p> : null}
+      {error ? <InlineFeedback text={error} tone="error" /> : null}
+      <InlineFeedback text={feedback} tone={feedbackTone} />
 
       <div className="min-h-60 flex-1 rounded-lg border border-border bg-card">
         <Table containerClassName="h-full overflow-y-auto">
@@ -345,7 +392,14 @@ export default function UsersPage(): React.ReactElement {
                 <TableRow key={user.id}>
                   <TableCell className="tabular-nums">{user.username}</TableCell>
                   <TableCell className="tabular-nums">{maskPhone(user.phone)}</TableCell>
-                  <TableCell>{user.roleLabel}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <span>{user.role.name}</span>
+                      <span className="rounded border border-border px-1 py-0.5 text-[10px] text-muted-foreground">
+                        {user.role.isSystem ? '系统' : '自定义'}
+                      </span>
+                    </div>
+                  </TableCell>
                   <TableCell>{user.status === 'active' ? '启用' : '停用'}</TableCell>
                   <TableCell className="tabular-nums">{user.createdAt.slice(0, 10)}</TableCell>
                   <TableCell>
@@ -355,6 +409,8 @@ export default function UsersPage(): React.ReactElement {
                         variant="outline"
                         size="sm"
                         onClick={() => {
+                          setDialogError(null);
+                          clearFeedback();
                           setResetTarget(user);
                           setResetPassword('');
                         }}
@@ -366,6 +422,8 @@ export default function UsersPage(): React.ReactElement {
                         variant="outline"
                         size="sm"
                         onClick={() => {
+                          setDialogError(null);
+                          clearFeedback();
                           setPhoneTarget(user);
                           setPhoneValue(user.phone ?? '');
                         }}
@@ -376,9 +434,13 @@ export default function UsersPage(): React.ReactElement {
                         type="button"
                         variant="outline"
                         size="sm"
+                        disabled={user.id === actorId}
+                        title={user.id === actorId ? '不能修改自己的角色' : undefined}
                         onClick={() => {
+                          setDialogError(null);
+                          clearFeedback();
                           setRoleTarget(user);
-                          setRoleValue(user.role);
+                          setRoleValue(user.role.id);
                         }}
                       >
                         改角色
@@ -387,6 +449,12 @@ export default function UsersPage(): React.ReactElement {
                         type="button"
                         variant={user.status === 'active' ? 'outline' : 'secondary'}
                         size="sm"
+                        disabled={user.id === actorId && user.status === 'active'}
+                        title={
+                          user.id === actorId && user.status === 'active'
+                            ? '不能停用自己'
+                            : undefined
+                        }
                         onClick={() => void handleToggleStatus(user)}
                       >
                         {user.status === 'active' ? '停用' : '启用'}
@@ -424,7 +492,15 @@ export default function UsersPage(): React.ReactElement {
         </Button>
       </div>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(open) => {
+          setCreateOpen(open);
+          if (!open) {
+            setDialogError(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>新建账号</DialogTitle>
@@ -466,24 +542,44 @@ export default function UsersPage(): React.ReactElement {
             </div>
             <div className="space-y-2">
               <Label htmlFor="newRole">角色</Label>
-              <Select
-                id="newRole"
-                value={createForm.role}
-                onChange={(value) =>
-                  setCreateForm((prev) => ({ ...prev, role: value as UserRoleValue }))
-                }
-                options={roleOptions}
-                className="w-full"
-              />
-              <p className="text-xs text-muted-foreground">
-                {ROLE_DESCRIPTIONS[createForm.role]}
-              </p>
+              {noCustomRole ? (
+                <div className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">
+                  <p>请先创建角色</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() => router.push('/admin/roles')}
+                  >
+                    去创建角色
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <Select
+                    id="newRole"
+                    value={createForm.roleId}
+                    onChange={(value) =>
+                      setCreateForm((prev) => ({ ...prev, roleId: value }))
+                    }
+                    options={roleOptions()}
+                    className="w-full"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {createForm.roleId
+                      ? roles.find((role) => role.id === createForm.roleId)?.description || ''
+                      : '请选择角色'}
+                  </p>
+                </>
+              )}
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                 取消
               </Button>
-              <Button type="submit" disabled={submitting}>
+              <Button type="submit" disabled={submitting || noCustomRole}>
                 {submitting ? '保存中…' : '保存'}
               </Button>
             </DialogFooter>
@@ -491,7 +587,15 @@ export default function UsersPage(): React.ReactElement {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={resetTarget !== null} onOpenChange={(open) => !open && setResetTarget(null)}>
+      <Dialog
+        open={resetTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setResetTarget(null);
+            setDialogError(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>重置密码</DialogTitle>
@@ -510,6 +614,7 @@ export default function UsersPage(): React.ReactElement {
                 autoComplete="new-password"
               />
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setResetTarget(null)}>
                 取消
@@ -522,7 +627,15 @@ export default function UsersPage(): React.ReactElement {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={phoneTarget !== null} onOpenChange={(open) => !open && setPhoneTarget(null)}>
+      <Dialog
+        open={phoneTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPhoneTarget(null);
+            setDialogError(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>修改手机号</DialogTitle>
@@ -543,6 +656,7 @@ export default function UsersPage(): React.ReactElement {
                 autoComplete="off"
               />
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setPhoneTarget(null)}>
                 取消
@@ -555,7 +669,15 @@ export default function UsersPage(): React.ReactElement {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={roleTarget !== null} onOpenChange={(open) => !open && setRoleTarget(null)}>
+      <Dialog
+        open={roleTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRoleTarget(null);
+            setDialogError(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>修改角色</DialogTitle>
@@ -566,15 +688,35 @@ export default function UsersPage(): React.ReactElement {
           <form className="space-y-3" onSubmit={handleRoleChange}>
             <div className="space-y-2">
               <Label htmlFor="roleValue">角色</Label>
-              <Select
-                id="roleValue"
-                value={roleValue}
-                onChange={(value) => setRoleValue(value as UserRoleValue)}
-                options={roleOptions}
-                className="w-full"
-              />
-              <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[roleValue]}</p>
+              {noCustomRole && roleTarget?.role.isSystem ? (
+                <div className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">
+                  <p>请先创建角色</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-2"
+                    onClick={() => router.push('/admin/roles')}
+                  >
+                    去创建角色
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <Select
+                    id="roleValue"
+                    value={roleValue}
+                    onChange={(value) => setRoleValue(value)}
+                    options={roleOptions(roleTarget?.role)}
+                    className="w-full"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {roles.find((role) => role.id === roleValue)?.description ?? ''}
+                  </p>
+                </>
+              )}
             </div>
+            <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setRoleTarget(null)}>
                 取消
@@ -586,8 +728,6 @@ export default function UsersPage(): React.ReactElement {
           </form>
         </DialogContent>
       </Dialog>
-
-      <RolePermissionsDialog open={permissionsOpen} onOpenChange={setPermissionsOpen} />
     </div>
   );
 }

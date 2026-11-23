@@ -8,7 +8,7 @@ import type { CustomerInput } from '@mcc/shared';
 import { AppModule } from '../src/app.module.js';
 import { API_PREFIX } from '../src/common/api-prefix.js';
 import { PrismaService } from '../src/common/prisma.service.js';
-import { scopedClient, TEST_TENANT_ID, testPhone } from './helpers.js';
+import { scopedClient, TEST_TENANT_ID, testPhone, testRoleId } from './helpers.js';
 
 // 客户接口关键路径（契约/集成层，技术方案 §10）：
 // 守卫 401 / 新建（编号格式、默认启用）/ 重名提示不阻断 / 列表筛选 /
@@ -47,6 +47,7 @@ describe('客户接口（契约/集成）', () => {
         phone: testPhone(username),
         passwordHash: await hash(password),
         role: 'SALES',
+        roleId: await testRoleId(db, 'SALES'),
       },
     });
     const login = await request(app.getHttpServer()).post(`/${API_PREFIX}/auth/login`).send({

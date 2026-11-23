@@ -123,16 +123,67 @@ model TenantFeature {
 }
 
 // ── 账号与权限领域（auth，design/账号与权限.md §2）────────────────
-// user / refresh_token 均归本领域，细节以本文件为准。
+// user / refresh_token / role / role_permission 均归本领域，细节以本文件为准。
 
+// 旧角色枚举：仅迁移期保留用于回滚（design/账号与权限.md §8），新代码以 roles 为准。
 enum UserRole {
-  // 固定四角色（product/账号与权限.md R-账号与权限-003）；不预建角色表。
   ADMIN
   SALES
   FINANCE
   WORKER
 
   @@map("user_role")
+}
+
+// 角色（product/账号与权限.md R-账号与权限-006 / ADR-016）：
+// 系统 ADMIN 为全局行（tenant_id 为空、is_system=true），自定义角色按租户隔离。
+// 系统角色权限以共享常量 SYSTEM_ROLE_SCOPES 为准，不写 role_permissions，也不可编辑 / 删除。
+// 例外说明：roles 是「全局行 + 租户行」混合表，不在租户扩展中自动过滤；
+// 服务层（roles.service）必须显式带 tenant_id 或系统行条件，禁止无条件下发角色。
+model Role {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String?   @map("tenant_id")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at")
+
+  // code 创建后不可改；name 可改；ADMIN code 保留给系统角色
+  code        String  @map("code")
+  name        String  @map("name")
+  description String  @default("") @map("description")
+  // 系统角色标记（仅 ADMIN 一行）；迁移角色标记（现有租户回填生成）
+  isSystem    Boolean @default(false) @map("is_system")
+  isMigration Boolean @default(false) @map("is_migration")
+  // 停用后不可再分配，已分配用户需改派
+  isActive    Boolean @default(true) @map("is_active")
+  // 权限变更即 +1，用于服务端权限缓存键（design/账号与权限.md §4）
+  version     Int     @default(1) @map("version")
+
+  permissions RolePermission[]
+  users       User[]
+
+  // 自定义角色租户内唯一；系统角色 tenant_id 为空，由迁移中的部分唯一索引兜底
+  @@unique([tenantId, code])
+  @@unique([tenantId, name])
+  @@index([tenantId, isActive])
+  @@map("roles")
+}
+
+model RolePermission {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  roleId String @map("role_id") @db.Uuid
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  // 必须在共享 SCOPES 目录内，且不含 account:manage（服务层校验）
+  scope  String @map("scope")
+
+  @@unique([roleId, scope])
+  @@index([roleId])
+  @@index([tenantId])
+  @@map("role_permissions")
 }
 
 enum UserStatus {
@@ -157,7 +208,13 @@ model User {
   // 手机号验证时间：自助注册暂不验证（NULL），未来接入短信验证后回填
   phoneVerifiedAt DateTime? @map("phone_verified_at")
   passwordHash String     @map("password_hash")
+  // 旧角色枚举：迁移期双读，稳定后删除（design/账号与权限.md §8）
   role         UserRole   @default(SALES)
+  // 当前角色：系统 ADMIN 指向全局角色行，自定义角色指向本租户行（一个用户一个角色）
+  roleId       String     @map("role_id") @db.Uuid
+  roleRecord   Role       @relation(fields: [roleId], references: [id])
+  // 改角色即 +1，使旧访问令牌立即失效（design/账号与权限.md §4）
+  permissionEpoch Int     @default(0) @map("permission_epoch")
   status       UserStatus @default(ACTIVE) @map("status")
   // 管理员新建账号或重置密码后置位；首次登录必须改密（product/账号与权限.md R-账号与权限-001）
   mustChangePassword Boolean @default(false) @map("must_change_password")
@@ -165,6 +222,7 @@ model User {
   refreshTokens RefreshToken[]
 
   @@unique([tenantId, username])
+  @@index([roleId])
   @@map("users")
 }
 

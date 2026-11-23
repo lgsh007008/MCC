@@ -9,7 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { API_PREFIX } from '../src/common/api-prefix.js';
 import { PrismaService } from '../src/common/prisma.service.js';
 import { RedisService } from '../src/common/redis.service.js';
-import { scopedClient, TEST_TENANT_ID, testPhone } from './helpers.js';
+import { scopedClient, TEST_TENANT_ID, testPhone, testRoleId } from './helpers.js';
 
 // 审计日志（product/审计日志.md R-审计-001；design/审计日志.md §8）：
 // 写操作成功 / 失败、登录成功 / 失败、权限拒绝、打印均落库；非管理员查询 403；响应不含敏感 payload。
@@ -67,6 +67,7 @@ describe('审计日志（契约/集成）', () => {
           phone: adminPhone,
           passwordHash: await hash(password),
           role: 'ADMIN',
+          roleId: await testRoleId(db, 'ADMIN'),
         },
         {
           tenantId: TEST_TENANT_ID,
@@ -74,6 +75,7 @@ describe('审计日志（契约/集成）', () => {
           phone: salesPhone,
           passwordHash: await hash(password),
           role: 'SALES',
+          roleId: await testRoleId(db, 'SALES'),
         },
       ],
     });
@@ -183,7 +185,7 @@ describe('审计日志（契约/集成）', () => {
     const res = await asSales(http().post(`/${API_PREFIX}/users`)).send({
       username: `it-audit-blocked-${stamp}`,
       password,
-      role: 'WORKER',
+      roleId: await testRoleId(db, 'WORKER'),
     });
     expect(res.status).toBe(403);
     const row = await waitForLog({

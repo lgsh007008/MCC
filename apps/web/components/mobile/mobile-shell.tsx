@@ -4,12 +4,12 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ArrowLeftIcon } from 'lucide-react';
-import { hasScope, type UserRole } from '@mcc/shared';
-import { RoleProvider } from '@/components/auth/permission-context';
+import { hasPermission, type Scope } from '@mcc/shared';
+import { PermissionsProvider } from '@/components/auth/permission-context';
 import { ForcePasswordChangeDialog } from '@/components/auth/force-password-change';
 import { ConfirmProvider } from '@/components/ui/confirm-dialog';
 import { refreshSession } from '@/lib/api';
-import { authSession, currentRole } from '@/lib/auth/session';
+import { authSession, currentPermissions } from '@/lib/auth/session';
 import { scopeForMobilePath } from '@/lib/nav';
 
 // 移动 Web 壳（design/平台布局.md §1.8；ADR-011）：与 PC 后台的 AdminShell 平行，
@@ -19,7 +19,7 @@ import { scopeForMobilePath } from '@/lib/nav';
 
 export function MobileShell({ children }: { children: React.ReactNode }): React.ReactElement {
   const pathname = usePathname();
-  const [role, setRole] = useState<UserRole | null>(currentRole());
+  const [permissions, setPermissions] = useState<Scope[] | null>(currentPermissions());
   const [mustChangePassword, setMustChangePassword] = useState(
     authSession.mustChangePassword(),
   );
@@ -32,7 +32,7 @@ export function MobileShell({ children }: { children: React.ReactNode }): React.
       if (cancelled) {
         return;
       }
-      setRole(currentRole());
+      setPermissions(currentPermissions());
       setMustChangePassword(authSession.mustChangePassword());
       if (!ok) {
         window.location.assign('/login');
@@ -44,10 +44,11 @@ export function MobileShell({ children }: { children: React.ReactNode }): React.
   }, []);
 
   const required = scopeForMobilePath(pathname);
-  const allowed = required === null || role === null || hasScope(role, required);
+  const allowed =
+    required === null || permissions === null || hasPermission(permissions, required);
 
   return (
-    <RoleProvider role={role}>
+    <PermissionsProvider permissions={permissions}>
       <ConfirmProvider>
         <div data-mode="mobile" className="min-h-svh bg-background text-base text-foreground">
           <div className="mx-auto min-h-svh w-full max-w-[560px] border-x border-border/60 bg-background">
@@ -60,7 +61,7 @@ export function MobileShell({ children }: { children: React.ReactNode }): React.
         </div>
         <ForcePasswordChangeDialog open={mustChangePassword} />
       </ConfirmProvider>
-    </RoleProvider>
+    </PermissionsProvider>
   );
 }
 

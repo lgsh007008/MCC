@@ -1,14 +1,18 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import type { PlatformRole, UserRole } from '@mcc/shared';
+import type { PlatformRole } from '@mcc/shared';
 
 // 守卫上下文注入的当前账号（技术方案 §8.2：前端不做安全判断，身份一律来自服务层解析）。
 export interface AuthUser {
   userId: string;
   username: string;
-  role: UserRole;
+  // 一个用户一个角色：roleId 指向系统 ADMIN 或本租户自定义角色
+  roleId: string;
+  roleCode: string;
   // ADR-012：租户身份平面必须携带租户与签发时 epoch（守卫校验停用与失效）
   tenantId: string;
   tenantEpoch: number;
+  // 改角色时递增，使旧访问令牌立即失效（design/账号与权限.md §4）
+  permissionEpoch: number;
   // 待改密：除改密 / 登出外的业务接口由 AuthGuard 拒绝（ADR-015）
   mustChangePassword: boolean;
 }

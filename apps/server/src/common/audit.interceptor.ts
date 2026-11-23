@@ -72,12 +72,12 @@ function resolveObjectCode(
   return meta?.objectType === 'user' && !hasParamId ? request.user?.username ?? null : null;
 }
 
-// 只记录 @AuditAction.payloadKeys 白名单内的标量字段，避免把请求体全文（密码 / 令牌等）写进审计。
+// 只记录 @AuditAction.payloadKeys 白名单内的标量 / 标量数组字段，避免把请求体全文（密码 / 令牌等）写进审计。
 function pickAuditPayload(
   request: RequestWithUser,
   keys: readonly string[] | undefined,
-): Record<string, string | number | boolean | null> {
-  const payload: Record<string, string | number | boolean | null> = {};
+): Record<string, string | number | boolean | null | Array<string | number>> {
+  const payload: Record<string, string | number | boolean | null | Array<string | number>> = {};
   if (!keys?.length || !isRecord(request.body)) {
     return payload;
   }
@@ -90,6 +90,11 @@ function pickAuditPayload(
       typeof value === 'boolean'
     ) {
       payload[key] = value;
+    } else if (
+      Array.isArray(value) &&
+      value.every((item) => typeof item === 'string' || typeof item === 'number')
+    ) {
+      payload[key] = value as Array<string | number>;
     }
   }
   return payload;
@@ -169,7 +174,7 @@ export class AuditInterceptor implements NestInterceptor {
     await this.audit.write({
       actorId: request.user?.userId ?? null,
       actorUsername: request.user?.username ?? null,
-      actorRole: request.user?.role ?? null,
+      actorRole: request.user?.roleCode ?? null,
       domain: input.domain,
       action: input.action,
       actionLabel: input.meta?.label ?? null,

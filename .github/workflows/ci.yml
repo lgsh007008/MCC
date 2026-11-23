@@ -92,6 +92,9 @@ jobs:
       - name: 计算纯函数覆盖率门槛（shared：金额/方量/权限，技术方案 §10）
         run: pnpm --filter @mcc/shared run test:coverage
 
+      - name: 包装设计纯函数覆盖率门槛（shared：几何 / BOM / 图纸 / 结论 / 模板）
+        run: pnpm --filter @mcc/shared run test:coverage:packaging
+
       - name: E2E 冒烟（Playwright：web + server 本机拉起）
         run: |
           pnpm --filter @mcc/web exec playwright install --with-deps chromium
