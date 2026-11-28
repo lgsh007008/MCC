@@ -35,6 +35,15 @@ describe('explodeDirection', () => {
     expect(strap[2]).toBeGreaterThan(0);
     expect(Math.hypot(...strap)).toBeCloseTo(1, 6);
   });
+
+  it('连接板沿 Z 轴小幅分离，未知角色走径向兜底', () => {
+    expect(
+      explodeDirection({ ...base, role: 'stringerBoard', center: [600, 400, 80] }),
+    ).toEqual([0, 0, 0.35]);
+    expect(
+      explodeDirection({ ...base, role: 'unknown' as never, center: [600, 400, 80] }),
+    ).toEqual([0, 0, 1]);
+  });
 });
 
 describe('explodeOffset', () => {
