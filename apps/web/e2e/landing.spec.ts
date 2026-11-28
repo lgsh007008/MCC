@@ -1,20 +1,36 @@
 import { expect, test } from '@playwright/test';
 
 // 公开落地页（product/落地页.md R-落地页-001 / 002 / 003 / 004）：
-// `/` 不被重定向；首屏舞台可换结构；画廊联动工作台；调参、全屏、3D 与手机编排可用。
+// `/` 不被重定向；首屏舞台可换结构；在线试算器预设、调参、清单与 3D 可用。
 
-test('落地页：首屏舞台 → 画廊联动 → 调参 → 全屏 → 注册入口', async ({ page }) => {
+test('落地页：首屏舞台 → 在线试算 → 调参 → 注册入口', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   expect(new URL(page.url()).pathname).toBe('/');
   await expect(page.getByRole('heading', { level: 1, name: /木箱、托盘/ })).toBeVisible();
+  await expect(page.getByText('上线期免费 · 注册即用')).toBeVisible();
 
-  // 首屏舞台：模板胶囊当场切换，尺寸标注同步
+  // 悬浮胶囊导航：顶部与滚动后状态切换，四个锚点与登录 / 注册常驻
+  const header = page.locator('header').first();
+  await expect(header).toHaveAttribute('data-scrolled', 'false');
+  const mainNav = header.getByRole('navigation', { name: '主导航' });
+  for (const name of ['全链路', '产品', '在线体验', '能力']) {
+    await expect(mainNav.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+  await expect(header.getByRole('link', { name: '登录', exact: true })).toBeVisible();
+  await expect(header.getByRole('link', { name: '免费注册', exact: true })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect(header).toHaveAttribute('data-scrolled', 'true');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(header).toHaveAttribute('data-scrolled', 'false');
+
+  // 首屏舞台：模板 tab 在舞台下方；首屏不出现统计与说明
   const heroStage = page.getByTestId('hero-stage');
+  const heroTemplates = page.getByTestId('hero-templates');
   await expect(heroStage).toBeVisible();
-  await expect(heroStage.getByText(/1200 × 800/).first()).toBeVisible();
-  await heroStage.getByRole('button', { name: '三纵梁两向进叉', exact: true }).click();
-  await expect(heroStage.getByText(/1100 × 1100/).first()).toBeVisible();
+  await expect(heroTemplates).toBeVisible();
+  await expect(heroStage.getByText('净体积')).toHaveCount(0);
+  await expect(page.getByText(/简化演示，只含结构与尺寸/)).toHaveCount(0);
 
   // 桌面首屏进入视口后加载 3D；WebGL 不可用时回退文案
   await expect
@@ -25,21 +41,54 @@ test('落地页：首屏舞台 → 画廊联动 → 调参 → 全屏 → 注册
     )
     .toBeGreaterThan(0);
 
-  // 模板画廊：点击后带入下方迷你工作台并滚到工作台
+  // 尺寸标注随模板 tab 切换（仅 3D 视图可见）
+  if ((await heroStage.locator('canvas').count()) > 0) {
+    await expect(heroStage.getByText(/长 1200 mm/).first()).toBeVisible();
+    await expect(heroStage.getByText(/宽 800 mm/).first()).toBeVisible();
+    await heroTemplates.getByRole('button', { name: '三纵梁两向进叉', exact: true }).click();
+    await expect(heroStage.getByText(/长 1100 mm/).first()).toBeVisible();
+    await expect(heroStage.getByText(/宽 1100 mm/).first()).toBeVisible();
+  }
+
+  // 首屏舞台是视觉主体：强调态 + 页面级无横向滚动
+  await expect(heroStage).toHaveAttribute('data-emphasis', 'stage');
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
+
+  // 全链路滚动叙事：滚到第 03 块，左侧第 03 步高亮
+  await page
+    .getByTestId('chain-panel-03')
+    .evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await expect
+    .poll(async () => page.getByTestId('chain-step-03').getAttribute('data-active'))
+    .toBe('true');
+
+  // 在线试算器：结构预设 → 数字输入 → 指标 → 折叠清单
   await page.locator('#workbench').scrollIntoViewIfNeeded();
-  await page.getByTestId('gallery-notched').click();
   const demo = page.locator('#workbench-demo');
-  await expect(demo.getByText(/1100 × 1100/).first()).toBeVisible();
+  await expect(demo.getByText(/上线期免费/)).toBeVisible();
+  await demo.getByTestId('preset-notched').click();
+  await expect(demo.getByText(/长 1100 mm/).first()).toBeVisible();
+  await expect(demo.getByText(/宽 1100 mm/).first()).toBeVisible();
 
-  // 调宽度：右侧参数与外形尺寸同步
-  await demo.getByLabel('宽度').fill('1000');
-  await expect(demo.getByText(/1100 × 1000/).first()).toBeVisible();
+  // 直接改数字参数：舞台尺寸与四项指标同步
+  await demo.getByLabel('宽度', { exact: true }).fill('1000');
+  await expect(demo.getByText(/宽 1000 mm/).first()).toBeVisible();
+  await expect(demo.getByTestId('demo-metrics')).toContainText('外形尺寸');
+  await expect(demo.getByTestId('demo-metrics')).toContainText('净体积');
+  await expect(demo.getByTestId('demo-metrics')).toContainText('重量');
 
-  // 构件清单随尺寸同源输出
-  await expect(demo.getByTestId('demo-bom')).toContainText('构件清单');
-  await expect(demo.getByTestId('demo-bom').locator('tbody tr').first()).toBeVisible();
+  // 构件清单默认折叠，展开后同源输出
+  const bom = demo.getByTestId('demo-bom');
+  await expect(bom).toContainText('构件清单');
+  await expect(bom).not.toHaveAttribute('open', '');
+  await bom.locator('summary').click();
+  await expect(bom.locator('tbody tr').first()).toBeVisible();
 
-  // 工作台 3D：加载 canvas 或回退
+  // 在线试算器 3D：加载 canvas 或回退
   await expect
     .poll(
       async () =>
@@ -48,32 +97,32 @@ test('落地页：首屏舞台 → 画廊联动 → 调参 → 全屏 → 注册
     )
     .toBeGreaterThan(0);
 
-  // 全屏体验：同一份状态放大，调参同步，ESC 关闭
-  await demo.getByRole('button', { name: '全屏体验' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByTestId('fullscreen-stage')).toBeVisible();
-  await dialog.getByLabel('宽度').fill('900');
-  await expect(dialog.getByText(/1100 × 900/).first()).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-
-  // 木箱演示：切到木箱后，内长 / 内宽 / 内高与构件清单同步
+  // 木箱演示：切到木箱后，内尺寸与清单同步
   await demo.getByRole('tab', { name: '木箱' }).click();
-  await expect(demo.getByText(/内 1200 × 800 × 900 mm/).first()).toBeVisible();
-  await demo.getByLabel('内高').fill('1000');
-  await expect(demo.getByTestId('demo-bom')).toContainText('构件清单');
-  await expect(demo.getByTestId('demo-bom').locator('tbody tr').first()).toBeVisible();
+  await expect(demo.getByLabel('内长', { exact: true })).toHaveValue('1200');
+  await expect(demo.getByLabel('内宽', { exact: true })).toHaveValue('800');
+  await expect(demo.getByLabel('内高', { exact: true })).toHaveValue('900');
+  await demo.getByLabel('内高', { exact: true }).fill('1000');
+  await expect(demo.getByTestId('demo-metrics')).toContainText('构件');
 
-  // 注册入口
-  await page.getByRole('link', { name: '免费注册', exact: true }).first().click();
+  // 按当前尺寸进入注册
+  await demo.getByRole('link', { name: '按此尺寸开始设计' }).click();
   await expect(page).toHaveURL(/\/register$/);
 });
 
-test('落地页：手机端底部 CTA、首屏看 3D、工作台与无横向滚动', async ({ page }) => {
+test('落地页：手机端底部 CTA、首屏看 3D、在线试算器与无横向滚动', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: /木箱、托盘/ })).toBeVisible();
+
+  // 移动端导航保持现状：隐藏锚点，不出现菜单入口
+  const mobileHeader = page.locator('header').first();
+  await expect(mobileHeader.getByRole('navigation', { name: '主导航' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /菜单/ })).toHaveCount(0);
+
+  // 全链路在手机上退化为纵向堆叠：步骤导航隐藏，四块面板可见
+  await expect(page.getByTestId('chain-steps')).toBeHidden();
+  await expect(page.getByTestId('chain-panel-04')).toBeVisible();
 
   // 手机端固定注册条
   await expect(page.getByRole('link', { name: '免费注册企业' })).toBeVisible();
@@ -90,7 +139,7 @@ test('落地页：手机端底部 CTA、首屏看 3D、工作台与无横向滚�
     )
     .toBeGreaterThan(0);
 
-  // 工作台：手机点击 3D 视图再加载
+  // 在线试算器：手机点击 3D 视图再加载
   await page.locator('#workbench-demo').scrollIntoViewIfNeeded();
   await page.locator('#workbench-demo').getByRole('tab', { name: '3D 视图' }).click();
   await expect
@@ -116,7 +165,11 @@ test('落地页：减弱动效时舞台不自动旋转，内容直接可见', as
 
   await expect(page.getByTestId('hero-stage')).toHaveAttribute('data-auto-rotate', 'false');
   await expect(page.getByRole('heading', { level: 1, name: /木箱、托盘/ })).toBeVisible();
+  await expect(page.getByTestId('chain-panel-04')).toBeVisible();
 
   await page.locator('#features').scrollIntoViewIfNeeded();
   await expect(page.getByRole('heading', { name: /已经上线的/ })).toBeVisible();
+
+  await page.locator('#final-cta').scrollIntoViewIfNeeded();
+  await expect(page.getByText(/上线期免费，设计、出图、料单不收费/)).toBeVisible();
 });

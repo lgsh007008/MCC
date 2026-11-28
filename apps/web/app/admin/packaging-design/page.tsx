@@ -18,24 +18,21 @@ import { ProjectCard } from '@/components/packaging/project-card';
 
 type PackagingProjectRow = ApiSchemas['PackagingProjectListItemDto'];
 type UnitTypeFilter = '' | PackagingUnitType;
-type StatusFilter = '' | 'DRAFT' | 'ISSUED' | 'ARCHIVED';
 
 const PAGE_SIZE = 20;
 
 // 方案库（product/包装设计.md R-包装设计-006 / design/包装设计.md §9.1）：
-// 筛选 → 新建 → 卡片画廊（缩略图 + 状态）→ 分页。只做方案管理与检索。
+// 筛选 → 新建 → 卡片画廊（缩略图 + 方案信息）→ 分页。只做方案管理与检索。
 export default function PackagingDesignPage(): React.ReactElement {
   const canManage = useCan('packaging:manage');
   const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = React.useState('');
   const [unitType, setUnitType] = React.useState<UnitTypeFilter>('');
-  const [status, setStatus] = React.useState<StatusFilter>('');
   const [applied, setApplied] = React.useState<{
     keyword: string;
     unitType: UnitTypeFilter;
-    status: StatusFilter;
-  }>({ keyword: '', unitType: '', status: '' });
+  }>({ keyword: '', unitType: '' });
   const [page, setPage] = React.useState(1);
   const { message: feedback, tone: feedbackTone, show: showFeedback, clear: clearFeedback } =
     useTransientMessage();
@@ -55,7 +52,6 @@ export default function PackagingDesignPage(): React.ReactElement {
             pageSize: PAGE_SIZE,
             keyword: applied.keyword || undefined,
             unitType: applied.unitType || undefined,
-            status: applied.status || undefined,
           },
         },
       });
@@ -70,18 +66,17 @@ export default function PackagingDesignPage(): React.ReactElement {
   const items = listQuery.data?.items ?? [];
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   // 区分「真正没有方案」与「筛选无结果」：前者给新建引导，后者给清空筛选
-  const filtersApplied = Boolean(applied.keyword || applied.unitType || applied.status);
+  const filtersApplied = Boolean(applied.keyword || applied.unitType);
 
   const applyFilters = (): void => {
-    setApplied({ keyword: keyword.trim(), unitType, status });
+    setApplied({ keyword: keyword.trim(), unitType });
     setPage(1);
   };
 
   const resetFilters = (): void => {
     setKeyword('');
     setUnitType('');
-    setStatus('');
-    setApplied({ keyword: '', unitType: '', status: '' });
+    setApplied({ keyword: '', unitType: '' });
     setPage(1);
   };
 
@@ -156,21 +151,6 @@ export default function PackagingDesignPage(): React.ReactElement {
             ]}
             className="w-40"
             ariaLabel="单元类型筛选"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">状态</span>
-          <Select
-            value={status}
-            onChange={(value) => setStatus(value as StatusFilter)}
-            options={[
-              { value: '', label: '全部状态' },
-              { value: 'DRAFT', label: '草稿' },
-              { value: 'ISSUED', label: '已发布' },
-              { value: 'ARCHIVED', label: '已归档' },
-            ]}
-            className="w-36"
-            ariaLabel="状态筛选"
           />
         </div>
         <Button type="submit" variant="secondary">

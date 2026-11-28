@@ -89,4 +89,6 @@ export interface PalletMaterialLike {
   pricePerM3: number;
   fumigation: boolean;
   color: string;
+  /** 材料类型：实木 / 板材 / 工程木 / 五金·其他；缺省时按编码归类 */
+  kind?: 'solid' | 'engineered' | 'panel' | 'other';
 }

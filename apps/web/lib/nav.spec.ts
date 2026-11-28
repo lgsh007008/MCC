@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { MIGRATION_ROLE_TEMPLATES, SYSTEM_ROLE_SCOPES } from '@mcc/shared';
 import {
+  MIGRATION_ROLE_TEMPLATES,
+  SYSTEM_ROLE_SCOPES,
+  type TenantExtensionSummary,
+} from '@mcc/shared';
+import {
+  EXTENSION_NAV,
   findNavByPath,
   navGroups,
   platformNavItems,
@@ -9,12 +14,51 @@ import {
   visibleNavGroups,
 } from './nav';
 
+// 业务菜单全部由租户扩展生成（design/租户.md §6.5）：
+// 每个模块登记自己的分组与菜单项，登录 / 刷新响应下发启用中的扩展清单。
+const extensionOf = (
+  moduleKey: string,
+  name: string,
+  defaultSort: number,
+): TenantExtensionSummary => ({
+  id: `ext-${moduleKey}`,
+  extensionCode: `tn00001_${moduleKey}`,
+  moduleKey,
+  name,
+  status: 'active',
+  defaultGroup: '',
+  defaultSort,
+  note: '',
+});
+
+const orderExtension = extensionOf('order', '销售单', 10);
+const customerExtension = extensionOf('customer', '客户档案', 20);
+const purchaseExtension = extensionOf('purchase', '采购单', 10);
+const supplierExtension = extensionOf('supplier', '供应商', 20);
+const productionExtension = extensionOf('production', '生产与库存', 10);
+const financeExtension = extensionOf('finance', '财务', 10);
+const packagingExtension = extensionOf('packaging', '包装设计', 10);
+const allExtensions = [
+  orderExtension,
+  customerExtension,
+  purchaseExtension,
+  supplierExtension,
+  productionExtension,
+  financeExtension,
+  packagingExtension,
+];
+
 // 菜单配置约定（design/平台布局.md §1.3）：图标全局不重复——
 // 各业务分组、各菜单项之间复用同一图标会让折叠图标栏无法区分，分组与其子项尤其不能同图标。
 describe('导航图标', () => {
   it('分组与菜单项的图标互不重复', () => {
+    const extensionGroups = new Map(
+      Object.values(EXTENSION_NAV).map((meta) => [meta.groupLabel, meta.groupIcon] as const),
+    );
     const icons = [
       ...navGroups.flatMap((group) => [group.icon, ...group.items.map((item) => item.icon)]),
+      ...extensionGroups.values(),
+      ...Object.values(EXTENSION_NAV).flatMap((meta) => meta.items.map((item) => item.icon)),
       ...platformNavItems.map((item) => item.icon),
     ];
     expect(new Set(icons).size).toBe(icons.length);
@@ -23,20 +67,54 @@ describe('导航图标', () => {
 
 // 菜单按角色有效权限裁剪（product/账号与权限.md R-账号与权限-003）
 describe('菜单可见性', () => {
-  it('管理员可见全部业务分组', () => {
-    expect(visibleNavGroups(SYSTEM_ROLE_SCOPES).flatMap((group) => group.items)).toHaveLength(12);
+  it('无扩展时没有任何菜单；六模块 + 包装设计扩展全开时共 12 项', () => {
+    expect(visibleNavGroups(SYSTEM_ROLE_SCOPES).flatMap((group) => group.items)).toHaveLength(0);
+    const all = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, allExtensions);
+    expect(all.flatMap((group) => group.items)).toHaveLength(12);
+    expect(all.find((group) => group.label === '销售')?.items.map((item) => item.title)).toEqual([
+      '销售单',
+      '客户档案',
+    ]);
   });
 
-  it('工人只看到销售单', () => {
+  it('工人没有客户权限：无订单扩展时无可见菜单，有扩展时只看到销售单', () => {
     const worker = MIGRATION_ROLE_TEMPLATES.find((role) => role.code === 'WORKER')!;
-    const groups = visibleNavGroups(worker.scopes);
+    expect(visibleNavGroups(worker.scopes)).toEqual([]);
+    const groups = visibleNavGroups(worker.scopes, null, [orderExtension]);
     expect(groups.map((group) => group.label)).toEqual(['销售']);
     expect(groups[0]?.items.map((item) => item.title)).toEqual(['销售单']);
   });
 
+  it('扩展入口按 scope 裁剪：无 order:view 时不渲染销售单', () => {
+    const groups = visibleNavGroups(['customer:view'] as const, null, [
+      orderExtension,
+      customerExtension,
+    ]);
+    expect(groups.flatMap((group) => group.items).some((item) => item.title === '销售单')).toBe(false);
+    expect(
+      groups.flatMap((group) => group.items).some((item) => item.title === '客户档案'),
+    ).toBe(true);
+  });
+
+  it('多菜单项模块按模块登记项展开：生产 5 项、财务 2 项', () => {
+    const production = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [productionExtension]);
+    expect(production.find((group) => group.label === '生产')?.items.map((item) => item.title)).toEqual([
+      '生产批次',
+      '原木领用',
+      '方木产出',
+      '库存',
+      '库存盘点',
+    ]);
+    const finance = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [financeExtension]);
+    expect(finance.find((group) => group.label === '财务')?.items.map((item) => item.title)).toEqual([
+      '资金流水',
+      '收支汇总',
+    ]);
+  });
+
   it('财务看到设计、销售、采购、生产与财务，看不到账号管理（账号管理不在侧边菜单）', () => {
     const finance = MIGRATION_ROLE_TEMPLATES.find((role) => role.code === 'FINANCE')!;
-    expect(visibleNavGroups(finance.scopes).map((group) => group.label)).toEqual([
+    expect(visibleNavGroups(finance.scopes, null, allExtensions).map((group) => group.label)).toEqual([
       '设计',
       '销售',
       '采购',
@@ -45,8 +123,10 @@ describe('菜单可见性', () => {
     ]);
   });
 
-  it('包装设计在独立的「设计」分组', () => {
-    const design = visibleNavGroups(SYSTEM_ROLE_SCOPES).find((group) => group.label === '设计');
+  it('包装设计在独立的「设计」分组（随 packaging 扩展出现）', () => {
+    const design = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [packagingExtension]).find(
+      (group) => group.label === '设计',
+    );
     expect(design?.items.map((item) => item.title)).toEqual(['包装设计']);
     expect(design?.items[0]?.href).toBe('/admin/packaging-design');
   });
@@ -67,28 +147,39 @@ describe('平台机制页', () => {
 // 当前菜单项高亮（design/平台布局.md §1.3）：最长 href 优先，
 // /admin/production/inventory 是 /admin/production/inventory/counts 的前缀，只能点亮最具体一项。
 describe('菜单匹配', () => {
-  it('包装设计是设计分组的菜单项，也是当前阶段默认落地页', () => {
-    expect(findNavByPath('/admin/packaging-design')).toEqual({
+  it('包装设计是设计分组的菜单项，参与高亮与面包屑', () => {
+    const groups = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [packagingExtension]);
+    expect(findNavByPath('/admin/packaging-design', groups)).toEqual({
       groupLabel: '设计',
       itemTitle: '包装设计',
       itemHref: '/admin/packaging-design',
     });
   });
 
+  it('扩展菜单参与高亮与面包屑', () => {
+    const groups = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [orderExtension]);
+    expect(findNavByPath('/admin/sale-orders/new', groups)).toEqual({
+      groupLabel: '销售',
+      itemTitle: '销售单',
+      itemHref: '/admin/sale-orders',
+    });
+  });
+
   it('父子同前缀时只匹配最具体的菜单项', () => {
-    expect(findNavByPath('/admin/production/inventory/counts')?.itemHref).toBe(
+    const groups = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, allExtensions);
+    expect(findNavByPath('/admin/production/inventory/counts', groups)?.itemHref).toBe(
       '/admin/production/inventory/counts',
     );
-    expect(findNavByPath('/admin/production/inventory/counts/new')?.itemHref).toBe(
+    expect(findNavByPath('/admin/production/inventory/counts/new', groups)?.itemHref).toBe(
       '/admin/production/inventory/counts',
     );
-    expect(findNavByPath('/admin/production/inventory')?.itemHref).toBe(
+    expect(findNavByPath('/admin/production/inventory', groups)?.itemHref).toBe(
       '/admin/production/inventory',
     );
-    expect(findNavByPath('/admin/production/issues/abc')?.itemHref).toBe(
+    expect(findNavByPath('/admin/production/issues/abc', groups)?.itemHref).toBe(
       '/admin/production/issues',
     );
-    expect(findNavByPath('/admin/production/outputs')?.itemHref).toBe(
+    expect(findNavByPath('/admin/production/outputs', groups)?.itemHref).toBe(
       '/admin/production/outputs',
     );
   });

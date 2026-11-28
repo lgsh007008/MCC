@@ -1,4 +1,11 @@
-import { Building2Icon, LayersIcon, ScrollTextIcon, ShieldCheckIcon, type LucideIcon } from 'lucide-react';
+import {
+  Building2Icon,
+  LayersIcon,
+  PackageIcon,
+  ScrollTextIcon,
+  ShieldCheckIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { hasPlatformScope, type PlatformRole, type PlatformScope } from '@mcc/shared';
 
 // 平台运营后台导航（design/平台布局.md §1.9）：
@@ -13,6 +20,7 @@ export interface OpsNavItem {
 export const opsNavItems: OpsNavItem[] = [
   { title: '租户管理', href: '/ops/tenants', icon: Building2Icon, scope: 'platform:tenant:view' },
   { title: '套餐管理', href: '/ops/plans', icon: LayersIcon, scope: 'platform:tenant:view' },
+  { title: '行业包', href: '/ops/packages', icon: PackageIcon, scope: 'platform:tenant:view' },
   { title: '平台账号', href: '/ops/accounts', icon: ShieldCheckIcon, scope: 'platform:account:manage' },
   { title: '平台审计', href: '/ops/audit-logs', icon: ScrollTextIcon, scope: 'platform:audit:view' },
 ];
@@ -33,6 +41,9 @@ export function scopeForOpsPath(pathname: string): PlatformScope | null {
     return 'platform:tenant:view';
   }
   if (pathname.startsWith('/ops/plans')) {
+    return 'platform:tenant:view';
+  }
+  if (pathname.startsWith('/ops/packages')) {
     return 'platform:tenant:view';
   }
   if (pathname.startsWith('/ops/accounts')) {

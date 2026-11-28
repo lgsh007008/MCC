@@ -8,14 +8,17 @@ import { AuthShell } from '@/components/auth/auth-shell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import { authSession } from '@/lib/auth/session';
 import { api } from '@/lib/api';
 
 // 自助注册页（product/账号与权限.md R-账号与权限-005 / design/账号与权限.md §7）：
-// 与登录页共用 AuthShell；企业名称 + 首管理员；成功后自动登录并按视口分流。
+// 与登录页共用 AuthShell；企业名称 + 首管理员 + 可选行业包；成功后自动登录并按视口分流。
 // 确认密码只在本页校验，不提交服务端。
 export default function RegisterPage(): React.ReactElement {
   const [companyName, setCompanyName] = React.useState('');
+  const [industry, setIndustry] = React.useState('none');
+  const [packages, setPackages] = React.useState<Array<{ packageKey: string; name: string }>>([]);
   const [username, setUsername] = React.useState('');
   const [phone, setPhone] = React.useState('');
   const [password, setPassword] = React.useState('');
@@ -25,11 +28,31 @@ export default function RegisterPage(): React.ReactElement {
   const [error, setError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
 
+  // 可选行业包（design/行业包.md）：公开接口只返回启用包的标识与名称。
+  React.useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data, response } = await api.GET('/api/v1/auth/registration-packages');
+      if (!cancelled && response.ok && data) {
+        setPackages(data.items);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError(null);
 
-    const parsed = registerSchema.safeParse({ companyName, username, phone, password });
+    const parsed = registerSchema.safeParse({
+      companyName,
+      username,
+      phone,
+      password,
+      ...(industry === 'none' ? {} : { packageKey: industry }),
+    });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
@@ -47,6 +70,7 @@ export default function RegisterPage(): React.ReactElement {
       if (response.ok && data) {
         authSession.set(data.accessToken, {
           features: data.features,
+          extensions: data.extensions,
           permissions: data.permissions,
           role: data.role,
           mustChangePassword: data.mustChangePassword,
@@ -67,9 +91,6 @@ export default function RegisterPage(): React.ReactElement {
     <AuthShell
       title="注册企业"
       subtitle="创建企业并成为管理员"
-      asideTitle="注册后，直接开始设计。"
-      asideDescription="注册即开通标准版企业与管理员账号；登录后进入包装设计工作台，尺寸、图纸与料单都在同一个工作台完成。"
-      stageLabel="托盘演示 · 注册页"
       stageTestId="register-stage"
       footer={
         <p>
@@ -80,7 +101,7 @@ export default function RegisterPage(): React.ReactElement {
         </p>
       }
       features={[
-        '注册即开通标准版，无需安装与配置',
+        '注册即开通标准版内核，可按行业安装业务包',
         '首管理员可直接维护企业内账号',
         '方案、图纸与料单同源保存',
       ]}
@@ -95,6 +116,19 @@ export default function RegisterPage(): React.ReactElement {
             onChange={(e) => setCompanyName(e.target.value)}
             placeholder="请输入企业名称"
             className="h-11"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="industry">所属行业（可选）</Label>
+          <Select
+            id="industry"
+            value={industry}
+            onChange={setIndustry}
+            options={[
+              { value: 'none', label: '暂不选择（稍后由平台运营开通）' },
+              ...packages.map((pkg) => ({ value: pkg.packageKey, label: pkg.name })),
+            ]}
+            className="h-11 w-full"
           />
         </div>
         <div className="space-y-2">

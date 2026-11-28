@@ -32,6 +32,13 @@ export interface FrameParams {
   hasLid?: boolean;
   /** 钢带道数；0 表示不配 */
   steelStrapCount?: number;
+  /** 尺寸口径：内尺寸（默认）/ 产品净尺寸 */
+  sizeBasis?: 'inner' | 'product';
+  productLengthMm?: number;
+  productWidthMm?: number;
+  productHeightMm?: number;
+  clearanceMm?: number;
+  bottomBufferMm?: number;
 }
 
 export const FRAME_DEFAULT_PARAMS: Required<FrameParams> = {
@@ -46,6 +53,12 @@ export const FRAME_DEFAULT_PARAMS: Required<FrameParams> = {
   panelCoverage: 'none',
   hasLid: true,
   steelStrapCount: 0,
+  sizeBasis: 'inner',
+  productLengthMm: 1200,
+  productWidthMm: 800,
+  productHeightMm: 900,
+  clearanceMm: 0,
+  bottomBufferMm: 0,
 };
 
 const intOr = (value: number, fallback: number): number =>
@@ -65,11 +78,34 @@ const coverageOf = (params: FrameParams): FramePanelCoverage =>
     ? params.panelCoverage
     : 'none';
 
+/** 产品净尺寸口径下先推导内尺寸；内尺寸口径直接返回参数值。 */
+export function resolveFrameInner(params: FrameParams): {
+  innerLengthMm: number;
+  innerWidthMm: number;
+  innerHeightMm: number;
+} {
+  if (params.sizeBasis === 'product') {
+    const clearance = Math.max(0, params.clearanceMm ?? 0);
+    const bottomBuffer = Math.max(0, params.bottomBufferMm ?? 0);
+    return {
+      innerLengthMm: intOr((params.productLengthMm ?? 0) + 2 * clearance, FRAME_DEFAULT_PARAMS.innerLengthMm),
+      innerWidthMm: intOr((params.productWidthMm ?? 0) + 2 * clearance, FRAME_DEFAULT_PARAMS.innerWidthMm),
+      innerHeightMm: intOr(
+        (params.productHeightMm ?? 0) + clearance + bottomBuffer,
+        FRAME_DEFAULT_PARAMS.innerHeightMm,
+      ),
+    };
+  }
+  return {
+    innerLengthMm: intOr(params.innerLengthMm, FRAME_DEFAULT_PARAMS.innerLengthMm),
+    innerWidthMm: intOr(params.innerWidthMm, FRAME_DEFAULT_PARAMS.innerWidthMm),
+    innerHeightMm: intOr(params.innerHeightMm, FRAME_DEFAULT_PARAMS.innerHeightMm),
+  };
+}
+
 /** 外尺寸派生：长 / 宽 = 内 + 2 × 框架 +（有面板时 2 × 面板厚）；高 = 滑木 + 底板 + 内高 + 框架 +（盖板厚）。 */
 export function deriveFrameOuter(params: FrameParams): FrameOuterSize {
-  const innerLengthMm = intOr(params.innerLengthMm, FRAME_DEFAULT_PARAMS.innerLengthMm);
-  const innerWidthMm = intOr(params.innerWidthMm, FRAME_DEFAULT_PARAMS.innerWidthMm);
-  const innerHeightMm = intOr(params.innerHeightMm, FRAME_DEFAULT_PARAMS.innerHeightMm);
+  const inner = resolveFrameInner(params);
   const frameThicknessMm = intOr(params.frameThicknessMm, FRAME_DEFAULT_PARAMS.frameThicknessMm);
   const bottomThicknessMm = intOr(params.bottomThicknessMm, FRAME_DEFAULT_PARAMS.bottomThicknessMm);
   const baseHeightMm = intOr(params.baseHeightMm, FRAME_DEFAULT_PARAMS.baseHeightMm);
@@ -79,17 +115,18 @@ export function deriveFrameOuter(params: FrameParams): FrameOuterSize {
   const lidThicknessMm = includeLid ? panelThicknessMm : 0;
   const panelOuter = hasPanels ? 2 * panelThicknessMm : 0;
   return {
-    lengthMm: innerLengthMm + 2 * frameThicknessMm + panelOuter,
-    widthMm: innerWidthMm + 2 * frameThicknessMm + panelOuter,
-    heightMm: baseHeightMm + bottomThicknessMm + innerHeightMm + frameThicknessMm + lidThicknessMm,
+    lengthMm: inner.innerLengthMm + 2 * frameThicknessMm + panelOuter,
+    widthMm: inner.innerWidthMm + 2 * frameThicknessMm + panelOuter,
+    heightMm: baseHeightMm + bottomThicknessMm + inner.innerHeightMm + frameThicknessMm + lidThicknessMm,
   };
 }
 
 /** 由参数派生框架箱构件；面板与盖板按覆盖与开关生成。 */
 export function deriveFrameParts(params: FrameParams): PackagingPartInput[] {
-  const innerLengthMm = intOr(params.innerLengthMm, FRAME_DEFAULT_PARAMS.innerLengthMm);
-  const innerWidthMm = intOr(params.innerWidthMm, FRAME_DEFAULT_PARAMS.innerWidthMm);
-  const innerHeightMm = intOr(params.innerHeightMm, FRAME_DEFAULT_PARAMS.innerHeightMm);
+  const inner = resolveFrameInner(params);
+  const innerLengthMm = inner.innerLengthMm;
+  const innerWidthMm = inner.innerWidthMm;
+  const innerHeightMm = inner.innerHeightMm;
   const frameThicknessMm = intOr(params.frameThicknessMm, FRAME_DEFAULT_PARAMS.frameThicknessMm);
   const bottomThicknessMm = intOr(params.bottomThicknessMm, FRAME_DEFAULT_PARAMS.bottomThicknessMm);
   const baseHeightMm = intOr(params.baseHeightMm, FRAME_DEFAULT_PARAMS.baseHeightMm);

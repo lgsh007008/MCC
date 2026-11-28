@@ -1,10 +1,18 @@
 'use client';
 
 import * as React from 'react';
-import { buildPalletScene, type PalletGeometry } from '@mcc/shared';
+import {
+  buildPalletScene,
+  explodeDirection,
+  explodeScale,
+  resolveMaterialVisual,
+  type PalletGeometry,
+  type PalletMaterialLike,
+} from '@mcc/shared';
 
 // 3D 默认取景放大倍数：初始视图与「复位」都回到这个比例，与 2D 默认取景保持视觉平衡。
 const DEFAULT_CAMERA_ZOOM = 1.15;
+const EMPTY_MATERIALS: PalletMaterialLike[] = [];
 
 interface PalletViewer3DProps {
   geometry: PalletGeometry;
@@ -19,6 +27,12 @@ interface PalletViewer3DProps {
   autoRotate?: boolean;
   /** 底部操作提示；传 null 隐藏 */
   hint?: string | null;
+  /** 爆炸程度 0–100；0 为装配态，100 为完全分离 */
+  explode?: number;
+  /** 材料目录；用于按 materialCode 呈现颜色、纹理与金属度 */
+  materials?: PalletMaterialLike[];
+  /** 切换材料后短暂隐藏选中高亮，避免遮挡材料效果 */
+  suppressSelection?: boolean;
 }
 
 interface ViewerApi {
@@ -27,6 +41,7 @@ interface ViewerApi {
   exportObj: () => void;
   exportStl: () => void;
   setAutoRotate: (enabled: boolean) => void;
+  setExplode: (value: number) => void;
 }
 
 export interface Viewer3DHandle {
@@ -47,6 +62,9 @@ export const Viewer3D = React.forwardRef<Viewer3DHandle, PalletViewer3DProps>(fu
   frameless = false,
   autoRotate = false,
   hint = '左键旋转 · 滚轮缩放 · 右键平移 · 点击构件选中',
+  explode = 0,
+  materials = EMPTY_MATERIALS,
+  suppressSelection = false,
 }, ref): React.ReactElement {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const meshesRef = React.useRef<Array<import('three').Mesh>>([]);
@@ -58,9 +76,11 @@ export const Viewer3D = React.forwardRef<Viewer3DHandle, PalletViewer3DProps>(fu
   const onSelectRef = React.useRef(onSelect);
   const onFallbackRef = React.useRef(onFallback);
   const autoRotateRef = React.useRef(autoRotate);
+  const explodeRef = React.useRef(explode);
   onSelectRef.current = onSelect;
   onFallbackRef.current = onFallback;
   autoRotateRef.current = autoRotate;
+  explodeRef.current = explode;
   const [error, setError] = React.useState<string | null>(null);
   const [ready, setReady] = React.useState(false);
 
@@ -160,7 +180,36 @@ export const Viewer3D = React.forwardRef<Viewer3DHandle, PalletViewer3DProps>(fu
         texture.anisotropy = 4;
         return texture;
       };
+      const createMetalTexture = (): import('three').CanvasTexture => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const context = canvas.getContext('2d');
+        if (context) {
+          context.fillStyle = '#dfe4e8';
+          context.fillRect(0, 0, 512, 512);
+          for (let i = 0; i < 260; i += 1) {
+            const y = Math.random() * 512;
+            const dark = Math.random() > 0.5;
+            context.strokeStyle = dark
+              ? `rgba(90, 100, 110, ${0.04 + Math.random() * 0.08})`
+              : `rgba(255, 255, 255, ${0.05 + Math.random() * 0.1})`;
+            context.lineWidth = 0.5 + Math.random() * 1.5;
+            context.beginPath();
+            context.moveTo(0, y);
+            context.lineTo(512, y + (Math.random() - 0.5) * 2);
+            context.stroke();
+          }
+        }
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.RepeatWrapping;
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = 4;
+        return texture;
+      };
       const woodTexture = createWoodTexture();
+      const metalTexture = createMetalTexture();
 
       // 半球光打底，主光与冷色补光拉开明暗层次；不使用地面与阴影，保证任意视角背景干净。
       scene.add(new THREE.HemisphereLight(0xfff6e8, 0x8a7c68, 1.25));
@@ -197,6 +246,27 @@ export const Viewer3D = React.forwardRef<Viewer3DHandle, PalletViewer3DProps>(fu
         meshesRef.current = [];
       };
 
+      const explodeAmount = explodeScale(geometry.L, geometry.W, geometry.H);
+      const applyExplode = (value: number): void => {
+        const factor = Math.min(1, Math.max(0, value / 100));
+        for (const mesh of meshesRef.current) {
+          const base = mesh.userData.basePos as [number, number, number] | undefined;
+          const direction = mesh.userData.explodeDir as
+            | readonly [number, number, number]
+            | undefined;
+          if (!base || !direction) continue;
+          mesh.position.set(
+            base[0] + direction[0] * explodeAmount * factor,
+            base[1] + direction[1] * explodeAmount * factor,
+            base[2] + direction[2] * explodeAmount * factor,
+          );
+          const edge = mesh.userData.edge as import('three').LineSegments | undefined;
+          edge?.position.copy(mesh.position);
+        }
+        renderer.render(scene, camera);
+      };
+
+      const materialByCode = new Map(materials.map((material) => [material.code, material]));
       const buildMeshes = (): void => {
         disposeMeshes();
         for (const item of buildPalletScene(geometry.pieces)) {
@@ -224,21 +294,25 @@ export const Viewer3D = React.forwardRef<Viewer3DHandle, PalletViewer3DProps>(fu
           } else {
             meshGeometry = new THREE.BoxGeometry(item.size[0], item.size[1], item.size[2]);
           }
-          const material =
-            item.role === 'steelStrap'
-              ? new THREE.MeshStandardMaterial({
-                  color: item.color,
-                  roughness: 0.34,
-                  metalness: 0.72,
-                  emissive: new THREE.Color('#000000'),
-                })
-              : new THREE.MeshStandardMaterial({
-                  color: item.color,
-                  map: woodTexture.clone(),
-                  roughness: 0.84,
-                  metalness: 0,
-                  emissive: new THREE.Color('#000000'),
-                });
+          const visual = item.materialCode
+            ? resolveMaterialVisual(materialByCode.get(item.materialCode))
+            : item.role === 'steelStrap'
+              ? resolveMaterialVisual({ code: 'steel-strap', name: '钢带', color: item.color })
+              : resolveMaterialVisual(null);
+          const color = item.materialCode ? visual.color : item.color;
+          const texture =
+            visual.pattern === 'wood' || visual.pattern === 'plywood'
+              ? woodTexture
+              : visual.pattern === 'metal'
+                ? metalTexture
+                : null;
+          const material = new THREE.MeshStandardMaterial({
+            color,
+            roughness: visual.roughness,
+            metalness: visual.metalness,
+            emissive: new THREE.Color('#000000'),
+            ...(texture ? { map: texture.clone() } : {}),
+          });
           if (material.map) {
             material.map.repeat.set(
               Math.max(1, Math.round(item.size[0] / 420)),
@@ -249,6 +323,14 @@ export const Viewer3D = React.forwardRef<Viewer3DHandle, PalletViewer3DProps>(fu
           const mesh = new THREE.Mesh(meshGeometry, material);
           mesh.position.set(item.center[0], item.center[1], item.center[2]);
           mesh.userData.componentIndex = item.componentIndex;
+          mesh.userData.basePos = [...item.center];
+          mesh.userData.explodeDir = explodeDirection({
+            role: item.role,
+            center: item.center,
+            lengthMm: geometry.L,
+            widthMm: geometry.W,
+            heightMm: geometry.H,
+          });
           scene.add(mesh);
           const edges = new THREE.LineSegments(
             new THREE.EdgesGeometry(meshGeometry),
@@ -262,6 +344,7 @@ export const Viewer3D = React.forwardRef<Viewer3DHandle, PalletViewer3DProps>(fu
       };
 
       buildMeshes();
+      applyExplode(explodeRef.current);
 
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.target.copy(center);
@@ -357,18 +440,27 @@ export const Viewer3D = React.forwardRef<Viewer3DHandle, PalletViewer3DProps>(fu
           renderer.render(scene, camera);
         },
         exportObj: () => {
-          void import('three/examples/jsm/exporters/OBJExporter.js').then(({ OBJExporter }) => {
-            const content = new OBJExporter().parse(scene);
-            download(`${geometry.L}x${geometry.W}-pallet.obj`, content, 'text/plain');
-          });
+          const current = explodeRef.current;
+          applyExplode(0);
+          void import('three/examples/jsm/exporters/OBJExporter.js')
+            .then(({ OBJExporter }) => {
+              const content = new OBJExporter().parse(scene);
+              download(`${geometry.L}x${geometry.W}-pallet.obj`, content, 'text/plain');
+            })
+            .finally(() => applyExplode(current));
         },
         exportStl: () => {
-          void import('three/examples/jsm/exporters/STLExporter.js').then(({ STLExporter }) => {
-            const content = new STLExporter().parse(scene);
-            download(`${geometry.L}x${geometry.W}-pallet.stl`, content, 'application/octet-stream');
-          });
+          const current = explodeRef.current;
+          applyExplode(0);
+          void import('three/examples/jsm/exporters/STLExporter.js')
+            .then(({ STLExporter }) => {
+              const content = new STLExporter().parse(scene);
+              download(`${geometry.L}x${geometry.W}-pallet.stl`, content, 'application/octet-stream');
+            })
+            .finally(() => applyExplode(current));
         },
         setAutoRotate,
+        setExplode: (value) => applyExplode(value),
       };
 
       cleanup = () => {
@@ -395,12 +487,16 @@ export const Viewer3D = React.forwardRef<Viewer3DHandle, PalletViewer3DProps>(fu
       disposed = true;
       cleanup();
     };
-  }, [geometry]);
+  }, [geometry, materials]);
 
   // 视口进出 / 减弱动效只切换旋转，不重建 three 场景
   React.useEffect(() => {
     apiRef.current?.setAutoRotate(autoRotate);
   }, [autoRotate]);
+
+  React.useEffect(() => {
+    apiRef.current?.setExplode(explode);
+  }, [explode, ready]);
 
   React.useEffect(() => {
     if (resetToken) {
@@ -414,7 +510,8 @@ export const Viewer3D = React.forwardRef<Viewer3DHandle, PalletViewer3DProps>(fu
     let selectedMesh: import('three').Mesh | undefined;
     for (const mesh of meshesRef.current) {
       const material = mesh.material as import('three').MeshStandardMaterial;
-      const selected = Number(mesh.userData.componentIndex) === selectedIndex;
+      const selected =
+        !suppressSelection && Number(mesh.userData.componentIndex) === selectedIndex;
       if (selected) selectedMesh = mesh;
       material.emissive.set(selected ? '#b83e38' : '#000000');
       material.emissiveIntensity = selected ? 0.4 : 0;
@@ -440,10 +537,12 @@ export const Viewer3D = React.forwardRef<Viewer3DHandle, PalletViewer3DProps>(fu
       selectionBoxRef.current = helper;
     }
     renderRef.current?.();
-  }, [selectedIndex, ready]);
+  }, [selectedIndex, ready, explode, suppressSelection]);
 
   return (
     <div
+      data-testid="viewer-3d"
+      data-selection-highlight={suppressSelection ? 'suppressed' : 'visible'}
       className={`relative w-full overflow-hidden ${
         frameless ? '' : 'rounded-lg border border-border bg-muted/20'
       } ${className ?? 'h-[520px]'}`}

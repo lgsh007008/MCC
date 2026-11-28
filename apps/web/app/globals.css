@@ -123,17 +123,35 @@ html:has([data-landing]) {
   background-image:
     linear-gradient(
       to right,
-      color-mix(in oklab, var(--background) 7%, transparent) 1px,
+      color-mix(in oklab, var(--mcc-color-landing-canvas-line) 70%, transparent) 1px,
       transparent 1px
     ),
     linear-gradient(
       to bottom,
-      color-mix(in oklab, var(--background) 7%, transparent) 1px,
+      color-mix(in oklab, var(--mcc-color-landing-canvas-line) 70%, transparent) 1px,
       transparent 1px
     );
   background-size: 32px 32px;
   background-position: center;
   mask-image: linear-gradient(to bottom, #000 0%, #000 72%, transparent 100%);
+}
+
+/* 3D 舞台的地面过渡：浅色画布上用极淡前景色做椭圆投影，让模型不悬空 */
+.landing-stage-floor {
+  background-image: radial-gradient(
+    ellipse 70% 45% at 50% 78%,
+    color-mix(in oklab, var(--mcc-color-fg) 8%, transparent),
+    transparent 70%
+  );
+}
+
+/* 认证页等无网格场景：只保留模型下方一层很淡的接触阴影 */
+.landing-stage-contact {
+  background-image: radial-gradient(
+    ellipse 40% 18% at 50% 82%,
+    color-mix(in oklab, var(--mcc-color-fg) 6%, transparent),
+    transparent 70%
+  );
 }
 
 .landing-reveal {

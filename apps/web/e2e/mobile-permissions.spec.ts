@@ -46,11 +46,27 @@ test('工人移动端越权路由被拦截，订单只读可访问', async ({ pa
   };
   const existing = existingList.items.find((item) => item.username === username);
 
-  // 角色下拉来自角色接口（R-账号与权限-006）：默认租户已有迁移角色 WORKER
+  // 角色来自角色接口（R-账号与权限-006）：优先复用 WORKER；缺失时按自定义角色创建，
+  // 避免依赖迁移角色是否存在于当前开发库（ADR-016 后系统角色只有 ADMIN）。
   const rolesRes = await page.request.get('/api/v1/roles', { headers: adminAuth });
-  const roles = ((await rolesRes.json()) as { items: Array<{ id: string; code: string }> }).items;
-  const workerRole = roles.find((role) => role.code === 'WORKER');
-  expect(workerRole).toBeTruthy();
+  const roles = ((await rolesRes.json()) as {
+    items: Array<{ id: string; code: string }>;
+  }).items;
+  let workerRole = roles.find((role) => role.code === 'WORKER');
+  if (!workerRole) {
+    const createdRole = await page.request.post('/api/v1/roles', {
+      headers: adminAuth,
+      data: {
+        code: 'WORKER',
+        name: `工人-${Date.now()}`,
+        description: 'E2E 工人角色：仅订单只读',
+        scopes: ['order:view'],
+        isActive: true,
+      },
+    });
+    expect(createdRole.ok()).toBeTruthy();
+    workerRole = (await createdRole.json()) as { id: string; code: string };
+  }
 
   let worker: { id: string };
   if (existing) {
@@ -97,6 +113,8 @@ test('工人移动端越权路由被拦截，订单只读可访问', async ({ pa
     await workerPage.getByLabel('新密码（至少 8 位）').fill(`${password}New`);
     await workerPage.getByRole('button', { name: '修改并重新登录' }).click();
     await expect(workerPage).toHaveURL(/\/login/);
+    // 改密成功后整页跳回 /login：等新页面表单就绪再填（旧页已填值会被导航清空）
+    await expect(workerPage.getByPlaceholder('请输入密码')).toHaveValue('');
 
     await workerPage.getByPlaceholder('请输入 11 位手机号').fill(workerPhone);
     await workerPage.getByPlaceholder('请输入密码').fill(`${password}New`);

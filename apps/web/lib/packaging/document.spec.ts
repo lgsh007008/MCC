@@ -544,10 +544,8 @@ describe('packaging document helpers', () => {
     expect(document.units[0]!.name).toBe('托盘单元');
   });
 
-  it('已发布与已归档都不可编辑', () => {
-    expect(isProjectEditable(true, 'DRAFT')).toBe(true);
-    expect(isProjectEditable(true, 'ISSUED')).toBe(false);
-    expect(isProjectEditable(true, 'ARCHIVED')).toBe(false);
-    expect(isProjectEditable(false, 'DRAFT')).toBe(false);
+  it('仅按管理权限判断可编辑', () => {
+    expect(isProjectEditable(true)).toBe(true);
+    expect(isProjectEditable(false)).toBe(false);
   });
 });

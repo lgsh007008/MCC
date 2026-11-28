@@ -7,12 +7,23 @@ import {
   normalizeOverrides,
   resolveEffectiveFeatures,
   type FeatureCode,
+  type PackageCreateInput,
+  type PackageStatusInput,
+  type PackageUpdateInput,
   type PlanCreateInput,
   type PlanStatusInput,
   type PlanUpdateInput,
   type TenantCreateInput,
+  type TenantExtensionCreateInput,
+  type TenantExtensionStatus,
+  type TenantExtensionStatusInput,
+  type TenantExtensionSummary,
+  type TenantExtensionUpdateInput,
   type TenantFeaturesInput,
   type TenantListQuery,
+  type TenantNavSettingInput,
+  type TenantNavSettingsInput,
+  type TenantPackageInstallInput,
   type TenantPlanInput,
   type TenantStatusInput,
   type TenantUpdateInput,
@@ -20,6 +31,7 @@ import {
 import { problem } from '../../common/http-problem.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { RedisService } from '../../common/redis.service.js';
+import { checkAbilities } from './ability.js';
 import type {
   TenantDetailDto,
   TenantListItemDto,
@@ -27,6 +39,11 @@ import type {
   TenantPlanChangeDto,
 } from './dto/tenant.dto.js';
 import type { PlanDto, PlanListDto } from './dto/plan.dto.js';
+import type {
+  PackageDto,
+  PackageListDto,
+  TenantPackageInstallResultDto,
+} from './dto/package.dto.js';
 
 // 租户领域服务（design/租户.md §1、§3–§6）：
 // tenants / plans / plan_features / tenant_features 四张全局表归本模块；
@@ -34,6 +51,78 @@ import type { PlanDto, PlanListDto } from './dto/plan.dto.js';
 
 const FEATURE_CACHE_TTL_SECONDS = 60;
 const featureCacheKey = (tenantId: string): string => `tenant:features:${tenantId}`;
+const extensionCacheKey = (tenantId: string): string => `tenant:extensions:${tenantId}`;
+// 可登记为租户扩展的代码模块（design/租户.md §6.5；ADR-017）：
+// 模块需在服务端与 web 两侧有真实实现与菜单落点，避免运营误建空扩展；
+// 名称仅作运营标识，默认分组与排序用于登记时的默认值。
+// availability 声明模块可用范围（design/租户.md §6.6）：
+// - tenant：绑定单一租户，只能由运营在该租户下手工登记；
+// - package：只属于某个行业包，唯一入口是安装行业包，手工登记一律拒绝。
+type ExtensionAvailability =
+  | { scope: 'tenant'; tenantCode: string }
+  | { scope: 'package'; packageKey: string };
+
+const EXTENSION_MODULES: Record<
+  string,
+  {
+    name: string;
+    defaultGroup: string;
+    defaultSort: number;
+    availability: ExtensionAvailability;
+    // 能力契约（ADR-018）：声明本模块提供 / 需要的能力名，不写 moduleKey。
+    provides?: readonly string[];
+    requires?: readonly string[];
+  }
+> = {
+  // 订单建单必须选客户，属于硬依赖；客户目录能力由 customer 模块提供。
+  order: { name: '销售单', defaultGroup: 'sales', defaultSort: 10, availability: { scope: 'tenant', tenantCode: 'TN-00001' }, requires: ['customer_directory'] },
+  customer: { name: '客户档案', defaultGroup: 'sales', defaultSort: 20, availability: { scope: 'tenant', tenantCode: 'TN-00001' }, provides: ['customer_directory'] },
+  purchase: { name: '采购单', defaultGroup: 'purchase', defaultSort: 10, availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
+  supplier: { name: '供应商', defaultGroup: 'purchase', defaultSort: 20, availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
+  production: { name: '生产与库存', defaultGroup: 'production', defaultSort: 10, availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
+  finance: { name: '财务', defaultGroup: 'finance', defaultSort: 10, availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
+  packaging: { name: '包装设计', defaultGroup: 'design', defaultSort: 10, availability: { scope: 'package', packageKey: 'wood_packaging' } },
+};
+type ExtensionModuleKey = keyof typeof EXTENSION_MODULES;
+const isExtensionModuleKey = (value: string): value is ExtensionModuleKey =>
+  value in EXTENSION_MODULES;
+// 手工登记只接受 tenant 作用域；package 作用域模块只能经「安装行业包」启用。
+const isModuleAvailableForTenant = (
+  availability: ExtensionAvailability,
+  tenant: { code: string },
+): boolean =>
+  availability.scope === 'tenant' && availability.tenantCode === tenant.code;
+// 包成员 = 代码注册表中 availability.packageKey 等于该包的模块，不落库、不可在运营页编辑。
+const packageModuleKeys = (packageKey: string): ExtensionModuleKey[] =>
+  (Object.keys(EXTENSION_MODULES) as ExtensionModuleKey[]).filter((key) => {
+    const availability = EXTENSION_MODULES[key]!.availability;
+    return availability.scope === 'package' && availability.packageKey === packageKey;
+  });
+// 能力契约校验（ADR-018）：本次启用集合的 requires 须被已启用模块或集合自身覆盖，
+// 且不得与已启用模块重复占用同一能力位；当前仅订单声明依赖客户目录能力。
+const assertAbilities = (
+  activeModuleKeys: readonly string[],
+  candidateModuleKeys: readonly string[],
+): void => {
+  const declarations = (Object.keys(EXTENSION_MODULES) as ExtensionModuleKey[]).map(
+    (moduleKey) => ({
+      moduleKey,
+      provides: EXTENSION_MODULES[moduleKey]!.provides,
+      requires: EXTENSION_MODULES[moduleKey]!.requires,
+    }),
+  );
+  const { missing, conflicts } = checkAbilities(
+    declarations,
+    activeModuleKeys,
+    candidateModuleKeys,
+  );
+  if (missing.length > 0) {
+    throw problem(400, 'ABILITY_MISSING', `缺少能力依赖：${missing.join('、')}`);
+  }
+  if (conflicts.length > 0) {
+    throw problem(409, 'ABILITY_CONFLICT', `能力位已有其他提供者：${conflicts.join('、')}`);
+  }
+};
 // 自助注册固定套餐：迁移写入的标准版（design/租户.md §6.4），按固定 id 取，避免套餐改名失效。
 const SELF_REGISTER_PLAN_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -174,6 +263,436 @@ export class TenantService {
     if (!features.includes(featureCode)) {
       throw problem(403, 'FEATURE_DISABLED', '当前套餐未开通该功能，请联系平台运营');
     }
+  }
+
+  // ── 租户扩展（design/租户.md §6.5）────────────────────────────────
+  // 试点：订单扩展使用 module_key = order；不进入平台 FEATURE_CODES / 套餐。
+
+  private toExtensionDto(row: {
+    id: string;
+    extensionCode: string;
+    moduleKey: string;
+    name: string;
+    status: string;
+    defaultGroup: string;
+    defaultSort: number;
+    note: string;
+  }): TenantExtensionSummary {
+    const status: TenantExtensionStatus =
+      row.status === 'DISABLED' ? 'disabled' : row.status === 'ARCHIVED' ? 'archived' : 'active';
+    return {
+      id: row.id,
+      extensionCode: row.extensionCode,
+      moduleKey: row.moduleKey,
+      name: row.name,
+      status,
+      defaultGroup: row.defaultGroup,
+      defaultSort: row.defaultSort,
+      note: row.note,
+    };
+  }
+
+  /** 当前租户启用的扩展；带 60 秒短缓存，变更即时失效 */
+  async getActiveExtensions(tenantId: string): Promise<TenantExtensionSummary[]> {
+    const key = extensionCacheKey(tenantId);
+    const cached = await this.redis.get(key);
+    if (cached) {
+      try {
+        const parsed: unknown = JSON.parse(cached);
+        if (Array.isArray(parsed)) {
+          return parsed as TenantExtensionSummary[];
+        }
+      } catch {
+        // 缓存损坏按未命中处理
+      }
+    }
+
+    const rows = await this.prisma.client.tenantFeatureDefinition.findMany({
+      where: { tenantId, status: 'ACTIVE' },
+      orderBy: [{ defaultSort: 'asc' }, { name: 'asc' }],
+    });
+    const result = rows.map((row) => this.toExtensionDto(row));
+    await this.redis.set(key, JSON.stringify(result), 'EX', FEATURE_CACHE_TTL_SECONDS);
+    return result;
+  }
+
+  /** 模块闸门：当前租户是否存在启用中的 module_key 扩展 */
+  async assertModule(tenantId: string, moduleKey: string): Promise<TenantExtensionSummary> {
+    const extensions = await this.getActiveExtensions(tenantId);
+    const found = extensions.find((item) => item.moduleKey === moduleKey);
+    if (!found) {
+      throw problem(403, 'FEATURE_DISABLED', '当前租户未开通该扩展模块，请联系平台运营');
+    }
+    return found;
+  }
+
+  /**
+   * 客户端（登录 / 刷新）用的扩展清单：叠加运营菜单设置（design/租户.md §6.5）。
+   * 菜单隐藏只影响入口展示，不影响模块闸门（assertModule 始终按扩展启停判断）。
+   */
+  async getClientExtensions(tenantId: string): Promise<TenantExtensionSummary[]> {
+    const [extensions, navSettings] = await Promise.all([
+      this.getActiveExtensions(tenantId),
+      this.getNavSettings(tenantId),
+    ]);
+    const navByKey = new Map(navSettings.map((item) => [item.itemKey, item]));
+    return extensions
+      .filter((item) => navByKey.get(item.extensionCode)?.visible !== false)
+      .map((item) => {
+        const nav = navByKey.get(item.extensionCode);
+        return nav ? { ...item, defaultSort: nav.sort } : item;
+      })
+      .sort((a, b) => a.defaultSort - b.defaultSort || a.name.localeCompare(b.name));
+  }
+
+  /** 运营视角：列出全部状态的扩展 */
+  async listExtensions(tenantId: string): Promise<TenantExtensionSummary[]> {
+    const rows = await this.prisma.client.tenantFeatureDefinition.findMany({
+      where: { tenantId },
+      orderBy: [{ defaultSort: 'asc' }, { name: 'asc' }],
+    });
+    return rows.map((row) => this.toExtensionDto(row));
+  }
+
+  /** 登记弹窗的模块选项：只返回可用性匹配当前租户的注册表模块 */
+  async listRegisterableModules(tenantId: string): Promise<
+    Array<{ moduleKey: string; name: string; defaultGroup: string; defaultSort: number }>
+  > {
+    const tenant = await this.findById(tenantId);
+    if (!tenant) {
+      throw problem(404, 'NOT_FOUND', '租户不存在');
+    }
+    return (Object.keys(EXTENSION_MODULES) as ExtensionModuleKey[])
+      .filter((moduleKey) =>
+        isModuleAvailableForTenant(EXTENSION_MODULES[moduleKey]!.availability, tenant),
+      )
+      .map((moduleKey) => {
+        const meta = EXTENSION_MODULES[moduleKey]!;
+        return {
+          moduleKey,
+          name: meta.name,
+          defaultGroup: meta.defaultGroup,
+          defaultSort: meta.defaultSort,
+        };
+      });
+  }
+
+  async createExtension(
+    tenantId: string,
+    input: TenantExtensionCreateInput,
+  ): Promise<TenantExtensionSummary> {
+    if (!isExtensionModuleKey(input.moduleKey)) {
+      throw problem(400, 'UNSUPPORTED_MODULE', '不支持的扩展模块');
+    }
+    const moduleMeta = EXTENSION_MODULES[input.moduleKey]!;
+    const tenant = await this.findById(tenantId);
+    if (!tenant) {
+      throw problem(404, 'NOT_FOUND', '租户不存在');
+    }
+    if (!isModuleAvailableForTenant(moduleMeta.availability, tenant)) {
+      throw problem(400, 'MODULE_NOT_AVAILABLE', '该模块不适用于此租户');
+    }
+    const active = await this.prisma.client.tenantFeatureDefinition.findFirst({
+      where: { tenantId, moduleKey: input.moduleKey, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    if (active) {
+      throw problem(409, 'EXTENSION_MODULE_ACTIVE', '该模块已有启用中的扩展，请先停用');
+    }
+    const activeModules = await this.prisma.client.tenantFeatureDefinition.findMany({
+      where: { tenantId, status: 'ACTIVE' },
+      select: { moduleKey: true },
+    });
+    assertAbilities(
+      activeModules.map((item) => item.moduleKey),
+      [input.moduleKey],
+    );
+    try {
+      const row = await this.prisma.client.tenantFeatureDefinition.create({
+        data: {
+          tenantId,
+          extensionCode: input.extensionCode,
+          moduleKey: input.moduleKey,
+          name: input.name,
+          defaultGroup: input.defaultGroup || moduleMeta.defaultGroup,
+          defaultSort: input.defaultSort,
+          note: input.note,
+        },
+      });
+      await this.invalidateExtensionCache(tenantId);
+      return this.toExtensionDto(row);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw problem(409, 'EXTENSION_CODE_EXISTS', '扩展标识已存在');
+      }
+      throw error;
+    }
+  }
+
+  async updateExtension(
+    tenantId: string,
+    extensionId: string,
+    input: TenantExtensionUpdateInput,
+  ): Promise<TenantExtensionSummary> {
+    const existing = await this.prisma.client.tenantFeatureDefinition.findFirst({
+      where: { id: extensionId, tenantId },
+      select: { id: true },
+    });
+    if (!existing) {
+      throw problem(404, 'NOT_FOUND', '扩展不存在');
+    }
+    const row = await this.prisma.client.tenantFeatureDefinition.update({
+      where: { id: extensionId },
+      data: {
+        name: input.name,
+        defaultGroup: input.defaultGroup,
+        defaultSort: input.defaultSort,
+        note: input.note,
+      },
+    });
+    await this.invalidateExtensionCache(tenantId);
+    return this.toExtensionDto(row);
+  }
+
+  async setExtensionStatus(
+    tenantId: string,
+    extensionId: string,
+    input: TenantExtensionStatusInput,
+  ): Promise<TenantExtensionSummary> {
+    const existing = await this.prisma.client.tenantFeatureDefinition.findFirst({
+      where: { id: extensionId, tenantId },
+      select: { id: true, moduleKey: true },
+    });
+    if (!existing) {
+      throw problem(404, 'NOT_FOUND', '扩展不存在');
+    }
+    if (input.status === 'active') {
+      const active = await this.prisma.client.tenantFeatureDefinition.findFirst({
+        where: {
+          tenantId,
+          moduleKey: existing.moduleKey,
+          status: 'ACTIVE',
+          id: { not: extensionId },
+        },
+        select: { id: true },
+      });
+      if (active) {
+        throw problem(409, 'EXTENSION_MODULE_ACTIVE', '该模块已有启用中的扩展，请先停用');
+      }
+      const activeModules = await this.prisma.client.tenantFeatureDefinition.findMany({
+        where: { tenantId, status: 'ACTIVE', id: { not: extensionId } },
+        select: { moduleKey: true },
+      });
+      assertAbilities(
+        activeModules.map((item) => item.moduleKey),
+        [existing.moduleKey],
+      );
+    }
+    const row = await this.prisma.client.tenantFeatureDefinition.update({
+      where: { id: extensionId },
+      data: { status: input.status.toUpperCase() as 'ACTIVE' | 'DISABLED' | 'ARCHIVED' },
+    });
+    await this.invalidateExtensionCache(tenantId);
+    return this.toExtensionDto(row);
+  }
+
+  async getNavSettings(tenantId: string): Promise<TenantNavSettingInput[]> {
+    const rows = await this.prisma.client.tenantNavSetting.findMany({
+      where: { tenantId },
+      orderBy: [{ sort: 'asc' }, { itemKey: 'asc' }],
+    });
+    return rows.map((row) => ({
+      itemKey: row.itemKey,
+      groupKey: row.groupKey,
+      sort: row.sort,
+      visible: row.visible,
+    }));
+  }
+
+  async putNavSettings(
+    tenantId: string,
+    input: TenantNavSettingsInput,
+  ): Promise<TenantNavSettingInput[]> {
+    const extensions = await this.getActiveExtensions(tenantId);
+    const allowed = new Set(extensions.map((item) => item.extensionCode));
+    const invalid = input.items.find((item) => !allowed.has(item.itemKey));
+    if (invalid) {
+      throw problem(400, 'INVALID_NAV_ITEM', '菜单项不属于当前租户启用的扩展');
+    }
+    await this.prisma.client.$transaction([
+      this.prisma.client.tenantNavSetting.deleteMany({ where: { tenantId } }),
+      this.prisma.client.tenantNavSetting.createMany({
+        data: input.items.map((item) => ({
+          tenantId,
+          itemKey: item.itemKey,
+          groupKey: item.groupKey,
+          sort: item.sort,
+          visible: item.visible,
+        })),
+      }),
+    ]);
+    return this.getNavSettings(tenantId);
+  }
+
+  private async invalidateExtensionCache(tenantId: string): Promise<void> {
+    await this.redis.del(extensionCacheKey(tenantId));
+  }
+
+  // ── 行业包（design/租户.md §6.6）────────────────────────────────────
+  // 包只存元数据（名称 / 状态 / 备注）；成员由代码注册表反推，运营页面只读；
+  // 安装 = 在租户下为包内模块登记扩展记录，与手工登记同构，无包实例表。
+
+  private toPackageDto(row: {
+    id: string;
+    packageKey: string;
+    name: string;
+    status: string;
+    note: string;
+    createdAt: Date;
+  }): PackageDto {
+    return {
+      id: row.id,
+      packageKey: row.packageKey,
+      name: row.name,
+      status: row.status === 'ACTIVE' ? 'active' : 'inactive',
+      moduleKeys: packageModuleKeys(row.packageKey),
+      note: row.note,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  async listPackages(): Promise<PackageListDto> {
+    const [total, rows] = await Promise.all([
+      this.prisma.client.industryPackage.count(),
+      this.prisma.client.industryPackage.findMany({ orderBy: { createdAt: 'asc' } }),
+    ]);
+    return { total, items: rows.map((row) => this.toPackageDto(row)) };
+  }
+
+  /** 自助注册可选行业包：只下发启用且有成员模块的包（标识 + 名称） */
+  async listRegistrationPackages(): Promise<Array<{ packageKey: string; name: string }>> {
+    const rows = await this.prisma.client.industryPackage.findMany({
+      where: { status: 'ACTIVE' },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows
+      .filter((row) => packageModuleKeys(row.packageKey).length > 0)
+      .map((row) => ({ packageKey: row.packageKey, name: row.name }));
+  }
+
+  async createPackage(input: PackageCreateInput): Promise<PackageDto> {
+    // 成员来自代码注册表：没有任何成员的包不可创建，避免运营建出空包
+    if (packageModuleKeys(input.packageKey).length === 0) {
+      throw problem(400, 'PACKAGE_EMPTY', '代码注册表中没有该包的成员模块，不能创建');
+    }
+    try {
+      const row = await this.prisma.client.industryPackage.create({
+        data: { packageKey: input.packageKey, name: input.name, note: input.note },
+      });
+      return this.toPackageDto(row);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw problem(409, 'PACKAGE_KEY_EXISTS', '包标识已存在');
+      }
+      throw error;
+    }
+  }
+
+  async updatePackage(id: string, input: PackageUpdateInput): Promise<PackageDto> {
+    await this.requirePackage(id);
+    const row = await this.prisma.client.industryPackage.update({
+      where: { id },
+      data: { name: input.name, note: input.note },
+    });
+    return this.toPackageDto(row);
+  }
+
+  // 停用只影响新安装；已安装的扩展保持原状（不做卸载，卸载复用「停用扩展」）。
+  async setPackageStatus(id: string, input: PackageStatusInput): Promise<PackageDto> {
+    await this.requirePackage(id);
+    const row = await this.prisma.client.industryPackage.update({
+      where: { id },
+      data: { status: input.status === 'active' ? 'ACTIVE' : 'INACTIVE' },
+    });
+    return this.toPackageDto(row);
+  }
+
+  /** 安装行业包：事务内逐个登记扩展，已有启用中的同模块扩展跳过；结束后失效扩展缓存 */
+  async installPackage(
+    tenantId: string,
+    input: TenantPackageInstallInput,
+  ): Promise<TenantPackageInstallResultDto> {
+    const pkg = await this.prisma.client.industryPackage.findUnique({
+      where: { packageKey: input.packageKey },
+    });
+    if (!pkg) {
+      throw problem(404, 'NOT_FOUND', '行业包不存在');
+    }
+    if (pkg.status !== 'ACTIVE') {
+      throw problem(400, 'PACKAGE_INACTIVE', '行业包已停用，不能安装');
+    }
+    const tenant = await this.requireTenant(tenantId);
+    const members = packageModuleKeys(pkg.packageKey);
+    const selected = input.moduleKeys ?? members;
+    const invalid = selected.find((key) => !members.includes(key as ExtensionModuleKey));
+    if (invalid) {
+      throw problem(400, 'MODULE_NOT_IN_PACKAGE', `模块 ${invalid} 不属于该行业包`);
+    }
+    // 整包能力校验先于落库：任意模块缺依赖或能力位冲突即拒绝，不产生半装状态
+    const activeModules = await this.prisma.client.tenantFeatureDefinition.findMany({
+      where: { tenantId, status: 'ACTIVE' },
+      select: { moduleKey: true },
+    });
+    assertAbilities(
+      activeModules.map((item) => item.moduleKey),
+      selected,
+    );
+
+    const prefix = tenant.code.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const installed: string[] = [];
+    const skipped: string[] = [];
+    await this.prisma.client.$transaction(async (tx) => {
+      for (const moduleKey of selected) {
+        const meta = EXTENSION_MODULES[moduleKey]!;
+        const active = await tx.tenantFeatureDefinition.findFirst({
+          where: { tenantId, moduleKey, status: 'ACTIVE' },
+          select: { id: true },
+        });
+        if (active) {
+          skipped.push(moduleKey);
+          continue;
+        }
+        await tx.tenantFeatureDefinition.upsert({
+          where: {
+            tenantId_extensionCode: { tenantId, extensionCode: `${prefix}_${moduleKey}` },
+          },
+          update: {
+            status: 'ACTIVE',
+            moduleKey,
+            name: meta.name,
+            defaultGroup: meta.defaultGroup,
+            defaultSort: meta.defaultSort,
+          },
+          create: {
+            tenantId,
+            extensionCode: `${prefix}_${moduleKey}`,
+            moduleKey,
+            name: meta.name,
+            status: 'ACTIVE',
+            defaultGroup: meta.defaultGroup,
+            defaultSort: meta.defaultSort,
+          },
+        });
+        installed.push(moduleKey);
+      }
+    });
+    await this.invalidateExtensionCache(tenantId);
+    return {
+      packageKey: pkg.packageKey,
+      installed,
+      skipped,
+      extensions: await this.listExtensions(tenantId),
+    };
   }
 
   // ── 租户管理（/ops/tenants）────────────────────────────────────────
@@ -510,6 +1029,17 @@ export class TenantService {
       throw problem(404, 'NOT_FOUND', '套餐不存在');
     }
     return plan;
+  }
+
+  private async requirePackage(id: string): Promise<{ id: string }> {
+    const pkg = await this.prisma.client.industryPackage.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!pkg) {
+      throw problem(404, 'NOT_FOUND', '行业包不存在');
+    }
+    return pkg;
   }
 
   private async detailOf(id: string): Promise<TenantDetailDto> {

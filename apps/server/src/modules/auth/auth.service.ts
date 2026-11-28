@@ -1,7 +1,14 @@
 ﻿import { Injectable, Logger } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '@mcc/db';
-import type { ChangePasswordInput, LoginInput, RegisterInput, RoleSummary, Scope } from '@mcc/shared';
+import type {
+  ChangePasswordInput,
+  LoginInput,
+  RegisterInput,
+  RoleSummary,
+  Scope,
+  TenantExtensionSummary,
+} from '@mcc/shared';
 import { SYSTEM_ROLE_ID } from '@mcc/shared';
 import { hash as hashPassword, verify as verifyPassword } from '@node-rs/argon2';
 import jwt, { type JwtPayload } from 'jsonwebtoken';
@@ -34,6 +41,8 @@ export interface LoginResult {
   mustChangePassword: boolean;
   // 有效功能（套餐 ∪ 覆盖）：前端菜单按 feature ∩ scope 裁剪（design/账号与权限.md §7）
   features: string[];
+  // 当前租户启用的扩展：菜单按扩展定义追加（design/租户.md §6.5）
+  extensions: TenantExtensionSummary[];
 }
 
 export interface LogoutResult {
@@ -148,7 +157,25 @@ export class AuthService {
       throw error;
     }
 
+    // 行业包安装为尽力而为：失败不阻断注册，租户已建好，可由平台运营在后台补装。
+    if (input.packageKey) {
+      try {
+        await this.tenants.installPackage(tenant.id, { packageKey: input.packageKey });
+      } catch (error) {
+        this.logger.warn(
+          `自助注册安装行业包失败 ${tenant.id}/${input.packageKey}：${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+
     return this.issueSession(user, tenant, input.rememberMe);
+  }
+
+  /** 自助注册可选行业包（公开接口，只含标识与名称；design/行业包.md） */
+  async registrationPackages(): Promise<Array<{ packageKey: string; name: string }>> {
+    return this.tenants.listRegistrationPackages();
   }
 
   // 登录与自助注册共用的会话签发：刷新令牌（前缀带租户 id）+ 有效角色 / 功能 + 访问令牌。
@@ -180,6 +207,7 @@ export class AuthService {
     });
 
     const features = await this.tenants.getEffectiveFeatures(tenant.id);
+    const extensions = await this.tenants.getClientExtensions(tenant.id);
 
     return {
       userId: user.id,
@@ -193,6 +221,7 @@ export class AuthService {
       permissions: effective.permissions,
       mustChangePassword: user.mustChangePassword,
       features,
+      extensions,
     };
   }
 
@@ -212,6 +241,7 @@ export class AuthService {
     role: RoleSummary;
     permissions: Scope[];
     features: string[];
+    extensions: TenantExtensionSummary[];
     mustChangePassword: boolean;
   }> {
     if (!refreshToken) {
@@ -257,6 +287,7 @@ export class AuthService {
       role: effective.role,
       permissions: effective.permissions,
       features: await this.tenants.getEffectiveFeatures(tenant.id),
+      extensions: await this.tenants.getClientExtensions(tenant.id),
       mustChangePassword: record.user.mustChangePassword,
     };
   }

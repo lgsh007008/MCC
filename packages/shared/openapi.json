@@ -410,6 +410,313 @@
         ]
       }
     },
+    "/api/v1/ops/tenants/{tenantId}/extensions": {
+      "get": {
+        "operationId": "TenantController_extensions",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantExtensionListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "租户扩展列表（含停用 / 归档）",
+        "tags": [
+          "ops-tenants"
+        ]
+      },
+      "post": {
+        "operationId": "TenantController_createExtension",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantExtensionCreateBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantExtensionDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "登记租户扩展（模块需在代码注册表中）",
+        "tags": [
+          "ops-tenants"
+        ]
+      }
+    },
+    "/api/v1/ops/tenants/{tenantId}/extension-modules": {
+      "get": {
+        "operationId": "TenantController_extensionModules",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantExtensionModuleListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "当前租户可登记的模块（按可用性过滤，供登记弹窗）",
+        "tags": [
+          "ops-tenants"
+        ]
+      }
+    },
+    "/api/v1/ops/tenants/{tenantId}/extensions/{extensionId}": {
+      "put": {
+        "operationId": "TenantController_updateExtension",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "extensionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantExtensionUpdateBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantExtensionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ops-tenants"
+        ]
+      }
+    },
+    "/api/v1/ops/tenants/{tenantId}/extensions/{extensionId}/status": {
+      "patch": {
+        "operationId": "TenantController_setExtensionStatus",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "extensionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantExtensionStatusBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantExtensionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ops-tenants"
+        ]
+      }
+    },
+    "/api/v1/ops/tenants/{tenantId}/nav-settings": {
+      "get": {
+        "operationId": "TenantController_navSettings",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantNavSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "租户菜单设置（只含扩展项覆盖）",
+        "tags": [
+          "ops-tenants"
+        ]
+      },
+      "put": {
+        "operationId": "TenantController_putNavSettings",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantNavSettingsBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantNavSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "ops-tenants"
+        ]
+      }
+    },
+    "/api/v1/ops/tenants/{tenantId}/packages": {
+      "post": {
+        "operationId": "TenantController_installPackage",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantPackageInstallBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantPackageInstallResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "为租户安装行业包：按包内模块登记扩展，已有启用中的同模块跳过",
+        "tags": [
+          "ops-tenants"
+        ]
+      }
+    },
     "/api/v1/ops/tenants/{id}/status": {
       "patch": {
         "operationId": "TenantController_setStatus",
@@ -667,6 +974,140 @@
         ]
       }
     },
+    "/api/v1/ops/packages": {
+      "get": {
+        "operationId": "PackageController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "行业包列表（含代码注册表反推的成员模块）",
+        "tags": [
+          "ops-packages"
+        ]
+      },
+      "post": {
+        "operationId": "PackageController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageCreateBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "新建行业包（包标识须已在代码注册表中声明成员模块）",
+        "tags": [
+          "ops-packages"
+        ]
+      }
+    },
+    "/api/v1/ops/packages/{id}": {
+      "put": {
+        "operationId": "PackageController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageUpdateBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "更新行业包名称与备注（成员只读）",
+        "tags": [
+          "ops-packages"
+        ]
+      }
+    },
+    "/api/v1/ops/packages/{id}/status": {
+      "patch": {
+        "operationId": "PackageController_setStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageStatusBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "停用 / 启用行业包；停用只影响新安装，已安装扩展不变",
+        "tags": [
+          "ops-packages"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "operationId": "AuthController_login",
@@ -728,6 +1169,29 @@
         },
         "security": [],
         "summary": "自助注册：创建标准版租户 + 首管理员并自动登录",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/registration-packages": {
+      "get": {
+        "operationId": "AuthController_registrationPackages",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationPackageListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "自助注册可选行业包（启用且含成员模块）",
         "tags": [
           "auth"
         ]
@@ -4467,20 +4931,6 @@
             }
           },
           {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "description": "状态",
-            "schema": {
-              "enum": [
-                "DRAFT",
-                "ISSUED",
-                "ARCHIVED"
-              ],
-              "type": "string"
-            }
-          },
-          {
             "name": "unitType",
             "required": false,
             "in": "query",
@@ -4520,7 +4970,7 @@
             }
           }
         },
-        "summary": "包装方案列表：关键字 / 单元类型 / 状态筛选 + 分页",
+        "summary": "包装方案列表：关键字 / 单元类型筛选 + 分页",
         "tags": [
           "packaging"
         ]
@@ -4679,68 +5129,6 @@
         ]
       }
     },
-    "/api/v1/packaging/projects/{id}/issue": {
-      "post": {
-        "operationId": "PackagingController_issue",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PackagingRevisionDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "发布包装方案（生成不可变版本，锁定设计数据）",
-        "tags": [
-          "packaging"
-        ]
-      }
-    },
-    "/api/v1/packaging/projects/{id}/next-revision": {
-      "post": {
-        "operationId": "PackagingController_nextRevision",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PackagingProjectDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "已发布方案新建下一版本（回到草稿，保留历史快照）",
-        "tags": [
-          "packaging"
-        ]
-      }
-    },
     "/api/v1/packaging/projects/{id}/print-events": {
       "post": {
         "operationId": "PackagingController_recordPrint",
@@ -4754,16 +5142,6 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PackagingPrintEventBodyDto"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "",
@@ -4818,76 +5196,6 @@
           }
         },
         "summary": "记录包装方案导出审计（无业务副作用）",
-        "tags": [
-          "packaging"
-        ]
-      }
-    },
-    "/api/v1/packaging/projects/{id}/revisions": {
-      "get": {
-        "operationId": "PackagingController_revisions",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PackagingRevisionListDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "包装方案版本列表",
-        "tags": [
-          "packaging"
-        ]
-      }
-    },
-    "/api/v1/packaging/projects/{id}/revisions/{revisionNo}": {
-      "get": {
-        "operationId": "PackagingController_revision",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "revisionNo",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PackagingRevisionDetailDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "包装方案版本快照",
         "tags": [
           "packaging"
         ]
@@ -4965,7 +5273,7 @@
   },
   "info": {
     "title": "MCC 业务 API",
-    "description": "万木 · 一站式包装平台统一业务 API（ADR-002：人与 Agent 平级消费同一套接口）",
+    "description": "万木客 · 包装全链路平台统一业务 API（ADR-002：人与 Agent 平级消费同一套接口）",
     "version": "v1",
     "contact": {}
   },
@@ -5363,13 +5671,284 @@
           "overrides"
         ]
       },
+      "TenantExtensionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "extensionCode": {
+            "type": "string"
+          },
+          "moduleKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled",
+              "archived"
+            ]
+          },
+          "defaultGroup": {
+            "type": "string"
+          },
+          "defaultSort": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "extensionCode",
+          "moduleKey",
+          "name",
+          "status",
+          "defaultGroup",
+          "defaultSort",
+          "note"
+        ]
+      },
+      "TenantExtensionListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantExtensionDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "TenantExtensionModuleDto": {
+        "type": "object",
+        "properties": {
+          "moduleKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "defaultGroup": {
+            "type": "string"
+          },
+          "defaultSort": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "moduleKey",
+          "name",
+          "defaultGroup",
+          "defaultSort"
+        ]
+      },
+      "TenantExtensionModuleListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantExtensionModuleDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "TenantExtensionCreateBodyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "moduleKey": {
+            "type": "string",
+            "description": "代码模块标识：order / customer / purchase / supplier / production / finance"
+          },
+          "extensionCode": {
+            "type": "string",
+            "description": "租户内唯一标识，如 tn00001_order"
+          },
+          "defaultGroup": {
+            "type": "string",
+            "default": ""
+          },
+          "defaultSort": {
+            "type": "number",
+            "default": 0
+          },
+          "note": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "name",
+          "moduleKey",
+          "extensionCode"
+        ]
+      },
+      "TenantExtensionUpdateBodyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "defaultGroup": {
+            "type": "string",
+            "default": ""
+          },
+          "defaultSort": {
+            "type": "number",
+            "default": 0
+          },
+          "note": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "TenantExtensionStatusBodyDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled",
+              "archived"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "TenantNavSettingDto": {
+        "type": "object",
+        "properties": {
+          "itemKey": {
+            "type": "string"
+          },
+          "groupKey": {
+            "type": "string"
+          },
+          "sort": {
+            "type": "number"
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "itemKey",
+          "groupKey",
+          "sort",
+          "visible"
+        ]
+      },
+      "TenantNavSettingsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantNavSettingDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "TenantNavSettingsBodyDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantNavSettingDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "TenantPackageInstallBodyDto": {
+        "type": "object",
+        "properties": {
+          "packageKey": {
+            "type": "string"
+          },
+          "moduleKeys": {
+            "description": "只安装包内部分模块（须都是包成员）；缺省安装全部成员",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "packageKey"
+        ]
+      },
+      "TenantPackageInstallResultDto": {
+        "type": "object",
+        "properties": {
+          "packageKey": {
+            "type": "string"
+          },
+          "installed": {
+            "description": "本次新登记为启用的模块",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipped": {
+            "description": "已有启用中的扩展而跳过的模块",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "extensions": {
+            "description": "安装后该租户的全部扩展",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantExtensionDto"
+            }
+          }
+        },
+        "required": [
+          "packageKey",
+          "installed",
+          "skipped",
+          "extensions"
+        ]
+      },
       "TenantCreateBodyDto": {
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
             "description": "租户名称",
-            "example": "万木"
+            "example": "万木客"
           },
           "planId": {
             "type": "string",
@@ -5605,6 +6184,119 @@
           "status"
         ]
       },
+      "PackageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "packageKey": {
+            "type": "string",
+            "description": "包标识，与代码 availability.packageKey 对齐"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ]
+          },
+          "moduleKeys": {
+            "description": "成员模块（代码注册表反推，只读）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "创建时间（ISO）"
+          }
+        },
+        "required": [
+          "id",
+          "packageKey",
+          "name",
+          "status",
+          "moduleKeys",
+          "note",
+          "createdAt"
+        ]
+      },
+      "PackageListDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PackageDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "items"
+        ]
+      },
+      "PackageCreateBodyDto": {
+        "type": "object",
+        "properties": {
+          "packageKey": {
+            "type": "string",
+            "description": "包标识，须与代码注册表中的包作用域模块一致（当前仅 wood_packaging）"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "packageKey",
+          "name"
+        ]
+      },
+      "PackageUpdateBodyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "PackageStatusBodyDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
       "LoginBodyDto": {
         "type": "object",
         "properties": {
@@ -5690,6 +6382,13 @@
               "type": "string"
             }
           },
+          "extensions": {
+            "description": "当前租户启用的扩展模块（租户扩展试点，菜单据此追加入口）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantExtensionDto"
+            }
+          },
           "mustChangePassword": {
             "type": "boolean",
             "description": "首次登录 / 重置密码后为 true，必须先改密"
@@ -5701,6 +6400,7 @@
           "role",
           "permissions",
           "features",
+          "extensions",
           "mustChangePassword"
         ]
       },
@@ -5710,7 +6410,7 @@
           "companyName": {
             "type": "string",
             "description": "企业名称",
-            "example": "万木"
+            "example": "万木客"
           },
           "username": {
             "type": "string",
@@ -5727,6 +6427,11 @@
             "description": "密码（至少 8 位）",
             "example": "Mcc@2026"
           },
+          "packageKey": {
+            "type": "string",
+            "description": "所属行业包标识（design/行业包.md）：注册成功后安装；缺省只开通内核",
+            "example": "wood_packaging"
+          },
           "rememberMe": {
             "type": "boolean",
             "description": "记住登录：注册默认 true，刷新令牌 30 天",
@@ -5739,6 +6444,35 @@
           "phone",
           "password",
           "rememberMe"
+        ]
+      },
+      "RegistrationPackageDto": {
+        "type": "object",
+        "properties": {
+          "packageKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "packageKey",
+          "name"
+        ]
+      },
+      "RegistrationPackageListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistrationPackageDto"
+            }
+          }
+        },
+        "required": [
+          "items"
         ]
       },
       "RefreshRequestDto": {
@@ -5779,6 +6513,13 @@
               "type": "string"
             }
           },
+          "extensions": {
+            "description": "当前租户启用的扩展模块（刷新后重新下发，菜单据此追加入口）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantExtensionDto"
+            }
+          },
           "mustChangePassword": {
             "type": "boolean",
             "description": "待改密标志：为 true 时前端进入强制改密"
@@ -5789,6 +6530,7 @@
           "role",
           "permissions",
           "features",
+          "extensions",
           "mustChangePassword"
         ]
       },
@@ -10114,10 +10856,6 @@
             "type": "string",
             "description": "估算重量（kg）"
           },
-          "status": {
-            "type": "string",
-            "description": "状态"
-          },
           "updatedAt": {
             "type": "string",
             "description": "更新时间（ISO）"
@@ -10136,7 +10874,6 @@
           "totalHeightMm",
           "totalVolumeM3",
           "totalWeightKg",
-          "status",
           "updatedAt"
         ]
       },
@@ -10182,14 +10919,6 @@
             "type": "string",
             "description": "使用范围"
           },
-          "status": {
-            "type": "string",
-            "description": "状态：DRAFT / ISSUED / ARCHIVED"
-          },
-          "currentRevision": {
-            "type": "number",
-            "description": "当前版本号"
-          },
           "totalVolumeM3": {
             "type": "string",
             "description": "净体积（m³，5 位小数）"
@@ -10232,8 +10961,6 @@
           "name",
           "customerName",
           "destination",
-          "status",
-          "currentRevision",
           "totalVolumeM3",
           "totalWeightKg",
           "materialCost",
@@ -10441,63 +11168,6 @@
           "units"
         ]
       },
-      "PackagingRevisionDto": {
-        "type": "object",
-        "properties": {
-          "revisionNo": {
-            "type": "number",
-            "description": "版本号"
-          },
-          "issuedAt": {
-            "type": "string",
-            "description": "发布时间（ISO）"
-          },
-          "issuedBy": {
-            "type": "string",
-            "description": "发布人"
-          },
-          "note": {
-            "type": "string",
-            "description": "备注"
-          },
-          "totalVolumeM3": {
-            "type": "string",
-            "description": "净体积（m³）"
-          },
-          "totalWeightKg": {
-            "type": "string",
-            "description": "估算重量（kg）"
-          },
-          "materialCost": {
-            "type": "string",
-            "description": "材料费（元）"
-          },
-          "processingCost": {
-            "type": "string",
-            "description": "加工费（元）"
-          }
-        },
-        "required": [
-          "revisionNo",
-          "issuedAt",
-          "issuedBy",
-          "note",
-          "totalVolumeM3",
-          "totalWeightKg",
-          "materialCost",
-          "processingCost"
-        ]
-      },
-      "PackagingPrintEventBodyDto": {
-        "type": "object",
-        "properties": {
-          "revisionNo": {
-            "type": "number",
-            "nullable": true,
-            "description": "打印的版本号；当前版本不传"
-          }
-        }
-      },
       "PackagingOutputEventDto": {
         "type": "object",
         "properties": {
@@ -10541,11 +11211,6 @@
             ],
             "description": "SVG 视图；仅 format = svg_view 时必填"
           },
-          "revisionNo": {
-            "type": "number",
-            "nullable": true,
-            "description": "导出的版本号；当前版本不传"
-          },
           "unitCode": {
             "type": "string",
             "description": "单元图号，如 PD-00001-U01"
@@ -10553,78 +11218,6 @@
         },
         "required": [
           "format"
-        ]
-      },
-      "PackagingRevisionListDto": {
-        "type": "object",
-        "properties": {
-          "total": {
-            "type": "number",
-            "description": "总数"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PackagingRevisionDto"
-            }
-          }
-        },
-        "required": [
-          "total",
-          "items"
-        ]
-      },
-      "PackagingRevisionDetailDto": {
-        "type": "object",
-        "properties": {
-          "revisionNo": {
-            "type": "number",
-            "description": "版本号"
-          },
-          "issuedAt": {
-            "type": "string",
-            "description": "发布时间（ISO）"
-          },
-          "issuedBy": {
-            "type": "string",
-            "description": "发布人"
-          },
-          "note": {
-            "type": "string",
-            "description": "备注"
-          },
-          "totalVolumeM3": {
-            "type": "string",
-            "description": "净体积（m³）"
-          },
-          "totalWeightKg": {
-            "type": "string",
-            "description": "估算重量（kg）"
-          },
-          "materialCost": {
-            "type": "string",
-            "description": "材料费（元）"
-          },
-          "processingCost": {
-            "type": "string",
-            "description": "加工费（元）"
-          },
-          "snapshot": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "版本快照"
-          }
-        },
-        "required": [
-          "revisionNo",
-          "issuedAt",
-          "issuedBy",
-          "note",
-          "totalVolumeM3",
-          "totalWeightKg",
-          "materialCost",
-          "processingCost",
-          "snapshot"
         ]
       },
       "PackagingTemplateDto": {

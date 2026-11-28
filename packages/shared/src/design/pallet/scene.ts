@@ -14,6 +14,7 @@ export type PalletMesh =
       color: string;
       role: PalletComponentRole;
       componentIndex: number;
+      materialCode?: string;
     }
   | {
       kind: 'notchedStringer';
@@ -24,6 +25,7 @@ export type PalletMesh =
       color: string;
       role: PalletComponentRole;
       componentIndex: number;
+      materialCode?: string;
     };
 
 export function buildPalletScene(pieces: PalletPiece[]): PalletMesh[] {
@@ -45,6 +47,7 @@ export function buildPalletScene(pieces: PalletPiece[]): PalletMesh[] {
         color,
         role: piece.role,
         componentIndex: piece.componentIndex,
+        materialCode: piece.materialCode,
       };
     }
     return {
@@ -54,6 +57,7 @@ export function buildPalletScene(pieces: PalletPiece[]): PalletMesh[] {
       color,
       role: piece.role,
       componentIndex: piece.componentIndex,
+      materialCode: piece.materialCode,
     };
   });
 }

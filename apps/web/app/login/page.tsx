@@ -41,13 +41,14 @@ export default function LoginPage(): React.ReactElement {
       if (response.ok && data) {
         authSession.set(data.accessToken, {
           features: data.features,
+          extensions: data.extensions,
           permissions: data.permissions,
           role: data.role,
           mustChangePassword: data.mustChangePassword,
         });
-        // 两端共用登录页：窄屏进移动 Web 入口，宽屏进包装设计（当前阶段 PC 默认落地页）
+        // 两端共用登录页：窄屏进移动 Web 入口，宽屏进通用首页（按扩展落到第一个模块，无扩展则空态）
         const narrow = window.matchMedia('(max-width: 767px)').matches;
-        window.location.assign(narrow ? '/m' : '/admin/packaging-design');
+        window.location.assign(narrow ? '/m' : '/admin');
         return;
       }
       // openapi-fetch 已消费错误响应体，必须读 error；再调 response.json() 会因 body 已用而丢失服务端提示
@@ -61,10 +62,7 @@ export default function LoginPage(): React.ReactElement {
   return (
     <AuthShell
       title="登录"
-      subtitle="万木 · 一站式包装平台"
-      asideTitle="登录后，继续把方案做完。"
-      asideDescription="右侧是托盘结构演示。登录后进入包装设计工作台，尺寸、视图、构件与料单都可以保存和出图。"
-      stageLabel="托盘演示 · 登录页"
+      subtitle="万木客 · 包装全链路平台"
       stageTestId="login-stage"
       footer={
         <p>

@@ -1,9 +1,9 @@
 // 多标签页状态（product/平台布局.md「多标签页」；design/平台布局.md §1.6）：
 // 纯逻辑集中在此（不依赖 React / 路由），便于单测；壳层只负责渲染与派发。
 
-// 当前阶段（v20261121）包装设计为默认落地页与首页标签；恢复通用首页时改回 /admin。
-export const HOME_PATH = '/admin/packaging-design';
-export const HOME_TITLE = '包装设计';
+// 通用首页（ADR-017）：落地由扩展决定，标签栏以 /admin 作为固定首页标签。
+export const HOME_PATH = '/admin';
+export const HOME_TITLE = '首页';
 /** 标签上限：超出时淘汰最久未使用的标签（首页不参与淘汰） */
 export const MAX_TABS = 12;
 const STORAGE_KEY = 'mcc.tabs.v1';

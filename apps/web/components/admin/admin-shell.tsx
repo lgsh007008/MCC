@@ -45,7 +45,14 @@ import {
 } from '@/components/ui/sidebar';
 import { api, refreshSession } from '@/lib/api';
 import { apiErrorMessage } from '@/lib/api-error';
-import { authSession, currentFeatures, currentPermissions, currentRole, currentUsername } from '@/lib/auth/session';
+import {
+  authSession,
+  currentExtensions,
+  currentFeatures,
+  currentPermissions,
+  currentRole,
+  currentUsername,
+} from '@/lib/auth/session';
 import {
   featureForPath,
   findNavByPath,
@@ -297,13 +304,13 @@ function AdminSidebar({
         <SidebarHeader className="h-14 flex-row items-center border-b border-border px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           <Link
             href="/admin/packaging-design"
-            aria-label="万木"
-            title="万木"
+            aria-label="万木客"
+            title="万木客"
             className="flex size-8 items-center justify-center rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset"
           >
             <Image
               src="/icon.svg"
-              alt="万木"
+              alt="万木客"
               width={28}
               height={28}
               unoptimized
@@ -457,6 +464,7 @@ function AdminShellInner({
   const [permissions, setPermissions] = useState<Scope[] | null>(currentPermissions());
   const [role, setRole] = useState(currentRole());
   const [features, setFeatures] = useState<FeatureCode[] | null>(currentFeatures());
+  const [extensions, setExtensions] = useState(currentExtensions());
   const [mustChangePassword, setMustChangePassword] = useState(
     authSession.mustChangePassword(),
   );
@@ -480,6 +488,7 @@ function AdminShellInner({
       setPermissions(currentPermissions());
       setRole(currentRole());
       setFeatures(currentFeatures());
+      setExtensions(currentExtensions());
       setMustChangePassword(authSession.mustChangePassword());
       if (!ok && window.location.pathname.startsWith('/admin')) {
         window.location.assign('/login');
@@ -524,8 +533,8 @@ function AdminShellInner({
     }
   }
 
-  const current = findNavByPath(pathname);
-  const groups = visibleNavGroups(permissions, features);
+  const groups = visibleNavGroups(permissions, features, extensions);
+  const current = findNavByPath(pathname, groups);
   const username = currentUsername();
   // 包装设计工作台占满主内容区（design/包装设计.md §9.1 / design/平台布局.md §1.5）；
   // 报告页与方案库仍按常规页面边距与滚动。

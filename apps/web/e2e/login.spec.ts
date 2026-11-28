@@ -26,9 +26,13 @@ test.beforeEach(async ({ page }) => {
 test('登录 → 包装设计 → 订单菜单 → 销售单列表 → 退出 → 未登录守卫', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: '登录', exact: true })).toBeVisible();
-  // 桌面左右分栏：右侧复用落地页托盘舞台（design/落地页.md §8）
-  await expect(page.getByTestId('login-stage')).toBeVisible();
-  await expect(page.getByRole('heading', { name: '登录后，继续把方案做完。' })).toBeVisible();
+  // 桌面左右分栏：右侧只保留自动旋转的托盘舞台，不出现标题、模板、统计与说明
+  const loginStage = page.getByTestId('login-stage');
+  await expect(loginStage).toBeVisible();
+  await expect(loginStage.getByRole('button')).toHaveCount(0);
+  await expect(loginStage.getByText('净体积')).toHaveCount(0);
+  await expect(page.getByText('登录后，继续把方案做完。')).toHaveCount(0);
+  await expect(page.getByText('Live demo')).toHaveCount(0);
 
   await page.getByPlaceholder('请输入 11 位手机号').fill('13800000001');
   await page.getByPlaceholder('请输入密码').fill('Mcc@2026');

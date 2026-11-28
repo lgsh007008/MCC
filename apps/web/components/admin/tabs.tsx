@@ -5,7 +5,13 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { findNavByPath } from '@/lib/nav';
+import { findNavByPath, visibleNavGroups } from '@/lib/nav';
+import {
+  currentExtensions,
+  currentFeatures,
+  currentPermissions,
+  useAuthSessionVersion,
+} from '@/lib/auth/session';
 import {
   HOME_PATH,
   clearTabsStorage,
@@ -49,11 +55,17 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
   // reset 后禁用持久化，避免「清空存储 → 状态回写 → 又把首页存回去」的竞态
   const persistDisabled = useRef(false);
 
-  // 标题：菜单项名 + 面包屑各级标识（如「销售单 / SO-2026-001 / 编辑」），回退路径
+  // 标题：菜单项名 + 面包屑各级标识（如「销售单 / SO-2026-001 / 编辑」），回退路径。
+  // 菜单含租户扩展项（design/租户.md §6.5），会话恢复后按版本号重算。
+  const sessionVersion = useAuthSessionVersion();
+  const navGroups = useMemo(() => {
+    void sessionVersion;
+    return visibleNavGroups(currentPermissions(), currentFeatures(), currentExtensions());
+  }, [sessionVersion]);
   const menuTitle = useMemo(() => {
-    const match = findNavByPath(pathname);
+    const match = findNavByPath(pathname, navGroups);
     return match?.itemTitle || match?.groupLabel || '';
-  }, [pathname]);
+  }, [pathname, navGroups]);
   const title = useMemo(
     () => deriveTabTitle(menuTitle, crumbs.map((crumb) => crumb.title), pathname),
     [menuTitle, crumbs, pathname],

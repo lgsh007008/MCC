@@ -3,12 +3,15 @@
 import * as React from 'react';
 import {
   isNotchedStringer,
+  PALLET_DEFAULT_MATERIALS,
   PALLET_ROLE_COLORS,
   projectIsometricPoint,
   projectPalletPiece,
+  resolveMaterialVisual,
   sortPiecesForIsometric,
   sortPiecesForView,
   type PalletGeometry,
+  type PalletMaterialLike,
   type PalletPiece,
   type PalletView,
 } from '@mcc/shared';
@@ -23,6 +26,12 @@ interface PalletDrawing2DProps {
   viewBox?: { x: number; y: number; width: number; height: number };
   /** 缩略图模式：隐藏视图名称、收紧取景，不可交互 */
   mini?: boolean;
+  /** 静态展示：不挂点击 / title / 选中态，用于左栏目录等缩略图场景 */
+  decorative?: boolean;
+  /** 材料目录；用于按 materialCode 呈现颜色与纹理 */
+  materials?: PalletMaterialLike[];
+  /** 切换材料后短暂隐藏选中态，避免选中填充遮挡材料效果 */
+  suppressSelection?: boolean;
 }
 
 const NORMAL_STROKE = '#694a2f';
@@ -51,14 +60,20 @@ function fitRect(
   };
 }
 
-function palette(role: PalletPiece['role'], selected: boolean): React.SVGProps<SVGRectElement> {
+function palette(
+  fill: string,
+  selected: boolean,
+  decorative = false,
+): React.SVGProps<SVGRectElement> {
   return {
-    fill: PALLET_ROLE_COLORS[role] ?? '#9eaa9f',
+    fill,
     stroke: selected ? SELECTED_STROKE : NORMAL_STROKE,
     strokeWidth: selected ? 2.5 : 0.8,
+    pointerEvents: decorative ? 'none' : undefined,
     style: {
-      cursor: 'pointer',
-      filter: selected ? 'drop-shadow(0 0 2.5px rgba(184, 62, 56, 0.9))' : undefined,
+      cursor: decorative ? 'default' : 'pointer',
+      filter:
+        selected && !decorative ? 'drop-shadow(0 0 2.5px rgba(184, 62, 56, 0.9))' : undefined,
     },
   };
 }
@@ -81,14 +96,42 @@ function notchedBottomPoints(piece: PalletPiece): Array<[number, number, number]
   return points;
 }
 
-export function DrawingView2D({
+export const DrawingView2D = React.memo(function DrawingView2D({
   geometry,
   view,
   selectedIndex,
   onSelect,
   viewBox,
   mini = false,
+  decorative = false,
+  materials = PALLET_DEFAULT_MATERIALS,
+  suppressSelection = false,
 }: PalletDrawing2DProps): React.ReactElement {
+  const prefix = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const materialByCode = React.useMemo(
+    () => new Map(materials.map((material) => [material.code, material])),
+    [materials],
+  );
+  const usedMaterials = React.useMemo(() => {
+    const map = new Map<string, PalletMaterialLike>();
+    for (const piece of geometry.pieces) {
+      if (!piece.materialCode) continue;
+      const material = materialByCode.get(piece.materialCode);
+      if (material && !map.has(material.code)) map.set(material.code, material);
+    }
+    return Array.from(map.values());
+  }, [geometry.pieces, materialByCode]);
+
+  const patternId = (code: string): string =>
+    `${prefix}-${code.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+
+  const fillFor = (piece: PalletPiece): string => {
+    const material = piece.materialCode ? materialByCode.get(piece.materialCode) : undefined;
+    if (!material) return PALLET_ROLE_COLORS[piece.role] ?? '#9eaa9f';
+    const visual = resolveMaterialVisual(material);
+    return visual.pattern === 'none' ? visual.color : `url(#${patternId(material.code)})`;
+  };
+
   const renderProjection = (
     projection: PalletView,
     frame: [number, number, number, number],
@@ -107,13 +150,14 @@ export function DrawingView2D({
     const sorted = sortPiecesForView(pieces, projection);
     return (
       <g>
-        {sorted.map((piece) => {
+        {sorted.map((piece, pieceIndex) => {
           const rect = projectPalletPiece(piece, projection, H);
           const rx = ox + rect.x * scale;
           const ry = oy + rect.y * scale;
           const rw = Math.max(1, rect.w * scale);
           const rh = Math.max(1, rect.h * scale);
-          const selected = piece.componentIndex === selectedIndex;
+          const selected =
+            !decorative && !suppressSelection && piece.componentIndex === selectedIndex;
           const isNotched = projection === 'front' && isNotchedStringer(piece);
           const opacity = projection === 'top' && piece.z < H / 2 ? 0.55 : 0.92;
           if (isNotched) {
@@ -137,14 +181,16 @@ export function DrawingView2D({
               'Z',
             ].join(' ');
             return (
-              <g key={`${piece.componentIndex}-${piece.label}-${rx}-${ry}`}>
+              <g key={`${pieceIndex}-${piece.componentIndex}-${piece.label}-${rx}-${ry}`}>
                 <path
                   d={path}
-                  {...palette(piece.role, selected)}
+                  {...palette(fillFor(piece), selected, decorative)}
                   opacity={opacity}
-                  onClick={() => onSelect?.(piece.componentIndex)}
+                  onClick={decorative ? undefined : () => onSelect?.(piece.componentIndex)}
                 >
-                  <title>{`${piece.label}｜${piece.l}×${piece.w}×${piece.h} mm`}</title>
+                  {decorative ? null : (
+                    <title>{`${piece.label}｜${piece.l}×${piece.w}×${piece.h} mm`}</title>
+                  )}
                 </path>
                 {selected ? (
                   <path
@@ -159,17 +205,19 @@ export function DrawingView2D({
             );
           }
           return (
-            <g key={`${piece.componentIndex}-${piece.label}-${rx}-${ry}`}>
+            <g key={`${pieceIndex}-${piece.componentIndex}-${piece.label}-${rx}-${ry}`}>
               <rect
                 x={rx}
                 y={ry}
                 width={rw}
                 height={rh}
-                {...palette(piece.role, selected)}
+                {...palette(fillFor(piece), selected, decorative)}
                 opacity={opacity}
-                onClick={() => onSelect?.(piece.componentIndex)}
+                onClick={decorative ? undefined : () => onSelect?.(piece.componentIndex)}
               >
-                <title>{`${piece.label}｜${piece.l}×${piece.w}×${piece.h} mm`}</title>
+                {decorative ? null : (
+                  <title>{`${piece.label}｜${piece.l}×${piece.w}×${piece.h} mm`}</title>
+                )}
               </rect>
               {selected ? (
                 <rect
@@ -263,36 +311,39 @@ export function DrawingView2D({
       <g>
         {sortPiecesForIsometric(pieces).map((piece, index) => {
           const { x, y, z, l, w, h } = piece;
-          const selected = piece.componentIndex === selectedIndex;
+          const selected =
+            !decorative && !suppressSelection && piece.componentIndex === selectedIndex;
           const stroke = selected ? SELECTED_STROKE : NORMAL_STROKE;
           const strokeWidth = selected ? 2.5 : 0.7;
-          const roleColor = PALLET_ROLE_COLORS[piece.role] ?? '#9eaa9f';
+          const fill = fillFor(piece);
           const frontPoints = isNotchedStringer(piece)
             ? notchedBottomPoints(piece).map(([px, py, pz]) => pt(px, py, pz)).join(' ')
             : [pt(x, y + w, z), pt(x + l, y + w, z), pt(x + l, y + w, z + h), pt(x, y + w, z + h)].join(' ');
           return (
             <g
               key={`${piece.componentIndex}-${piece.label}-${piece.x}-${piece.y}-${piece.z}-${index}-iso`}
-              onClick={() => onSelect?.(piece.componentIndex)}
+              onClick={decorative ? undefined : () => onSelect?.(piece.componentIndex)}
               style={{
-                cursor: 'pointer',
+                cursor: decorative ? 'default' : 'pointer',
                 filter: selected
                   ? 'drop-shadow(0 0 2.5px rgba(184, 62, 56, 0.9))'
                   : undefined,
               }}
             >
-              <title>{`${piece.label}｜${piece.l}×${piece.w}×${piece.h} mm`}</title>
-              <polygon points={frontPoints} fill={roleColor} fillOpacity={0.72} stroke={stroke} strokeWidth={strokeWidth} />
+              {decorative ? null : (
+                <title>{`${piece.label}｜${piece.l}×${piece.w}×${piece.h} mm`}</title>
+              )}
+              <polygon points={frontPoints} fill={fill} fillOpacity={0.72} stroke={stroke} strokeWidth={strokeWidth} />
               <polygon
                 points={[pt(x + l, y, z), pt(x + l, y + w, z), pt(x + l, y + w, z + h), pt(x + l, y, z + h)].join(' ')}
-                fill={roleColor}
+                fill={fill}
                 fillOpacity={0.56}
                 stroke={stroke}
                 strokeWidth={strokeWidth}
               />
               <polygon
                 points={[pt(x, y, z + h), pt(x + l, y, z + h), pt(x + l, y + w, z + h), pt(x, y + w, z + h)].join(' ')}
-                fill={roleColor}
+                fill={fill}
                 fillOpacity={0.95}
                 stroke={stroke}
                 strokeWidth={strokeWidth}
@@ -312,6 +363,33 @@ export function DrawingView2D({
       className="h-full w-full select-none"
       preserveAspectRatio="xMidYMid meet"
     >
+      <defs>
+        {usedMaterials.map((material) => {
+          const visual = resolveMaterialVisual(material);
+          return (
+            <pattern
+              key={material.code}
+              id={patternId(material.code)}
+              width={8}
+              height={8}
+              patternUnits="userSpaceOnUse"
+            >
+              <rect width={8} height={8} fill={visual.color} />
+              {visual.pattern === 'metal' ? (
+                <path d="M0 8 L8 0" stroke="rgba(255,255,255,0.45)" strokeWidth={0.9} />
+              ) : visual.pattern === 'plywood' ? (
+                <path
+                  d="M0 2 H8 M0 4 H8 M0 6 H8"
+                  stroke="rgba(80,50,20,0.22)"
+                  strokeWidth={0.7}
+                />
+              ) : visual.pattern === 'wood' ? (
+                <path d="M0 3 H8 M0 6.5 H8" stroke="rgba(80,50,20,0.16)" strokeWidth={0.7} />
+              ) : null}
+            </pattern>
+          );
+        })}
+      </defs>
       {geometry.pieces.length === 0 ? (
         <text x={500} y={260} textAnchor="middle" className="fill-muted-foreground text-[14px]">
           暂无构件，请先添加面板、纵梁或墩块
@@ -330,4 +408,4 @@ export function DrawingView2D({
       )}
     </svg>
   );
-}
+});

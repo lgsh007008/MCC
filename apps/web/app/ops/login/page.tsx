@@ -48,7 +48,7 @@ export default function OpsLoginPage(): React.ReactElement {
     <main className="flex min-h-screen items-center justify-center bg-muted/40 p-6">
       <div className="w-full max-w-sm rounded-lg border border-border bg-card p-8">
         <h1 className="text-xl font-semibold">平台运营登录</h1>
-        <p className="mt-1 text-sm text-muted-foreground">万木 · 运营后台</p>
+        <p className="mt-1 text-sm text-muted-foreground">万木客 · 运营后台</p>
 
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <div className="space-y-2">

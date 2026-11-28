@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { TenantExtensionDto } from '../../tenant/index.js';
 import { RoleSummaryDto } from './role.dto.js';
 
 // OpenAPI 契约的请求形状（ADR-006：契约由装饰器代码生成，不手写接口文档）。
@@ -21,7 +22,7 @@ export class LoginBodyDto {
 
 // 自助注册（R-账号与权限-005）：企业名称 + 首管理员，确认密码仅前端校验不提交。
 export class RegisterBodyDto {
-  @ApiProperty({ type: String, description: '企业名称', example: '万木' })
+  @ApiProperty({ type: String, description: '企业名称', example: '万木客' })
   companyName!: string;
 
   @ApiProperty({ type: String, description: '首管理员姓名', example: '张三' })
@@ -34,11 +35,33 @@ export class RegisterBodyDto {
   password!: string;
 
   @ApiProperty({
+    type: String,
+    required: false,
+    description: '所属行业包标识（design/行业包.md）：注册成功后安装；缺省只开通内核',
+    example: 'wood_packaging',
+  })
+  packageKey?: string;
+
+  @ApiProperty({
     type: Boolean,
     description: '记住登录：注册默认 true，刷新令牌 30 天',
     default: true,
   })
   rememberMe?: boolean;
+}
+
+// 自助注册可选行业包（公开接口只下发标识与名称，不含成员与状态细节）
+export class RegistrationPackageDto {
+  @ApiProperty({ type: String })
+  packageKey!: string;
+
+  @ApiProperty({ type: String })
+  name!: string;
+}
+
+export class RegistrationPackageListDto {
+  @ApiProperty({ type: () => [RegistrationPackageDto] })
+  items!: RegistrationPackageDto[];
 }
 
 export class LoginResponseDto {
@@ -56,6 +79,12 @@ export class LoginResponseDto {
 
   @ApiProperty({ type: [String], description: '租户有效功能（菜单按 feature ∩ scope 裁剪）' })
   features!: string[];
+
+  @ApiProperty({
+    type: [TenantExtensionDto],
+    description: '当前租户启用的扩展模块（租户扩展试点，菜单据此追加入口）',
+  })
+  extensions!: TenantExtensionDto[];
 
   @ApiProperty({ type: Boolean, description: '首次登录 / 重置密码后为 true，必须先改密' })
   mustChangePassword!: boolean;
@@ -82,6 +111,12 @@ export class RefreshResponseDto {
 
   @ApiProperty({ type: [String], description: '租户有效功能（刷新后重新下发，菜单据此裁剪）' })
   features!: string[];
+
+  @ApiProperty({
+    type: [TenantExtensionDto],
+    description: '当前租户启用的扩展模块（刷新后重新下发，菜单据此追加入口）',
+  })
+  extensions!: TenantExtensionDto[];
 
   @ApiProperty({ type: Boolean, description: '待改密标志：为 true 时前端进入强制改密' })
   mustChangePassword!: boolean;

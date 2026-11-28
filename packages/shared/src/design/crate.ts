@@ -32,6 +32,38 @@ export interface CrateParams {
   strapWidthMm?: number;
   /** 钢带方向：横向 / 纵横 */
   strapDirection?: 'horizontal' | 'both';
+  /** 尺寸口径：内尺寸（默认）/ 产品净尺寸 */
+  sizeBasis?: 'inner' | 'product';
+  productLengthMm?: number;
+  productWidthMm?: number;
+  productHeightMm?: number;
+  clearanceMm?: number;
+  bottomBufferMm?: number;
+}
+
+/** 产品净尺寸口径下先推导内尺寸；内尺寸口径直接返回参数值。 */
+export function resolveCrateInner(params: CrateParams): {
+  innerLengthMm: number;
+  innerWidthMm: number;
+  innerHeightMm: number;
+} {
+  if (params.sizeBasis === 'product') {
+    const clearance = Math.max(0, params.clearanceMm ?? 0);
+    const bottomBuffer = Math.max(0, params.bottomBufferMm ?? 0);
+    return {
+      innerLengthMm: intOr((params.productLengthMm ?? 0) + 2 * clearance, CRATE_DEFAULT_PARAMS.innerLengthMm),
+      innerWidthMm: intOr((params.productWidthMm ?? 0) + 2 * clearance, CRATE_DEFAULT_PARAMS.innerWidthMm),
+      innerHeightMm: intOr(
+        (params.productHeightMm ?? 0) + clearance + bottomBuffer,
+        CRATE_DEFAULT_PARAMS.innerHeightMm,
+      ),
+    };
+  }
+  return {
+    innerLengthMm: intOr(params.innerLengthMm, CRATE_DEFAULT_PARAMS.innerLengthMm),
+    innerWidthMm: intOr(params.innerWidthMm, CRATE_DEFAULT_PARAMS.innerWidthMm),
+    innerHeightMm: intOr(params.innerHeightMm, CRATE_DEFAULT_PARAMS.innerHeightMm),
+  };
 }
 
 export const CRATE_DEFAULT_PARAMS: Required<CrateParams> = {
@@ -47,6 +79,12 @@ export const CRATE_DEFAULT_PARAMS: Required<CrateParams> = {
   runnerWidthMm: 90,
   strapWidthMm: 30,
   strapDirection: 'horizontal',
+  sizeBasis: 'inner',
+  productLengthMm: 1200,
+  productWidthMm: 800,
+  productHeightMm: 900,
+  clearanceMm: 0,
+  bottomBufferMm: 0,
 };
 
 const positive = (value: number, fallback = 0): number =>
@@ -62,9 +100,7 @@ export interface CrateOuterSize {
 
 /** 外尺寸派生：长 / 宽 = 内 + 2 × (板厚 + 框架)；高 = 内 + 底板 + 盖板 + 底部支承。 */
 export function deriveCrateOuter(params: CrateParams): CrateOuterSize {
-  const innerLengthMm = intOr(params.innerLengthMm, CRATE_DEFAULT_PARAMS.innerLengthMm);
-  const innerWidthMm = intOr(params.innerWidthMm, CRATE_DEFAULT_PARAMS.innerWidthMm);
-  const innerHeightMm = intOr(params.innerHeightMm, CRATE_DEFAULT_PARAMS.innerHeightMm);
+  const inner = resolveCrateInner(params);
   const thicknessMm = intOr(params.thicknessMm, CRATE_DEFAULT_PARAMS.thicknessMm);
   const bottomThicknessMm = intOr(params.bottomThicknessMm, thicknessMm);
   const baseHeightMm = intOr(params.baseHeightMm, CRATE_DEFAULT_PARAMS.baseHeightMm);
@@ -72,17 +108,18 @@ export function deriveCrateOuter(params: CrateParams): CrateOuterSize {
     ? Math.max(0, Math.round(params.frameThicknessMm))
     : CRATE_DEFAULT_PARAMS.frameThicknessMm;
   return {
-    lengthMm: innerLengthMm + 2 * (thicknessMm + frameThicknessMm),
-    widthMm: innerWidthMm + 2 * (thicknessMm + frameThicknessMm),
-    heightMm: baseHeightMm + bottomThicknessMm + innerHeightMm + thicknessMm,
+    lengthMm: inner.innerLengthMm + 2 * (thicknessMm + frameThicknessMm),
+    widthMm: inner.innerWidthMm + 2 * (thicknessMm + frameThicknessMm),
+    heightMm: baseHeightMm + bottomThicknessMm + inner.innerHeightMm + thicknessMm,
   };
 }
 
 /** 由参数派生木箱构件；构件表只展示与覆盖，不再承担结构定义。 */
 export function deriveCrateParts(params: CrateParams): PackagingPartInput[] {
-  const innerLengthMm = intOr(params.innerLengthMm, CRATE_DEFAULT_PARAMS.innerLengthMm);
-  const innerWidthMm = intOr(params.innerWidthMm, CRATE_DEFAULT_PARAMS.innerWidthMm);
-  const innerHeightMm = intOr(params.innerHeightMm, CRATE_DEFAULT_PARAMS.innerHeightMm);
+  const inner = resolveCrateInner(params);
+  const innerLengthMm = inner.innerLengthMm;
+  const innerWidthMm = inner.innerWidthMm;
+  const innerHeightMm = inner.innerHeightMm;
   const thicknessMm = intOr(params.thicknessMm, CRATE_DEFAULT_PARAMS.thicknessMm);
   const bottomThicknessMm = intOr(params.bottomThicknessMm, thicknessMm);
   const baseHeightMm = intOr(params.baseHeightMm, CRATE_DEFAULT_PARAMS.baseHeightMm);

@@ -16,7 +16,7 @@ export function SiteFooter(): React.ReactElement {
             unoptimized
             className="size-7"
           />
-          <p>© 2026 万木 · 一站式包装平台</p>
+          <p>© 2026 万木客 · 包装全链路平台</p>
         </div>
         <nav aria-label="页脚导航" className="flex items-center gap-5">
           <Link href="/login" className="transition-colors hover:text-foreground">

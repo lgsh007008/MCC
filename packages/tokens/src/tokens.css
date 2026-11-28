@@ -4,7 +4,11 @@
   --mcc-color-bg: #ffffff;
   --mcc-color-fg: #1a1a1a;
   --mcc-color-primary: #16653c;
+  /* 主按钮悬停态：实色加深，避免用透明度导致发灰 */
+  --mcc-color-primary-hover: #0f4f2e;
   --mcc-color-border: #e5e7eb;
+  /* 落地页暖白表面：用于悬浮卡片，避免纯白在白色首屏上失去层次 */
+  --mcc-color-landing-surface: #fbfaf7;
   --mcc-font-size-base: 15px;
   --mcc-space-unit: 4px;
   --mcc-radius-base: 8px;
@@ -22,6 +26,29 @@
   /* 工作台专用字阶（design/包装设计.md §9.2）：只允许 body / meta 两档 */
   --mcc-text-workbench-body: 13px;
   --mcc-text-workbench-meta: 12px;
+
+  /* 落地页导航（design/落地页.md §5）：容器宽度、圆角、字阶与阴影均以令牌承载 */
+  --mcc-container-landing-nav: 1080px;
+  --mcc-radius-landing-nav: 16px;
+  --mcc-text-landing-brand: 15px;
+  --mcc-text-landing-nav: 13px;
+  --mcc-text-landing-sub: 10px;
+  --mcc-text-landing-meta: 11px;
+  --mcc-shadow-landing-nav: 0 8px 30px -20px rgb(16 24 40 / 0.25);
+  --mcc-shadow-landing-nav-scrolled: 0 12px 32px -16px rgb(16 24 40 / 0.3);
+
+  /* 落地页表面系统（design/落地页.md §5）：页面白 / 分区暖白 / 卡片白 / 浮层暖白 */
+  --mcc-color-landing-section: #f7f5f0;
+  --mcc-color-landing-card: #ffffff;
+  --mcc-color-landing-line: #e9e5dd;
+  /* 落地页舞台画布：2D / 3D 共用中性浅灰工作台面，暖白只留给浮层与小面积 */
+  --mcc-color-landing-canvas: #f2f2f0;
+  --mcc-color-landing-canvas-line: #e2e2de;
+  --mcc-radius-landing-card: 12px;
+  --mcc-shadow-landing-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 12px 32px -24px rgb(16 24 40 / 0.18);
+  --mcc-shadow-landing-card-hover:
+    0 1px 2px rgb(16 24 40 / 0.05), 0 22px 48px -28px rgb(16 24 40 / 0.26);
+  --mcc-shadow-landing-stage: 0 2px 6px rgb(16 24 40 / 0.04), 0 36px 90px -48px rgb(16 24 40 / 0.4);
 
   /* 提示语义色：替代业务代码里的 amber / emerald 色板 */
   --mcc-color-warning: #b45309;

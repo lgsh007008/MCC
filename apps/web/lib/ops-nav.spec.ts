@@ -19,6 +19,7 @@ describe('ops nav', () => {
     expect(scopeForOpsPath('/ops/tenants/new')).toBe('platform:tenant:manage');
     expect(scopeForOpsPath('/ops/tenants/abc')).toBe('platform:tenant:view');
     expect(scopeForOpsPath('/ops/plans')).toBe('platform:tenant:view');
+    expect(scopeForOpsPath('/ops/packages')).toBe('platform:tenant:view');
     expect(scopeForOpsPath('/ops/accounts')).toBe('platform:account:manage');
     expect(scopeForOpsPath('/ops/audit-logs')).toBe('platform:audit:view');
     expect(scopeForOpsPath('/ops')).toBeNull();

@@ -8,7 +8,6 @@ import {
   roleCreateSchema,
   roleUpdateSchema,
   type ApiSchemas,
-  type FeatureCode,
   type Scope,
   type ScopeDomain,
 } from '@mcc/shared';
@@ -31,7 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
-import { currentFeatures } from '@/lib/auth/session';
+import { currentExtensions } from '@/lib/auth/session';
 import { cn } from '@/lib/utils';
 import { randomUuid } from '@/lib/uuid';
 
@@ -56,8 +55,8 @@ const EMPTY_DRAFT: RoleDraft = {
   scopes: [],
 };
 
-// 权限目录领域 → 可售功能（未开通模块在编辑器标注「未开通」，角色仍可先配置）
-const DOMAIN_FEATURES: Record<string, FeatureCode> = {
+// 权限目录领域 → 业务模块（ADR-017：未启用扩展的模块在编辑器标注「未开通」，角色仍可先配置）
+const DOMAIN_MODULES: Record<string, string> = {
   order: 'order',
   customer: 'customer',
   purchase: 'purchase',
@@ -65,10 +64,8 @@ const DOMAIN_FEATURES: Record<string, FeatureCode> = {
   production: 'production',
   inventory: 'production',
   finance: 'finance',
-  packaging: 'packaging_design',
+  packaging: 'packaging',
   profit: 'order',
-  account: 'account',
-  audit: 'audit',
 };
 
 const roleTypeLabel = (role: RoleRow): string => {
@@ -113,21 +110,21 @@ function toggleScope(scopes: Scope[], scope: Scope, checked: boolean): Scope[] {
 function ScopeMatrix({
   domains,
   scopes,
-  features,
+  modules,
   disabled,
   onChange,
 }: {
   domains: ScopeDomain[];
   scopes: readonly Scope[];
-  features: readonly FeatureCode[] | null;
+  modules: readonly string[] | null;
   disabled: boolean;
   onChange?: (scopes: Scope[]) => void;
 }): React.ReactElement {
   return (
     <div className="grid gap-3 xl:grid-cols-2">
       {domains.map((domain) => {
-        const feature = DOMAIN_FEATURES[domain.domain];
-        const notOpened = feature !== undefined && features !== null && !features.includes(feature);
+        const moduleKey = DOMAIN_MODULES[domain.domain];
+        const notOpened = moduleKey !== undefined && modules !== null && !modules.includes(moduleKey);
         return (
           <div key={domain.domain} className="rounded-lg border border-border p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-medium">
@@ -197,7 +194,9 @@ export default function RolesPage(): React.ReactElement {
   const [cloneOpen, setCloneOpen] = useState(false);
   const [cloneSource, setCloneSource] = useState<RoleRow | null>(null);
   const [cloneForm, setCloneForm] = useState({ name: '', code: '' });
-  const [features] = useState<FeatureCode[] | null>(currentFeatures());
+  const [modules] = useState<string[] | null>(
+    currentExtensions()?.map((item) => item.moduleKey) ?? null,
+  );
 
   const rolesQuery = useQuery({
     queryKey: ['roles'],
@@ -530,7 +529,7 @@ export default function RolesPage(): React.ReactElement {
               <ScopeMatrix
                 domains={domains}
                 scopes={draft.scopes}
-                features={features}
+                modules={modules}
                 disabled={false}
                 onChange={(scopes) => setDraft((prev) => (prev ? { ...prev, scopes } : prev))}
               />
@@ -584,7 +583,7 @@ export default function RolesPage(): React.ReactElement {
               <ScopeMatrix
                 domains={domains}
                 scopes={normalizeScopes(selected.scopes)}
-                features={features}
+                modules={modules}
                 disabled
               />
               {selected.isSystem ? (

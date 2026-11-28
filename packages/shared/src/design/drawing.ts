@@ -56,7 +56,6 @@ export interface DrawingSheet {
     customerName: string;
     unitName: string;
     unitType: 'PALLET' | 'CRATE' | 'SKID' | 'FRAME' | 'DIVIDER' | 'DUNNAGE' | 'STEEL_STRAP';
-    revision: number;
     date: string;
   };
 }
@@ -65,7 +64,6 @@ export interface DrawingUnitInput {
   projectCode: string;
   projectName: string;
   customerName: string;
-  revision: number;
   unitName: string;
   unitType: 'PALLET' | 'CRATE' | 'SKID' | 'FRAME' | 'DIVIDER' | 'DUNNAGE' | 'STEEL_STRAP';
   drawingNo: string;
@@ -189,7 +187,6 @@ export function buildUnitDrawingSheets(input: DrawingUnitInput): DrawingSheet[] 
   entities.push(text('TITLE', TITLE_BLOCK.x + 335, TITLE_BLOCK.y + 20, `比例 1:${pickScale(geometry.L, geometry.W, VIEW_W, VIEW_H)}`, 3));
   entities.push(text('TITLE', TITLE_BLOCK.x + 5, TITLE_BLOCK.y + 31, `客户 ${input.customerName || '—'}`, 3));
   entities.push(text('TITLE', TITLE_BLOCK.x + 255, TITLE_BLOCK.y + 31, `单元 ${input.unitName}`, 3));
-  entities.push(text('TITLE', TITLE_BLOCK.x + 335, TITLE_BLOCK.y + 31, `版本 R${String(input.revision).padStart(2, '0')}`, 3));
   entities.push(text('TITLE', TITLE_BLOCK.x + 335, TITLE_BLOCK.y + 8, date, 3));
 
   entities.push(text('TEXT', 15, 236, '单位：mm', 2.5));
@@ -320,7 +317,6 @@ export function buildUnitDrawingSheets(input: DrawingUnitInput): DrawingSheet[] 
         customerName: input.customerName,
         unitName: input.unitName,
         unitType: input.unitType,
-        revision: input.revision,
         date,
       },
     },

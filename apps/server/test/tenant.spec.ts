@@ -20,6 +20,8 @@ describe('平台运营与多租户（契约/集成）', () => {
   let tenantId = '';
   let tenantCode = '';
   let planId = '';
+  let extensionId = '';
+  let extensionCode = '';
   const stamp = Date.now();
   const platformUsername = `it-ops-${stamp}`;
   const platformPassword = 'Secret#12345';
@@ -88,7 +90,6 @@ describe('平台运营与多租户（契约/集成）', () => {
     const plan = await ops(http().post(`/${API_PREFIX}/ops/plans`)).send({
       name: planName,
       maxAccounts: 1,
-      featureCodes: ['order'],
       note: '集成测试套餐',
     });
     expect(plan.status).toBe(201);
@@ -167,7 +168,133 @@ describe('平台运营与多租户（契约/集成）', () => {
     expect(counts.body.items).toEqual([{ tenantId, accountCount: 1 }]);
   });
 
-  it('租户登录：套餐只含订单，客户接口被功能闸门拒绝', async () => {
+  it('扩展是唯一启用源：新租户无扩展，模块适用性拒绝非绑定租户', async () => {
+    const prefix = tenantCode.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const initial = await ops(
+      http().get(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions`),
+    );
+    expect(initial.status).toBe(200);
+    expect(initial.body.items).toHaveLength(0);
+
+    // 六模块绑定 TN-00001（ADR-017）：其他租户经 API 登记返回 400
+    const notAvailable = await ops(
+      http().post(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions`),
+    ).send({
+      name: '销售单',
+      moduleKey: 'order',
+      extensionCode: `${prefix}_order`,
+    });
+    expect(notAvailable.status).toBe(400);
+    expect(notAvailable.body.code).toBe('MODULE_NOT_AVAILABLE');
+  });
+
+  it('可登记模块按可用性过滤：非绑定租户为空，绑定租户返回六个模块', async () => {
+    const none = await ops(
+      http().get(`/${API_PREFIX}/ops/tenants/${tenantId}/extension-modules`),
+    );
+    expect(none.status).toBe(200);
+    expect(none.body.items).toEqual([]);
+
+    let boundId = '';
+    let boundCreated = false;
+    const existing = await prisma.client.tenant.findUnique({ where: { code: 'TN-00001' } });
+    if (existing) {
+      boundId = existing.id;
+    } else {
+      const bound = await prisma.client.tenant.create({
+        data: { code: 'TN-00001', name: `it-绑定-${stamp}`, planId, status: 'ACTIVE' },
+      });
+      boundId = bound.id;
+      boundCreated = true;
+    }
+    const available = await ops(
+      http().get(`/${API_PREFIX}/ops/tenants/${boundId}/extension-modules`),
+    );
+    expect(available.status).toBe(200);
+    expect(
+      available.body.items.map((item: { moduleKey: string }) => item.moduleKey),
+    ).toEqual(['order', 'customer', 'purchase', 'supplier', 'production', 'finance']);
+
+    if (boundCreated) {
+      await prisma.client.tenant.deleteMany({ where: { id: boundId } });
+    }
+  });
+
+  it('订单启用校验客户依赖：缺客户 400，补客户后启用成功；同模块第二启用 409；跨租户不可编辑', async () => {
+    const prefix = tenantCode.toLowerCase().replace(/[^a-z0-9]/g, '');
+    extensionCode = `${prefix}_order`;
+    // 测试租户无适用模块，按运营开通的等效路径直接落库（生产路径经 API 登记适用模块）；
+    // 先以 DISABLED 草稿落库，再经 API 启用，触发能力契约校验。
+    const draft = await prisma.client.tenantFeatureDefinition.create({
+      data: {
+        tenantId,
+        extensionCode,
+        moduleKey: 'order',
+        name: '销售单',
+        status: 'DISABLED',
+        defaultGroup: 'sales',
+        defaultSort: 10,
+      },
+    });
+
+    // 订单依赖客户目录能力（ADR-018）：租户未启用客户模块时拒绝启用
+    const missing = await ops(
+      http().patch(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions/${draft.id}/status`),
+    ).send({ status: 'active' });
+    expect(missing.status).toBe(400);
+    expect(missing.body.code).toBe('ABILITY_MISSING');
+
+    // 先登记客户扩展（直接落库），再启用订单
+    await prisma.client.tenantFeatureDefinition.create({
+      data: {
+        tenantId,
+        extensionCode: `${prefix}_customer`,
+        moduleKey: 'customer',
+        name: '客户档案',
+        status: 'ACTIVE',
+        defaultGroup: 'sales',
+        defaultSort: 20,
+      },
+    });
+    const enabled = await ops(
+      http().patch(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions/${draft.id}/status`),
+    ).send({ status: 'active' });
+    expect(enabled.status).toBe(200);
+    expect(enabled.body.status).toBe('active');
+    extensionId = draft.id;
+
+    // 同模块第二个启用中的扩展被拒绝：先落库 DISABLED，再经 API 激活触发 409
+    const duplicate = await prisma.client.tenantFeatureDefinition.create({
+      data: {
+        tenantId,
+        extensionCode: `${prefix}_order_copy`,
+        moduleKey: 'order',
+        name: '销售单副本',
+        status: 'DISABLED',
+        defaultGroup: 'sales',
+        defaultSort: 11,
+      },
+    });
+    const activate = await ops(
+      http().patch(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions/${duplicate.id}/status`),
+    ).send({ status: 'active' });
+    expect(activate.status).toBe(409);
+    expect(activate.body.code).toBe('EXTENSION_MODULE_ACTIVE');
+    await prisma.client.tenantFeatureDefinition.delete({ where: { id: duplicate.id } });
+
+    // TN-00001 的扩展不能被当前租户路径编辑
+    const other = await prisma.client.tenantFeatureDefinition.findFirst({
+      where: { tenantId: 'default', moduleKey: 'order' },
+    });
+    if (other) {
+      const crossTenant = await ops(
+        http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions/${other.id}`),
+      ).send({ name: '越权修改' });
+      expect(crossTenant.status).toBe(404);
+    }
+  });
+
+  it('租户登录：扩展下发已启用模块；未启用模块接口被闸门拒绝', async () => {
     const login = await http().post(`/${API_PREFIX}/auth/login`).send({
       phone: tenantAdminPhone,
       password: tenantAdminPassword,
@@ -175,17 +302,145 @@ describe('平台运营与多租户（契约/集成）', () => {
     });
     expect(login.status).toBe(200);
     tenantToken = login.body.accessToken as string;
+    expect(login.body.extensions).toEqual([
+      expect.objectContaining({ extensionCode, moduleKey: 'order', name: '销售单' }),
+      expect.objectContaining({ moduleKey: 'customer', name: '客户档案' }),
+    ]);
 
     expect((await tenant(http().get(`/${API_PREFIX}/sale-orders`))).status).toBe(200);
-    const customer = await tenant(http().get(`/${API_PREFIX}/customers`));
-    expect(customer.status).toBe(403);
-    expect(customer.body.code).toBe('FEATURE_DISABLED');
+    expect((await tenant(http().get(`/${API_PREFIX}/customers`))).status).toBe(200);
+    const supplier = await tenant(http().get(`/${API_PREFIX}/suppliers`));
+    expect(supplier.status).toBe(403);
+    expect(supplier.body.code).toBe('FEATURE_DISABLED');
 
     const tenantOnOps = await tenant(http().get(`/${API_PREFIX}/ops/tenants`));
     expect(tenantOnOps.status).toBe(401);
   });
 
-  it('改套餐与功能覆盖即时生效；停用租户后旧令牌立即失效', async () => {
+  it('停用扩展后订单接口被模块闸门拒绝，启用后恢复', async () => {
+    const disabled = await ops(
+      http().patch(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions/${extensionId}/status`),
+    ).send({ status: 'disabled' });
+    expect(disabled.status).toBe(200);
+    expect(disabled.body.status).toBe('disabled');
+
+    const blocked = await tenant(http().get(`/${API_PREFIX}/sale-orders`));
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.code).toBe('FEATURE_DISABLED');
+
+    const enabled = await ops(
+      http().patch(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions/${extensionId}/status`),
+    ).send({ status: 'active' });
+    expect(enabled.status).toBe(200);
+    expect((await tenant(http().get(`/${API_PREFIX}/sale-orders`))).status).toBe(200);
+  });
+
+  it('菜单设置可隐藏扩展入口，隐藏不影响接口可用性', async () => {
+    const saved = await ops(
+      http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/nav-settings`),
+    ).send({
+      items: [{ itemKey: extensionCode, groupKey: 'sales', sort: 5, visible: false }],
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.items[0]).toMatchObject({ itemKey: extensionCode, visible: false });
+
+    const hiddenLogin = await http().post(`/${API_PREFIX}/auth/login`).send({
+      phone: tenantAdminPhone,
+      password: tenantAdminPassword,
+      rememberMe: false,
+    });
+    expect(hiddenLogin.status).toBe(200);
+    expect(hiddenLogin.body.extensions).toEqual([
+      expect.objectContaining({ moduleKey: 'customer', name: '客户档案' }),
+    ]);
+    const hiddenToken = hiddenLogin.body.accessToken as string;
+    expect(
+      (await http().get(`/${API_PREFIX}/sale-orders`).set('Authorization', `Bearer ${hiddenToken}`))
+        .status,
+    ).toBe(200);
+
+    await ops(http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/nav-settings`)).send({
+      items: [{ itemKey: extensionCode, groupKey: 'sales', sort: 5, visible: true }],
+    });
+    const shownLogin = await http().post(`/${API_PREFIX}/auth/login`).send({
+      phone: tenantAdminPhone,
+      password: tenantAdminPassword,
+      rememberMe: false,
+    });
+    expect(shownLogin.status).toBe(200);
+    expect(shownLogin.body.extensions).toEqual([
+      expect.objectContaining({ extensionCode, defaultSort: 5 }),
+      expect.objectContaining({ moduleKey: 'customer', defaultSort: 20 }),
+    ]);
+    tenantToken = shownLogin.body.accessToken as string;
+  });
+
+  it('行业包列表：成员由代码注册表反推；包作用域模块拒绝手工登记', async () => {
+    const list = await ops(http().get(`/${API_PREFIX}/ops/packages`));
+    expect(list.status).toBe(200);
+    const wood = (list.body.items as Array<Record<string, unknown>>).find(
+      (item) => item.packageKey === 'wood_packaging',
+    );
+    expect(wood).toMatchObject({ status: 'active', moduleKeys: ['packaging'] });
+
+    // 包装设计已归入行业包：经扩展登记接口一律 400，唯一入口是安装行业包
+    const prefix = tenantCode.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const manual = await ops(
+      http().post(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions`),
+    ).send({
+      name: '包装设计',
+      moduleKey: 'packaging',
+      extensionCode: `${prefix}_packaging`,
+    });
+    expect(manual.status).toBe(400);
+    expect(manual.body.code).toBe('MODULE_NOT_AVAILABLE');
+  });
+
+  it('安装行业包：登记扩展并幂等跳过；非成员模块与停用包被拒', async () => {
+    const install = (body: Record<string, unknown>) =>
+      ops(http().post(`/${API_PREFIX}/ops/tenants/${tenantId}/packages`)).send(body);
+
+    const first = await install({ packageKey: 'wood_packaging' });
+    expect(first.status).toBe(201);
+    expect(first.body.installed).toEqual(['packaging']);
+    expect(first.body.skipped).toEqual([]);
+    expect(first.body.extensions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ moduleKey: 'packaging', status: 'active' }),
+      ]),
+    );
+
+    // 幂等：已有启用中的同模块扩展跳过，不重复登记
+    const again = await install({ packageKey: 'wood_packaging' });
+    expect(again.status).toBe(201);
+    expect(again.body.installed).toEqual([]);
+    expect(again.body.skipped).toEqual(['packaging']);
+
+    // 只允许安装包内成员
+    const notMember = await install({ packageKey: 'wood_packaging', moduleKeys: ['order'] });
+    expect(notMember.status).toBe(400);
+    expect(notMember.body.code).toBe('MODULE_NOT_IN_PACKAGE');
+
+    // 停用只影响新安装；安装接口拒绝停用包，恢复后可用
+    const list = await ops(http().get(`/${API_PREFIX}/ops/packages`));
+    const wood = (list.body.items as Array<{ id: string; packageKey: string }>).find(
+      (item) => item.packageKey === 'wood_packaging',
+    );
+    expect(wood).toBeDefined();
+    const inactive = await ops(
+      http().patch(`/${API_PREFIX}/ops/packages/${wood?.id}/status`),
+    ).send({ status: 'inactive' });
+    expect(inactive.status).toBe(200);
+    expect(inactive.body.status).toBe('inactive');
+    const blocked = await install({ packageKey: 'wood_packaging' });
+    expect(blocked.status).toBe(400);
+    expect(blocked.body.code).toBe('PACKAGE_INACTIVE');
+    await ops(http().patch(`/${API_PREFIX}/ops/packages/${wood?.id}/status`)).send({
+      status: 'active',
+    });
+  });
+
+  it('改套餐即时生效且不影响业务模块；包装设计过渡期仍走功能门；停用租户后旧令牌立即失效', async () => {
     const plans = await ops(http().get(`/${API_PREFIX}/ops/plans`));
     const standard = (plans.body.items as Array<{ id: string; name: string }>).find(
       (item) => item.name === '标准版',
@@ -195,18 +450,9 @@ describe('平台运营与多租户（契约/集成）', () => {
       planId: standard?.id,
     });
     expect(changed.status).toBe(200);
-    expect(changed.body.added).toContain('customer');
-    expect((await tenant(http().get(`/${API_PREFIX}/customers`))).status).toBe(200);
-
-    // 关闭订单功能：立即返回 FEATURE_DISABLED
-    const features = await ops(http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/features`)).send({
-      overrides: [{ featureCode: 'order', enabled: false }],
-    });
-    expect(features.status).toBe(200);
-    expect(features.body.effectiveFeatures).not.toContain('order');
-    const blocked = await tenant(http().get(`/${API_PREFIX}/sale-orders`));
-    expect(blocked.status).toBe(403);
-    expect(blocked.body.code).toBe('FEATURE_DISABLED');
+    expect(changed.body.planId).toBe(standard?.id);
+    // 业务模块不受套餐影响：扩展仍是唯一启用源
+    expect((await tenant(http().get(`/${API_PREFIX}/sale-orders`))).status).toBe(200);
 
     // 停用：epoch + 1，旧访问令牌立即被拒；停用期间登录统一失败提示
     const suspended = await ops(
@@ -215,7 +461,7 @@ describe('平台运营与多租户（契约/集成）', () => {
     expect(suspended.status).toBe(200);
     expect(suspended.body.status).toBe('suspended');
 
-    const stale = await tenant(http().get(`/${API_PREFIX}/customers`));
+    const stale = await tenant(http().get(`/${API_PREFIX}/sale-orders`));
     expect(stale.status).toBe(401);
     expect(stale.body.code).toBe('TENANT_SUSPENDED');
 
@@ -231,7 +477,7 @@ describe('平台运营与多租户（契约/集成）', () => {
     await ops(http().patch(`/${API_PREFIX}/ops/tenants/${tenantId}/status`)).send({
       status: 'active',
     });
-    expect((await tenant(http().get(`/${API_PREFIX}/customers`))).status).toBe(401);
+    expect((await tenant(http().get(`/${API_PREFIX}/sale-orders`))).status).toBe(401);
   });
 
   it('平台审计记录租户开通与启停，且可按目标租户筛选', async () => {

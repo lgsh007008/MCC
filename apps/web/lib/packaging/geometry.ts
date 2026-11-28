@@ -14,6 +14,17 @@ import { dividerParamsOf, frameParamsOf, type UnitDraft } from './document';
 // 单元几何分发（design/包装设计.md §4.1）：工作台与方案库缩略图共用，
 // 保证缩略图、2D / 3D、BOM 消费同一份派生结果。
 export function buildGeometryForUnit(unit: UnitDraft): PalletGeometry {
+  const geometry = buildRawGeometryForUnit(unit);
+  return {
+    ...geometry,
+    pieces: geometry.pieces.map((piece) => ({
+      ...piece,
+      materialCode: unit.parts[piece.componentIndex]?.materialCode,
+    })),
+  };
+}
+
+function buildRawGeometryForUnit(unit: UnitDraft): PalletGeometry {
   const components = unit.parts;
   if (unit.unitType === 'DUNNAGE') {
     return buildDunnageGeometry(

@@ -94,6 +94,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ops/tenants/{tenantId}/extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 租户扩展列表（含停用 / 归档） */
+        get: operations["TenantController_extensions"];
+        put?: never;
+        /** 登记租户扩展（模块需在代码注册表中） */
+        post: operations["TenantController_createExtension"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/tenants/{tenantId}/extension-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前租户可登记的模块（按可用性过滤，供登记弹窗） */
+        get: operations["TenantController_extensionModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/tenants/{tenantId}/extensions/{extensionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["TenantController_updateExtension"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/tenants/{tenantId}/extensions/{extensionId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["TenantController_setExtensionStatus"];
+        trace?: never;
+    };
+    "/api/v1/ops/tenants/{tenantId}/nav-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 租户菜单设置（只含扩展项覆盖） */
+        get: operations["TenantController_navSettings"];
+        put: operations["TenantController_putNavSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/tenants/{tenantId}/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 为租户安装行业包：按包内模块登记扩展，已有启用中的同模块跳过 */
+        post: operations["TenantController_installPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ops/tenants/{id}/status": {
         parameters: {
             query?: never;
@@ -197,6 +298,58 @@ export interface paths {
         patch: operations["PlanController_setStatus"];
         trace?: never;
     };
+    "/api/v1/ops/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 行业包列表（含代码注册表反推的成员模块） */
+        get: operations["PackageController_list"];
+        put?: never;
+        /** 新建行业包（包标识须已在代码注册表中声明成员模块） */
+        post: operations["PackageController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/packages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 更新行业包名称与备注（成员只读） */
+        put: operations["PackageController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/packages/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 停用 / 启用行业包；停用只影响新安装，已安装扩展不变 */
+        patch: operations["PackageController_setStatus"];
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -225,6 +378,23 @@ export interface paths {
         put?: never;
         /** 自助注册：创建标准版租户 + 首管理员并自动登录 */
         post: operations["AuthController_register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/registration-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 自助注册可选行业包（启用且含成员模块） */
+        get: operations["AuthController_registrationPackages"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1442,7 +1612,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 包装方案列表：关键字 / 单元类型 / 状态筛选 + 分页 */
+        /** 包装方案列表：关键字 / 单元类型筛选 + 分页 */
         get: operations["PackagingController_list"];
         put?: never;
         /** 新建包装方案（PD 编号自动生成） */
@@ -1489,40 +1659,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/packaging/projects/{id}/issue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 发布包装方案（生成不可变版本，锁定设计数据） */
-        post: operations["PackagingController_issue"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/packaging/projects/{id}/next-revision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 已发布方案新建下一版本（回到草稿，保留历史快照） */
-        post: operations["PackagingController_nextRevision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/packaging/projects/{id}/print-events": {
         parameters: {
             query?: never;
@@ -1551,40 +1687,6 @@ export interface paths {
         put?: never;
         /** 记录包装方案导出审计（无业务副作用） */
         post: operations["PackagingController_recordExport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/packaging/projects/{id}/revisions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 包装方案版本列表 */
-        get: operations["PackagingController_revisions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/packaging/projects/{id}/revisions/{revisionNo}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 包装方案版本快照 */
-        get: operations["PackagingController_revision"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1745,10 +1847,85 @@ export interface components {
             /** @description 只含与套餐不同的覆盖项 */
             overrides: components["schemas"]["TenantFeatureOverrideDto"][];
         };
+        TenantExtensionDto: {
+            id: string;
+            extensionCode: string;
+            moduleKey: string;
+            name: string;
+            /** @enum {string} */
+            status: "active" | "disabled" | "archived";
+            defaultGroup: string;
+            defaultSort: number;
+            note: string;
+        };
+        TenantExtensionListDto: {
+            items: components["schemas"]["TenantExtensionDto"][];
+        };
+        TenantExtensionModuleDto: {
+            moduleKey: string;
+            name: string;
+            defaultGroup: string;
+            defaultSort: number;
+        };
+        TenantExtensionModuleListDto: {
+            items: components["schemas"]["TenantExtensionModuleDto"][];
+        };
+        TenantExtensionCreateBodyDto: {
+            name: string;
+            /** @description 代码模块标识：order / customer / purchase / supplier / production / finance */
+            moduleKey: string;
+            /** @description 租户内唯一标识，如 tn00001_order */
+            extensionCode: string;
+            /** @default  */
+            defaultGroup: string;
+            /** @default 0 */
+            defaultSort: number;
+            /** @default  */
+            note: string;
+        };
+        TenantExtensionUpdateBodyDto: {
+            name: string;
+            /** @default  */
+            defaultGroup: string;
+            /** @default 0 */
+            defaultSort: number;
+            /** @default  */
+            note: string;
+        };
+        TenantExtensionStatusBodyDto: {
+            /** @enum {string} */
+            status: "active" | "disabled" | "archived";
+        };
+        TenantNavSettingDto: {
+            itemKey: string;
+            groupKey: string;
+            sort: number;
+            visible: boolean;
+        };
+        TenantNavSettingsDto: {
+            items: components["schemas"]["TenantNavSettingDto"][];
+        };
+        TenantNavSettingsBodyDto: {
+            items: components["schemas"]["TenantNavSettingDto"][];
+        };
+        TenantPackageInstallBodyDto: {
+            packageKey: string;
+            /** @description 只安装包内部分模块（须都是包成员）；缺省安装全部成员 */
+            moduleKeys?: string[];
+        };
+        TenantPackageInstallResultDto: {
+            packageKey: string;
+            /** @description 本次新登记为启用的模块 */
+            installed: string[];
+            /** @description 已有启用中的扩展而跳过的模块 */
+            skipped: string[];
+            /** @description 安装后该租户的全部扩展 */
+            extensions: components["schemas"]["TenantExtensionDto"][];
+        };
         TenantCreateBodyDto: {
             /**
              * @description 租户名称
-             * @example 万木
+             * @example 万木客
              */
             name: string;
             /** @description 套餐 id */
@@ -1839,6 +2016,39 @@ export interface components {
              */
             status: "active" | "inactive";
         };
+        PackageDto: {
+            id: string;
+            /** @description 包标识，与代码 availability.packageKey 对齐 */
+            packageKey: string;
+            name: string;
+            /** @enum {string} */
+            status: "active" | "inactive";
+            /** @description 成员模块（代码注册表反推，只读） */
+            moduleKeys: string[];
+            note: string;
+            /** @description 创建时间（ISO） */
+            createdAt: string;
+        };
+        PackageListDto: {
+            total: number;
+            items: components["schemas"]["PackageDto"][];
+        };
+        PackageCreateBodyDto: {
+            /** @description 包标识，须与代码注册表中的包作用域模块一致（当前仅 wood_packaging） */
+            packageKey: string;
+            name: string;
+            /** @default  */
+            note: string;
+        };
+        PackageUpdateBodyDto: {
+            name: string;
+            /** @default  */
+            note: string;
+        };
+        PackageStatusBodyDto: {
+            /** @enum {string} */
+            status: "active" | "inactive";
+        };
         LoginBodyDto: {
             /**
              * @description 手机号（唯一登录标识）
@@ -1877,13 +2087,15 @@ export interface components {
             permissions: string[];
             /** @description 租户有效功能（菜单按 feature ∩ scope 裁剪） */
             features: string[];
+            /** @description 当前租户启用的扩展模块（租户扩展试点，菜单据此追加入口） */
+            extensions: components["schemas"]["TenantExtensionDto"][];
             /** @description 首次登录 / 重置密码后为 true，必须先改密 */
             mustChangePassword: boolean;
         };
         RegisterBodyDto: {
             /**
              * @description 企业名称
-             * @example 万木
+             * @example 万木客
              */
             companyName: string;
             /**
@@ -1902,10 +2114,22 @@ export interface components {
              */
             password: string;
             /**
+             * @description 所属行业包标识（design/行业包.md）：注册成功后安装；缺省只开通内核
+             * @example wood_packaging
+             */
+            packageKey?: string;
+            /**
              * @description 记住登录：注册默认 true，刷新令牌 30 天
              * @default true
              */
             rememberMe: boolean;
+        };
+        RegistrationPackageDto: {
+            packageKey: string;
+            name: string;
+        };
+        RegistrationPackageListDto: {
+            items: components["schemas"]["RegistrationPackageDto"][];
         };
         RefreshRequestDto: {
             /** @description 无 Cookie 客户端经请求体传递刷新令牌；web 走 Cookie 时无需此字段 */
@@ -1920,6 +2144,8 @@ export interface components {
             permissions: string[];
             /** @description 租户有效功能（刷新后重新下发，菜单据此裁剪） */
             features: string[];
+            /** @description 当前租户启用的扩展模块（刷新后重新下发，菜单据此追加入口） */
+            extensions: components["schemas"]["TenantExtensionDto"][];
             /** @description 待改密标志：为 true 时前端进入强制改密 */
             mustChangePassword: boolean;
         };
@@ -3574,8 +3800,6 @@ export interface components {
             totalVolumeM3: string;
             /** @description 估算重量（kg） */
             totalWeightKg: string;
-            /** @description 状态 */
-            status: string;
             /** @description 更新时间（ISO） */
             updatedAt: string;
         };
@@ -3595,10 +3819,6 @@ export interface components {
             customerName: string;
             /** @description 使用范围 */
             destination: string;
-            /** @description 状态：DRAFT / ISSUED / ARCHIVED */
-            status: string;
-            /** @description 当前版本号 */
-            currentRevision: number;
             /** @description 净体积（m³，5 位小数） */
             totalVolumeM3: string;
             /** @description 估算重量（kg，1 位小数） */
@@ -3725,28 +3945,6 @@ export interface components {
             /** @description 单元列表（1..n） */
             units: components["schemas"]["PackagingUnitBodyDto"][];
         };
-        PackagingRevisionDto: {
-            /** @description 版本号 */
-            revisionNo: number;
-            /** @description 发布时间（ISO） */
-            issuedAt: string;
-            /** @description 发布人 */
-            issuedBy: string;
-            /** @description 备注 */
-            note: string;
-            /** @description 净体积（m³） */
-            totalVolumeM3: string;
-            /** @description 估算重量（kg） */
-            totalWeightKg: string;
-            /** @description 材料费（元） */
-            materialCost: string;
-            /** @description 加工费（元） */
-            processingCost: string;
-        };
-        PackagingPrintEventBodyDto: {
-            /** @description 打印的版本号；当前版本不传 */
-            revisionNo?: number | null;
-        };
         PackagingOutputEventDto: {
             /** @description 方案 id */
             id: string;
@@ -3764,37 +3962,8 @@ export interface components {
              * @enum {string}
              */
             view?: "top" | "front" | "side" | "iso";
-            /** @description 导出的版本号；当前版本不传 */
-            revisionNo?: number | null;
             /** @description 单元图号，如 PD-00001-U01 */
             unitCode?: string;
-        };
-        PackagingRevisionListDto: {
-            /** @description 总数 */
-            total: number;
-            items: components["schemas"]["PackagingRevisionDto"][];
-        };
-        PackagingRevisionDetailDto: {
-            /** @description 版本号 */
-            revisionNo: number;
-            /** @description 发布时间（ISO） */
-            issuedAt: string;
-            /** @description 发布人 */
-            issuedBy: string;
-            /** @description 备注 */
-            note: string;
-            /** @description 净体积（m³） */
-            totalVolumeM3: string;
-            /** @description 估算重量（kg） */
-            totalWeightKg: string;
-            /** @description 材料费（元） */
-            materialCost: string;
-            /** @description 加工费（元） */
-            processingCost: string;
-            /** @description 版本快照 */
-            snapshot: {
-                [key: string]: unknown;
-            };
         };
         PackagingTemplateDto: {
             /** @description 模板 code */
@@ -4028,6 +4197,196 @@ export interface operations {
             };
         };
     };
+    TenantController_extensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantExtensionListDto"];
+                };
+            };
+        };
+    };
+    TenantController_createExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantExtensionCreateBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantExtensionDto"];
+                };
+            };
+        };
+    };
+    TenantController_extensionModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantExtensionModuleListDto"];
+                };
+            };
+        };
+    };
+    TenantController_updateExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+                extensionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantExtensionUpdateBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantExtensionDto"];
+                };
+            };
+        };
+    };
+    TenantController_setExtensionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+                extensionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantExtensionStatusBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantExtensionDto"];
+                };
+            };
+        };
+    };
+    TenantController_navSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantNavSettingsDto"];
+                };
+            };
+        };
+    };
+    TenantController_putNavSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantNavSettingsBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantNavSettingsDto"];
+                };
+            };
+        };
+    };
+    TenantController_installPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantPackageInstallBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantPackageInstallResultDto"];
+                };
+            };
+        };
+    };
     TenantController_setStatus: {
         parameters: {
             query?: never;
@@ -4195,6 +4554,98 @@ export interface operations {
             };
         };
     };
+    PackageController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageListDto"];
+                };
+            };
+        };
+    };
+    PackageController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageCreateBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDto"];
+                };
+            };
+        };
+    };
+    PackageController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageUpdateBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDto"];
+                };
+            };
+        };
+    };
+    PackageController_setStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageStatusBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageDto"];
+                };
+            };
+        };
+    };
     AuthController_login: {
         parameters: {
             query?: never;
@@ -4237,6 +4688,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoginResponseDto"];
+                };
+            };
+        };
+    };
+    AuthController_registrationPackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationPackageListDto"];
                 };
             };
         };
@@ -6574,8 +7044,6 @@ export interface operations {
                 pageSize?: number;
                 /** @description 页码，默认 1 */
                 page?: number;
-                /** @description 状态 */
-                status?: "DRAFT" | "ISSUED" | "ARCHIVED";
                 /** @description 单元类型 */
                 unitType?: "PALLET" | "CRATE" | "SKID" | "FRAME" | "DIVIDER" | "DUNNAGE" | "STEEL_STRAP";
                 /** @description 方案名称 / 编号 / 客户名称模糊 */
@@ -6707,48 +7175,6 @@ export interface operations {
             };
         };
     };
-    PackagingController_issue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PackagingRevisionDto"];
-                };
-            };
-        };
-    };
-    PackagingController_nextRevision: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PackagingProjectDto"];
-                };
-            };
-        };
-    };
     PackagingController_recordPrint: {
         parameters: {
             query?: never;
@@ -6758,11 +7184,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PackagingPrintEventBodyDto"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -6795,49 +7217,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackagingOutputEventDto"];
-                };
-            };
-        };
-    };
-    PackagingController_revisions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PackagingRevisionListDto"];
-                };
-            };
-        };
-    };
-    PackagingController_revision: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                revisionNo: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PackagingRevisionDetailDto"];
                 };
             };
         };

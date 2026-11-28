@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { PalletBom, PalletIssue, PartSourceInfo } from '@mcc/shared';
+import type { PalletBom, PalletIssue } from '@mcc/shared';
 import {
   Table,
   TableBody,
@@ -13,18 +13,18 @@ import {
 
 interface PalletBomSummaryProps {
   bom: PalletBom;
-  partSources?: PartSourceInfo[];
+  productionQuantity?: number;
   issues: PalletIssue[];
   showIssues?: boolean;
   showMetrics?: boolean;
   dense?: boolean;
 }
 
-// BOM 汇总（design/包装设计.md §9.2）：底栏与其他明细 tab 共用工作台紧凑表
+// BOM 汇总（design/包装设计.md §9.2）：右栏「料单」页与报告页共用工作台紧凑表
 // （表头 12 / 34，单元格 13，行高 36）；报告页等非 dense 场景保持默认表。
 export function BomSummary({
   bom,
-  partSources,
+  productionQuantity = 1,
   issues,
   showIssues = true,
   showMetrics = true,
@@ -62,33 +62,29 @@ export function BomSummary({
           <TableRow>
             <TableHead>构件</TableHead>
             <TableHead>材料</TableHead>
+            <TableHead className="text-right">净用量</TableHead>
             <TableHead className="text-right">净体积</TableHead>
             <TableHead className="text-right">采购体积</TableHead>
             <TableHead className="text-right">重量</TableHead>
             <TableHead className="text-right">材料费</TableHead>
+            <TableHead>来源 / 依据</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {bom.items.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={6} className="text-center text-muted-foreground">
+              <TableCell colSpan={8} className="text-center text-muted-foreground">
                 暂无构件
               </TableCell>
             </TableRow>
           ) : (
             bom.items.map((item) => (
               <TableRow key={`${item.componentIndex}-${item.name}`}>
-                <TableCell>
-                  <span className="inline-flex items-center gap-1.5">
-                    {item.name}
-                    {partSources?.[item.componentIndex]?.source === 'manual' ? (
-                      <span className="rounded bg-warning-bg px-1.5 py-0.5 text-wb-meta text-warning">
-                        手动
-                      </span>
-                    ) : null}
-                  </span>
-                </TableCell>
+                <TableCell>{item.name}</TableCell>
                 <TableCell>{item.materialName}</TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {item.usageNet.toFixed(2)} {item.usageUnit}
+                </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {item.netVolumeM3.toFixed(5)}
                 </TableCell>
@@ -101,11 +97,43 @@ export function BomSummary({
                 <TableCell className="text-right tabular-nums">
                   ¥{item.materialCost.toFixed(2)}
                 </TableCell>
+                <TableCell className="whitespace-nowrap">
+                  <span
+                    className={
+                      item.sourceText === '手动'
+                        ? 'rounded bg-warning-bg px-1.5 py-0.5 text-wb-meta text-warning'
+                        : 'text-wb-meta text-muted-foreground'
+                    }
+                    title={item.basisText}
+                  >
+                    {item.sourceText}
+                  </span>
+                  <span className="ml-2 text-wb-meta text-muted-foreground">{item.basisText}</span>
+                </TableCell>
               </TableRow>
             ))
           )}
         </TableBody>
       </Table>
+      {productionQuantity > 1 ? (
+        <div className="rounded-lg border border-border bg-muted/20 px-3 py-2 text-wb-meta text-muted-foreground">
+          制作合计（{productionQuantity} 件）：净体积{' '}
+          {(bom.netVolumeM3 * productionQuantity).toFixed(5)} m³ · 重量{' '}
+          {(bom.weightKg * productionQuantity).toFixed(1)} kg · 材料 + 加工 ¥
+          {((bom.materialCost + bom.processCost) * productionQuantity).toFixed(2)}
+        </div>
+      ) : null}
+      {bom.byMaterialKind.length > 0 ? (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg border border-border bg-muted/20 px-3 py-2 text-wb-meta text-muted-foreground">
+          <span className="font-semibold text-foreground">材料类型汇总</span>
+          {bom.byMaterialKind.map((group) => (
+            <span key={group.kind}>
+              {group.label} {group.usageNet.toFixed(2)} {group.usageUnit}
+              <span className="ml-1 text-foreground/50">/ ¥{group.materialCost.toFixed(2)}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
       {showIssues ? (
         issues.length ? (
           <div className="grid gap-1 rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-xs text-warning">

@@ -37,9 +37,6 @@ import type {
   PackagingProjectDto,
   PackagingProjectListItemDto,
   PackagingProjectListDto,
-  PackagingRevisionDetailDto,
-  PackagingRevisionDto,
-  PackagingRevisionListDto,
   PackagingTemplateDto,
   PackagingUnitDto,
 } from './dto/packaging.dto.js';
@@ -178,8 +175,6 @@ const toProjectDto = (row: ProjectWithUnits): PackagingProjectDto => ({
   name: row.name,
   customerName: row.customerName,
   destination: row.destination === 'EXPORT' ? 'export' : 'domestic',
-  status: String(row.status),
-  currentRevision: row.currentRevision,
   totalVolumeM3: row.totalVolumeM3.toFixed(5),
   totalWeightKg: row.totalWeightKg.toFixed(1),
   materialCost: row.materialCost.toFixed(2),
@@ -208,30 +203,9 @@ const toListDto = (row: ProjectListRow): PackagingProjectListItemDto => {
     totalHeightMm: first?.totalHeightMm ?? 0,
     totalVolumeM3: row.totalVolumeM3.toFixed(5),
     totalWeightKg: row.totalWeightKg.toFixed(1),
-    status: String(row.status),
     updatedAt: iso(row.updatedAt),
   };
 };
-
-const toRevisionDto = (row: {
-  revisionNo: number;
-  issuedAt: Date;
-  issuedBy: string;
-  note: string;
-  totalVolumeM3: Prisma.Decimal;
-  totalWeightKg: Prisma.Decimal;
-  materialCost: Prisma.Decimal;
-  processingCost: Prisma.Decimal;
-}): PackagingRevisionDto => ({
-  revisionNo: row.revisionNo,
-  issuedAt: iso(row.issuedAt),
-  issuedBy: row.issuedBy,
-  note: row.note,
-  totalVolumeM3: row.totalVolumeM3.toFixed(5),
-  totalWeightKg: row.totalWeightKg.toFixed(1),
-  materialCost: row.materialCost.toFixed(2),
-  processingCost: row.processingCost.toFixed(2),
-});
 
 interface UnitCalc {
   totalHeightMm: number;
@@ -267,9 +241,6 @@ export class PackagingService {
         { name: { contains: query.keyword } },
         { customerName: { contains: query.keyword } },
       ];
-    }
-    if (query.status) {
-      where.status = query.status;
     }
     if (query.unitType) {
       where.units = { some: { unitType: query.unitType } };
@@ -444,13 +415,10 @@ export class PackagingService {
   async update(id: string, input: PackagingProjectInput): Promise<PackagingProjectDto> {
     const existing = await this.prisma.client.packagingProject.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, status: true },
+      select: { id: true },
     });
     if (!existing) {
       throw problem(404, 'PACKAGING_NOT_FOUND', '包装方案不存在');
-    }
-    if (existing.status === 'ISSUED') {
-      throw problem(409, 'PACKAGING_REVISION_LOCKED', '方案已发布，请新建下一版本后再修改');
     }
 
     const materials = await this.ensureMaterials();
@@ -579,93 +547,6 @@ export class PackagingService {
       })),
     };
     return this.create(input);
-  }
-
-  async nextRevision(id: string): Promise<PackagingProjectDto> {
-    const existing = await this.prisma.client.packagingProject.findFirst({
-      where: { id, deletedAt: null },
-      select: { id: true, status: true },
-    });
-    if (!existing) {
-      throw problem(404, 'PACKAGING_NOT_FOUND', '包装方案不存在');
-    }
-    if (existing.status !== 'ISSUED') {
-      throw problem(409, 'PACKAGING_REVISION_LOCKED', '只有已发布方案可以新建下一版本');
-    }
-    await this.prisma.client.packagingProject.updateMany({
-      where: { id, deletedAt: null },
-      data: { status: 'DRAFT' },
-    });
-    return this.detail(id);
-  }
-
-  async issue(id: string, issuedBy: string, note = ''): Promise<PackagingRevisionDto> {
-    const project = await this.detail(id);
-    if (project.status === 'ISSUED') {
-      throw problem(409, 'PACKAGING_REVISION_LOCKED', '方案已发布，请新建下一版本后再发布');
-    }
-    const revisionNo = project.currentRevision + 1;
-    const snapshot = {
-      project: {
-        code: project.code,
-        name: project.name,
-        customerName: project.customerName,
-        destination: project.destination,
-        note: project.note,
-      },
-      units: project.units,
-      totals: {
-        totalVolumeM3: project.totalVolumeM3,
-        totalWeightKg: project.totalWeightKg,
-        materialCost: project.materialCost,
-        processingCost: project.processingCost,
-      },
-      issuedAt: new Date().toISOString(),
-      issuedBy,
-    };
-    const row = await this.prisma.client.$transaction(async (tx) => {
-      const revision = await tx.packagingRevision.create({
-        data: {
-          tenantId: currentTenantId(),
-          projectId: id,
-          revisionNo,
-          snapshot: snapshot as unknown as Prisma.InputJsonValue,
-          note,
-          issuedBy,
-          totalVolumeM3: project.totalVolumeM3,
-          totalWeightKg: project.totalWeightKg,
-          materialCost: project.materialCost,
-          processingCost: project.processingCost,
-        },
-      });
-      await tx.packagingProject.updateMany({
-        where: { id, deletedAt: null },
-        data: { status: 'ISSUED', currentRevision: revisionNo },
-      });
-      return revision;
-    });
-    return toRevisionDto(row);
-  }
-
-  async listRevisions(id: string): Promise<PackagingRevisionListDto> {
-    const rows = await this.prisma.client.packagingRevision.findMany({
-      where: { projectId: id },
-      orderBy: { revisionNo: 'desc' },
-    });
-    return { total: rows.length, items: rows.map(toRevisionDto) };
-  }
-
-  async revisionDetail(id: string, revisionNo: number): Promise<PackagingRevisionDetailDto> {
-    const row = await this.prisma.client.packagingRevision.findFirst({
-      where: { projectId: id, revisionNo },
-    });
-    if (!row) {
-      throw problem(404, 'PACKAGING_NOT_FOUND', '版本不存在');
-    }
-    return {
-      ...toRevisionDto(row),
-      snapshot: (row.snapshot ?? {}) as Record<string, unknown>,
-    };
   }
 
   private calcUnit(unit: PackagingUnitInput, materials: MaterialRow[]): UnitCalc {

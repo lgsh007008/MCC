@@ -67,6 +67,58 @@ export const noModuleInternals = {
   },
 };
 
+// 内核不得引用业务模块（ADR-017 / 技术方案 §4.2 第 5 条）：
+// 平台内核只提供登录、租户、账号、审计等横切能力，业务模块由扩展注册表挂载。
+// 内核一旦 import 业务模块，模块就无法单独交付、复用与抽包；这类耦合不会引发编译错误，
+// 只能靠本规则在 CI 拦住。
+const KERNEL_MODULES = new Set(['auth', 'tenant', 'audit']);
+const BUSINESS_MODULES = new Set([
+  'order',
+  'customer',
+  'purchase',
+  'supplier',
+  'production',
+  'finance',
+  'packaging',
+]);
+
+export const noKernelToBusiness = {
+  meta: {
+    type: 'problem',
+    messages: {
+      forbidden:
+        '内核边界（ADR-017 / 技术方案 §4.2）：平台内核（auth / tenant / audit）禁止 import 业务模块（order / customer / purchase / supplier / production / finance / packaging）',
+    },
+    schema: [],
+  },
+  create(context) {
+    const fromFile = context.filename ?? context.getFilename();
+    if (fromFile.replaceAll('\\', '/').includes('/test/')) {
+      return {};
+    }
+    const fromModule = moduleOf(fromFile);
+    if (!fromModule || !KERNEL_MODULES.has(fromModule)) {
+      return {};
+    }
+
+    return {
+      ImportDeclaration(node) {
+        const source = String(node.source.value ?? '');
+        if (!source.startsWith('.')) {
+          return;
+        }
+        const targetModule = moduleOf(resolveTsCandidate(fromFile, source));
+        if (targetModule && BUSINESS_MODULES.has(targetModule)) {
+          context.report({ node, messageId: 'forbidden' });
+        }
+      },
+    };
+  },
+};
+
 export const mccBoundariesPlugin = {
-  rules: { 'no-module-internals': noModuleInternals },
+  rules: {
+    'no-module-internals': noModuleInternals,
+    'no-kernel-to-business': noKernelToBusiness,
+  },
 };

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { PrinterIcon } from 'lucide-react';
 import {
@@ -35,23 +35,6 @@ import { api } from '@/lib/api';
 
 type PackagingProjectDto = ApiSchemas['PackagingProjectDto'];
 type PackagingMaterialDto = ApiSchemas['PackagingMaterialDto'];
-
-interface RevisionSnapshot {
-  project?: {
-    code?: string;
-    name?: string;
-    customerName?: string;
-    destination?: string;
-    note?: string;
-  };
-  units?: PackagingProjectDto['units'];
-}
-
-const STATUS_LABELS: Record<string, string> = {
-  DRAFT: '草稿',
-  ISSUED: '已发布',
-  ARCHIVED: '已归档',
-};
 
 const toComponents = (
   items: PackagingProjectDto['units'][number]['parts'],
@@ -109,33 +92,14 @@ const unitTypeLabel = (value: string): string =>
 export default function PackagingReportPage(): React.ReactElement {
   const params = useParams<{ id: string }>();
   const id = params.id;
-  const searchParams = useSearchParams();
-  const revisionParam = Number(searchParams.get('revision') ?? '');
-  const revisionNo =
-    Number.isInteger(revisionParam) && revisionParam > 0 ? revisionParam : null;
   const projectQuery = useQuery({
     queryKey: ['packaging-project', id],
-    enabled: revisionNo === null,
     queryFn: async (): Promise<PackagingProjectDto> => {
       const { data, response } = await api.GET('/api/v1/packaging/projects/{id}', {
         params: { path: { id } },
       });
       if (!response.ok || !data) {
         throw new Error('包装方案加载失败');
-      }
-      return data;
-    },
-  });
-  const revisionQuery = useQuery({
-    queryKey: ['packaging-revision-report', id, revisionNo],
-    enabled: revisionNo !== null,
-    queryFn: async (): Promise<ApiSchemas['PackagingRevisionDetailDto']> => {
-      const { data, response } = await api.GET(
-        '/api/v1/packaging/projects/{id}/revisions/{revisionNo}',
-        { params: { path: { id, revisionNo: revisionNo! } } },
-      );
-      if (!response.ok || !data) {
-        throw new Error('版本快照加载失败');
       }
       return data;
     },
@@ -154,28 +118,7 @@ export default function PackagingReportPage(): React.ReactElement {
   usePageCrumb([{ title: '打印报告' }]);
 
   const report = React.useMemo(() => {
-    const revision = revisionQuery.data;
-    const snapshot = (revision?.snapshot ?? {}) as RevisionSnapshot;
-    const project =
-      revisionNo !== null && revision
-        ? ({
-            id,
-            code: snapshot.project?.code ?? 'PD-历史版本',
-            name: snapshot.project?.name ?? '历史版本',
-            customerName: snapshot.project?.customerName ?? '',
-            destination: snapshot.project?.destination ?? 'export',
-            note: snapshot.project?.note ?? '',
-            status: 'ISSUED',
-            currentRevision: revisionNo,
-            totalVolumeM3: revision.totalVolumeM3,
-            totalWeightKg: revision.totalWeightKg,
-            materialCost: revision.materialCost,
-            processingCost: revision.processingCost,
-            createdAt: '',
-            updatedAt: '',
-            units: snapshot.units ?? [],
-          } satisfies PackagingProjectDto)
-        : projectQuery.data;
+    const project = projectQuery.data;
     if (!project) return null;
     const materials = toMaterials(materialsQuery.data);
     const units = project.units.map((unit, index) => {
@@ -255,6 +198,10 @@ export default function PackagingReportPage(): React.ReactElement {
                 components,
               );
       const bom = calcPalletBom(components, materials);
+      const productionQuantity = Math.max(
+        1,
+        Math.round(numberParam(unit.params?.productionQuantity, 1)),
+      );
       const issues =
         unit.unitType === 'DUNNAGE'
           ? validateDunnageStructure(components, {
@@ -280,7 +227,6 @@ export default function PackagingReportPage(): React.ReactElement {
         projectCode: project.code,
         projectName: project.name,
         customerName: project.customerName,
-        revision: project.currentRevision,
         unitName: unit.name,
         unitType: toDrawingUnitType(unit.unitType),
         drawingNo: `${project.code}-U${String(index + 1).padStart(2, '0')}-01`,
@@ -296,12 +242,12 @@ export default function PackagingReportPage(): React.ReactElement {
         innerWidthMm: numberParam(unit.params?.innerWidthMm, unit.widthMm),
         issues,
       });
-      return { unit, components, geometry, bom, issues, conclusion, sheet, index };
+      return { unit, components, geometry, bom, issues, conclusion, sheet, index, productionQuantity };
     });
     return { project, units, materials };
-  }, [projectQuery.data, revisionQuery.data, revisionNo, id, materialsQuery.data]);
+  }, [projectQuery.data, materialsQuery.data]);
 
-  if (projectQuery.isLoading || revisionQuery.isLoading || materialsQuery.isLoading) {
+  if (projectQuery.isLoading || materialsQuery.isLoading) {
     return <div className="p-6 text-sm text-muted-foreground">正在生成报告…</div>;
   }
   if (!report) {
@@ -314,7 +260,6 @@ export default function PackagingReportPage(): React.ReactElement {
     void api
       .POST('/api/v1/packaging/projects/{id}/print-events', {
         params: { path: { id: project.id } },
-        body: { revisionNo },
       })
       .catch(() => undefined);
   };
@@ -340,23 +285,11 @@ export default function PackagingReportPage(): React.ReactElement {
           </div>
         </div>
 
-        {revisionNo !== null ? (
-          <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 print:hidden">
-            正在查看历史快照 R{String(revisionNo).padStart(2, '0')}，只读；不读取当前编辑数据。
-            <Link
-              href={`/admin/packaging-design/${id}/report`}
-              className="ml-2 font-medium underline underline-offset-2"
-            >
-              返回当前版本
-            </Link>
-          </div>
-        ) : null}
-
         <article className="break-inside-avoid bg-white p-6 text-black shadow-sm print:break-after-page print:p-0 print:shadow-none">
           <header className="border-b border-neutral-300 pb-4">
             <div className="flex items-end justify-between">
               <div>
-                <div className="text-xs tracking-[0.3em] text-neutral-500">MEIHAO WOOD</div>
+                <div className="text-xs tracking-[0.3em] text-neutral-500">WANMUKE</div>
                 <h1 className="mt-1 text-2xl font-semibold">包装方案结构图与木材料单</h1>
               </div>
               <div className="text-right text-xs text-neutral-500">
@@ -371,8 +304,6 @@ export default function PackagingReportPage(): React.ReactElement {
               ['方案名称', project.name],
               ['客户名称', project.customerName || '—'],
               ['使用范围', project.destination === 'export' ? '出口' : '内销'],
-              ['状态', STATUS_LABELS[project.status] ?? project.status],
-              ['版本', project.currentRevision > 0 ? `R${String(project.currentRevision).padStart(2, '0')}` : '未发布'],
               ['单元数', `${units.length} 个`],
               ['净体积', `${project.totalVolumeM3} m³`],
               ['估算重量', `${project.totalWeightKg} kg`],
@@ -418,8 +349,29 @@ export default function PackagingReportPage(): React.ReactElement {
                   外形 {item.geometry.L}×{item.geometry.W}×{item.geometry.H} mm
                 </div>
                 <div>图号 {item.sheet.drawingNo}</div>
+                <div>制作数量 {item.productionQuantity} 件</div>
               </div>
             </header>
+
+            <section
+              className={`mt-4 flex flex-wrap items-start justify-between gap-3 rounded border px-4 py-3 ${
+                item.conclusion.level === 'excellent'
+                  ? 'border-emerald-300 bg-emerald-50'
+                  : item.conclusion.level === 'available'
+                    ? 'border-amber-300 bg-amber-50'
+                    : 'border-red-300 bg-red-50'
+              }`}
+            >
+              <div>
+                <div className="text-xs text-neutral-500">综合判定</div>
+                <div className="mt-0.5 text-lg font-semibold">
+                  {PACKAGING_CONCLUSION_LABELS[item.conclusion.level]}
+                </div>
+              </div>
+              <p className="basis-full text-xs text-neutral-600">
+                {item.conclusion.reasons[0] ?? '结构完整，未发现错误级校验。'}
+              </p>
+            </section>
 
             <section
               className={`mt-4 break-inside-avoid rounded border px-4 py-3 ${
@@ -474,6 +426,7 @@ export default function PackagingReportPage(): React.ReactElement {
                     <th className="border border-neutral-300 px-2 py-1.5">材料</th>
                     <th className="border border-neutral-300 px-2 py-1.5">规格</th>
                     <th className="border border-neutral-300 px-2 py-1.5 text-right">数量</th>
+                    <th className="border border-neutral-300 px-2 py-1.5 text-right">净用量</th>
                     <th className="border border-neutral-300 px-2 py-1.5 text-right">净体积 m³</th>
                     <th className="border border-neutral-300 px-2 py-1.5 text-right">采购体积 m³</th>
                     <th className="border border-neutral-300 px-2 py-1.5 text-right">重量 kg</th>
@@ -487,6 +440,9 @@ export default function PackagingReportPage(): React.ReactElement {
                       <td className="border border-neutral-300 px-2 py-1.5">{line.materialName}</td>
                       <td className="border border-neutral-300 px-2 py-1.5">{line.spec}</td>
                       <td className="border border-neutral-300 px-2 py-1.5 text-right">{line.quantity}</td>
+                      <td className="border border-neutral-300 px-2 py-1.5 text-right tabular-nums">
+                        {line.usageNet.toFixed(2)} {line.usageUnit}
+                      </td>
                       <td className="border border-neutral-300 px-2 py-1.5 text-right">{line.netVolumeM3.toFixed(5)}</td>
                       <td className="border border-neutral-300 px-2 py-1.5 text-right">{line.grossVolumeM3.toFixed(5)}</td>
                       <td className="border border-neutral-300 px-2 py-1.5 text-right">{line.weightKg.toFixed(1)}</td>
@@ -496,7 +452,7 @@ export default function PackagingReportPage(): React.ReactElement {
                 </tbody>
                 <tfoot>
                   <tr className="bg-neutral-50 font-semibold">
-                    <td className="border border-neutral-300 px-2 py-1.5" colSpan={4}>
+                    <td className="border border-neutral-300 px-2 py-1.5" colSpan={5}>
                       合计
                     </td>
                     <td className="border border-neutral-300 px-2 py-1.5 text-right">{item.bom.netVolumeM3.toFixed(5)}</td>
@@ -506,10 +462,62 @@ export default function PackagingReportPage(): React.ReactElement {
                   </tr>
                 </tfoot>
               </table>
-              <div className="mt-2 flex justify-end gap-6 text-xs text-neutral-600">
+              <div className="mt-2 flex flex-wrap justify-end gap-x-6 gap-y-1 text-xs text-neutral-600">
                 <span>加工费合计：¥{item.bom.processCost.toFixed(2)}</span>
                 <span>材料 + 加工：¥{(item.bom.materialCost + item.bom.processCost).toFixed(2)}</span>
               </div>
+              {item.productionQuantity > 1 ? (
+                <div className="mt-2 text-xs text-neutral-600">
+                  制作合计（{item.productionQuantity} 件）：净体积{' '}
+                  {(item.bom.netVolumeM3 * item.productionQuantity).toFixed(5)} m³ · 重量{' '}
+                  {(item.bom.weightKg * item.productionQuantity).toFixed(1)} kg · 材料 + 加工 ¥
+                  {((item.bom.materialCost + item.bom.processCost) * item.productionQuantity).toFixed(2)}
+                </div>
+              ) : null}
+              {item.bom.byMaterialKind.length > 0 ? (
+                <div className="mt-2 rounded border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-600">
+                  <span className="font-semibold text-black">材料类型汇总：</span>
+                  {item.bom.byMaterialKind.map((group) => (
+                    <span key={group.kind} className="mr-4 whitespace-nowrap">
+                      {group.label} {group.usageNet.toFixed(2)} {group.usageUnit}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </section>
+
+            <section className="mt-4 break-inside-avoid rounded border border-neutral-300 px-4 py-3 text-xs text-neutral-600">
+              <h3 className="mb-2 text-sm font-semibold text-black">材料与计算边界</h3>
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                <div>
+                  <div className="text-neutral-500">净体积</div>
+                  <div className="font-medium tabular-nums">{item.bom.netVolumeM3.toFixed(5)} m³</div>
+                </div>
+                <div>
+                  <div className="text-neutral-500">采购体积</div>
+                  <div className="font-medium tabular-nums">{item.bom.grossVolumeM3.toFixed(5)} m³</div>
+                </div>
+                <div>
+                  <div className="text-neutral-500">包装自重</div>
+                  <div className="font-medium tabular-nums">{item.bom.weightKg.toFixed(1)} kg</div>
+                </div>
+                <div>
+                  <div className="text-neutral-500">材料 + 加工</div>
+                  <div className="font-medium tabular-nums">
+                    ¥{(item.bom.materialCost + item.bom.processCost).toFixed(2)}
+                  </div>
+                </div>
+              </div>
+              <p className="mt-2">
+                目标载荷为货重；包装自重取 BOM 重量；毛重约{' '}
+                {item.unit.targetLoadKg === null
+                  ? '—'
+                  : (item.unit.targetLoadKg + item.bom.weightKg).toFixed(1)}{' '}
+                kg（仅展示，不参与分级）。
+              </p>
+              <p className="mt-1">
+                材料净用量按类型计量（实木 m、板材 m²、工程木 m³、五金 / 其他 件）；材料费按材料目录价或项目覆盖价；本报告为筛查级结论，不做强度校核。
+              </p>
             </section>
 
             <section className="mt-4 break-inside-avoid text-xs text-neutral-600">

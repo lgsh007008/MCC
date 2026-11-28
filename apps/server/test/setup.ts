@@ -10,16 +10,8 @@ import Redis from 'ioredis';
 export const TEST_TENANT_ID = 'it-tenant';
 export const TEST_TENANT_CODE = 'TN-90001';
 const TEST_PLAN_ID = '00000000-0000-4000-8000-0000000000aa';
-const SELLABLE_FEATURES = [
-  'order',
-  'customer',
-  'purchase',
-  'supplier',
-  'production',
-  'finance',
-  'audit',
-  'packaging_design',
-];
+// 可售功能清单已清空（ADR-017）：套餐只承载账号额度，模块与包装设计均由租户扩展启用。
+const SELLABLE_FEATURES: readonly string[] = [];
 
 const prisma = new PrismaClient();
 
@@ -55,17 +47,70 @@ await prisma.tenant.upsert({
   },
 });
 
-// 清空测试租户的全部业务表数据（按 information_schema 动态发现带 tenant_id 的表）
+// 清空测试租户的全部业务表数据（按 information_schema 动态发现带 tenant_id 的表）；
+// 扩展定义与菜单设置是配置表，不随业务数据清空。
+const CONFIG_TABLES = new Set(['tenant_feature_definitions', 'tenant_nav_settings']);
 const tenantTables = await prisma.$queryRaw<Array<{ table_name: string }>>`
   SELECT table_name
   FROM information_schema.columns
   WHERE table_schema = 'public' AND column_name = 'tenant_id'
 `;
 for (const table of tenantTables) {
+  if (CONFIG_TABLES.has(table.table_name)) {
+    continue;
+  }
   await prisma.$executeRawUnsafe(
     `DELETE FROM "${table.table_name}" WHERE tenant_id = $1`,
     TEST_TENANT_ID,
   );
+}
+
+// 行业包元数据（design/租户.md §6.6）：成员由代码注册表反推，这里只保证包存在。
+await prisma.industryPackage.upsert({
+  where: { packageKey: 'wood_packaging' },
+  update: { status: 'ACTIVE' },
+  create: {
+    packageKey: 'wood_packaging',
+    name: '木包装全链路包',
+    status: 'ACTIVE',
+  },
+});
+
+// 业务模块与包装设计均已改为租户扩展：测试租户登记全部模块。
+const TEST_EXTENSION_MODULES = [
+  { moduleKey: 'order', name: '销售单', defaultGroup: 'sales', defaultSort: 10 },
+  { moduleKey: 'customer', name: '客户档案', defaultGroup: 'sales', defaultSort: 20 },
+  { moduleKey: 'purchase', name: '采购单', defaultGroup: 'purchase', defaultSort: 10 },
+  { moduleKey: 'supplier', name: '供应商', defaultGroup: 'purchase', defaultSort: 20 },
+  { moduleKey: 'production', name: '生产与库存', defaultGroup: 'production', defaultSort: 10 },
+  { moduleKey: 'finance', name: '财务', defaultGroup: 'finance', defaultSort: 10 },
+  { moduleKey: 'packaging', name: '包装设计', defaultGroup: 'design', defaultSort: 10 },
+] as const;
+for (const moduleMeta of TEST_EXTENSION_MODULES) {
+  await prisma.tenantFeatureDefinition.upsert({
+    where: {
+      tenantId_extensionCode: {
+        tenantId: TEST_TENANT_ID,
+        extensionCode: `tn90001_${moduleMeta.moduleKey}`,
+      },
+    },
+    update: {
+      status: 'ACTIVE',
+      moduleKey: moduleMeta.moduleKey,
+      name: moduleMeta.name,
+      defaultGroup: moduleMeta.defaultGroup,
+      defaultSort: moduleMeta.defaultSort,
+    },
+    create: {
+      tenantId: TEST_TENANT_ID,
+      extensionCode: `tn90001_${moduleMeta.moduleKey}`,
+      moduleKey: moduleMeta.moduleKey,
+      name: moduleMeta.name,
+      status: 'ACTIVE',
+      defaultGroup: moduleMeta.defaultGroup,
+      defaultSort: moduleMeta.defaultSort,
+    },
+  });
 }
 
 // 测试账号由各 spec 自建；此处不做账号初始化。

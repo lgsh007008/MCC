@@ -20,8 +20,9 @@ datasource db {
 // tenant_id 全表预留并启用（ADR-005 / ADR-012）：请求必须有租户上下文，缺失即拒绝；
 // 租户条件由 server 数据访问层（common/prisma-tenant.extension.ts）统一附加，禁止业务层手写；
 // 数据库不再提供 default，新插入漏设上下文即失败。
-// 全局表（tenants / plans / plan_features / tenant_features / platform_users /
-// platform_refresh_tokens / platform_event_logs）不含 tenant_id，并排除租户过滤。
+// 全局表（tenants / plans / plan_features / tenant_features / tenant_feature_definitions /
+// tenant_nav_settings / industry_packages / platform_users / platform_refresh_tokens /
+// platform_event_logs）不含 tenant_id，并排除租户过滤。
 // 索引约定：租户表的列表 / 聚合查询一律带 tenant_id = ?，故复合索引以 tenant_id 打头，
 // 第二列为该表列表的排序 / 过滤字段（日期或 created_at），避免多租户后退化为全表扫。
 
@@ -71,6 +72,8 @@ model Tenant {
   note         String       @default("") @map("note")
 
   featureOverrides TenantFeature[]
+  extensionDefinitions TenantFeatureDefinition[]
+  navSettings        TenantNavSetting[]
 
   @@index([status])
   @@map("tenants")
@@ -120,6 +123,84 @@ model TenantFeature {
   @@unique([tenantId, featureCode])
   @@index([tenantId])
   @@map("tenant_features")
+}
+
+// 租户扩展（design/租户.md §6.5，TN-00001 订单试点）：
+// 一个租户可有 0..n 个扩展定义；extensionCode 租户内唯一，moduleKey 指向代码模块；
+// 状态即开通状态，不进入 plan_features / tenant_features（平台功能仍走那两张表）。
+enum TenantExtensionStatus {
+  ACTIVE
+  DISABLED
+  ARCHIVED
+
+  @@map("tenant_extension_status")
+}
+
+model TenantFeatureDefinition {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenantId String @map("tenant_id")
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  // 租户内稳定标识，如 tn00001_order；名称可改，code 不可改
+  extensionCode String                @map("extension_code")
+  moduleKey     String                @map("module_key")
+  name          String                @map("name")
+  status        TenantExtensionStatus @default(ACTIVE)
+  defaultGroup  String                @default("") @map("default_group")
+  defaultSort   Int                   @default(0) @map("default_sort")
+  note          String                @default("") @map("note")
+
+  @@unique([tenantId, extensionCode])
+  @@index([tenantId, status])
+  @@index([tenantId, moduleKey])
+  @@map("tenant_feature_definitions")
+}
+
+// 行业包（design/租户.md §6.6，ADR-017）：安装单元，只存元数据。
+// 包成员由代码注册表 EXTENSION_MODULES.availability.packageKey 反推，不落库、不在运营页编辑；
+// 安装 = 在该租户下为包内模块登记扩展记录（与手工登记同构），不引入包实例表。
+enum PackageStatus {
+  ACTIVE
+  INACTIVE
+
+  @@map("package_status")
+}
+
+model IndustryPackage {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  // 包标识，须与代码 availability.packageKey 对齐；创建后不可改
+  packageKey String        @unique @map("package_key")
+  name       String        @map("name")
+  status     PackageStatus @default(ACTIVE)
+  note       String        @default("") @map("note")
+
+  @@map("industry_packages")
+}
+
+// 运营后台按租户配置菜单：只存覆盖项，未配置的项走默认顺序。
+model TenantNavSetting {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenantId String @map("tenant_id")
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  // 平台菜单项 key 或扩展 extensionCode；稳定不可改
+  itemKey  String  @map("item_key")
+  groupKey String  @map("group_key")
+  sort     Int     @default(0)
+  visible  Boolean @default(true)
+
+  @@unique([tenantId, itemKey])
+  @@index([tenantId])
+  @@map("tenant_nav_settings")
 }
 
 // ── 账号与权限领域（auth，design/账号与权限.md §2）────────────────
@@ -986,7 +1067,9 @@ enum PackagingUnitType {
 
 enum PackagingProjectStatus {
   DRAFT
+  /// 已废弃：保留枚举值以兼容历史数据，服务端与 API 不再使用
   ISSUED
+  /// 已废弃：保留枚举值以兼容历史数据，服务端与 API 不再使用
   ARCHIVED
 
   @@map("packaging_project_status")
@@ -1045,6 +1128,7 @@ model PackagingProject {
   name         String                 @map("name")
   customerName String                 @default("") @map("customer_name")
   destination  PackagingDestination   @default(DOMESTIC) @map("destination")
+  /// 仅保留列以兼容历史数据；业务固定 DRAFT，不再对外暴露
   status       PackagingProjectStatus @default(DRAFT) @map("status")
   note         String                 @default("") @map("note")
 
@@ -1053,14 +1137,11 @@ model PackagingProject {
   totalWeightKg   Decimal @default(0) @map("total_weight_kg") @db.Decimal(18, 1)
   materialCost    Decimal @default(0) @map("material_cost") @db.Decimal(18, 2)
   processingCost  Decimal @default(0) @map("processing_cost") @db.Decimal(18, 2)
-  currentRevision Int     @default(0) @map("current_revision")
 
   units     PackagingUnit[]
-  revisions PackagingRevision[]
 
   @@unique([tenantId, code])
   @@index([tenantId, updatedAt])
-  @@index([tenantId, status])
   @@map("packaging_projects")
 }
 
@@ -1171,29 +1252,4 @@ model PackagingMaterial {
   @@unique([tenantId, code])
   @@index([tenantId])
   @@map("packaging_materials")
-}
-
-model PackagingRevision {
-  id        String   @id @default(uuid()) @db.Uuid
-  tenantId  String   @map("tenant_id")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  projectId String           @map("project_id") @db.Uuid
-  project   PackagingProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
-
-  revisionNo Int    @map("revision_no")
-  snapshot   Json   @map("snapshot")
-  note       String @default("") @map("note")
-  issuedBy   String @map("issued_by")
-  issuedAt   DateTime @default(now()) @map("issued_at") @db.Timestamptz(3)
-
-  totalVolumeM3  Decimal @default(0) @map("total_volume_m3") @db.Decimal(18, 5)
-  totalWeightKg  Decimal @default(0) @map("total_weight_kg") @db.Decimal(18, 1)
-  materialCost   Decimal @default(0) @map("material_cost") @db.Decimal(18, 2)
-  processingCost Decimal @default(0) @map("processing_cost") @db.Decimal(18, 2)
-
-  @@unique([projectId, revisionNo])
-  @@index([projectId])
-  @@map("packaging_revisions")
 }

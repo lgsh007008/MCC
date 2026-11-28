@@ -5,13 +5,14 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   FEATURE_LABELS,
-  SELLABLE_FEATURES,
   tenantAdminCreateSchema,
   tenantAdminPhoneInputSchema,
   tenantAdminResetPasswordSchema,
+  tenantExtensionCreateSchema,
+  tenantExtensionUpdateSchema,
   tenantUpdateSchema,
   type ApiSchemas,
-  type SellableFeatureCode,
+  type FeatureCode,
 } from '@mcc/shared';
 import { PageFrame } from '@/components/admin/page-frame';
 import { usePageCrumb } from '@/components/admin/page-breadcrumb';
@@ -47,11 +48,21 @@ import { useTransientMessage } from '@/lib/use-transient-message';
 type TenantDetail = ApiSchemas['TenantDetailDto'];
 type TenantAdminList = ApiSchemas['TenantAdminListDto'];
 type PlanList = ApiSchemas['PlanListDto'];
+type ExtensionItem = ApiSchemas['TenantExtensionDto'];
+type ExtensionList = ApiSchemas['TenantExtensionListDto'];
+type NavSettingItem = ApiSchemas['TenantNavSettingDto'];
+type PackageList = ApiSchemas['PackageListDto'];
 
-const FEATURE_OPTIONS = SELLABLE_FEATURES.map((code) => ({
-  code,
-  label: FEATURE_LABELS[code],
-}));
+// 行业包成员展示名（成员由服务端代码注册表反推，前端只做展示）
+const MODULE_LABELS: Record<string, string> = {
+  order: '销售单',
+  customer: '客户档案',
+  purchase: '采购单',
+  supplier: '供应商',
+  production: '生产与库存',
+  finance: '财务',
+  packaging: '包装设计',
+};
 
 const maskPhone = (phone: string | null): string =>
   phone ? `${phone.slice(0, 3)}****${phone.slice(-4)}` : '—';
@@ -59,6 +70,12 @@ const maskPhone = (phone: string | null): string =>
 const SOURCE_LABELS: Record<string, string> = {
   ops: '运营开通',
   self_register: '自助注册',
+};
+
+const EXTENSION_STATUS_LABELS: Record<string, string> = {
+  active: '启用',
+  disabled: '停用',
+  archived: '归档',
 };
 
 export default function OpsTenantDetailPage({
@@ -80,14 +97,29 @@ export default function OpsTenantDetailPage({
   const [editForm, setEditForm] = useState({ name: '', note: '' });
   const [planOpen, setPlanOpen] = useState(false);
   const [planId, setPlanId] = useState('');
-  const [featuresOpen, setFeaturesOpen] = useState(false);
-  const [checked, setChecked] = useState<Set<string>>(new Set());
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminForm, setAdminForm] = useState({ username: '', phone: '', password: '' });
   const [resetTarget, setResetTarget] = useState<{ id: string; username: string } | null>(null);
   const [resetPassword, setResetPassword] = useState('');
   const [phoneTarget, setPhoneTarget] = useState<{ id: string; username: string } | null>(null);
   const [phoneValue, setPhoneValue] = useState('');
+  const [extensionOpen, setExtensionOpen] = useState(false);
+  const [extensionForm, setExtensionForm] = useState({
+    name: '',
+    moduleKey: '',
+    extensionCode: '',
+    defaultSort: '0',
+    note: '',
+  });
+  const [editExtension, setEditExtension] = useState<ExtensionItem | null>(null);
+  const [editExtensionForm, setEditExtensionForm] = useState({ name: '', defaultSort: '0', note: '' });
+  const [navOpen, setNavOpen] = useState(false);
+  const [navForm, setNavForm] = useState<NavSettingItem[]>([]);
+  const [packageOpen, setPackageOpen] = useState(false);
+  const [packageForm, setPackageForm] = useState({
+    packageKey: '',
+    moduleKeys: new Set<string>(),
+  });
 
   // Next 15 的 params 为 Promise，客户端组件用 use() 解包
   const resolvedId = useMemo(() => id, [id]);
@@ -156,11 +188,76 @@ export default function OpsTenantDetailPage({
     },
   });
 
+  const extensionsQuery = useQuery({
+    queryKey: ['ops-tenant-extensions', resolvedId],
+    enabled: resolvedId !== '',
+    queryFn: async (): Promise<ExtensionList> => {
+      const { data, response } = await opsApi.GET('/api/v1/ops/tenants/{tenantId}/extensions', {
+        params: { path: { tenantId: resolvedId } },
+      });
+      if (!response.ok || !data) {
+        throw new Error('扩展功能加载失败');
+      }
+      return data;
+    },
+  });
+  const extensions = extensionsQuery.data?.items ?? [];
+
+  const registerableModulesQuery = useQuery({
+    queryKey: ['ops-tenant-extension-modules', resolvedId],
+    enabled: resolvedId !== '',
+    queryFn: async (): Promise<ApiSchemas['TenantExtensionModuleListDto']> => {
+      const { data, response } = await opsApi.GET(
+        '/api/v1/ops/tenants/{tenantId}/extension-modules',
+        { params: { path: { tenantId: resolvedId } } },
+      );
+      if (!response.ok || !data) {
+        throw new Error('可登记模块加载失败');
+      }
+      return data;
+    },
+  });
+  const registerableModules = registerableModulesQuery.data?.items ?? [];
+
+  const navSettingsQuery = useQuery({
+    queryKey: ['ops-tenant-nav-settings', resolvedId],
+    enabled: resolvedId !== '',
+    queryFn: async (): Promise<ApiSchemas['TenantNavSettingsDto']> => {
+      const { data, response } = await opsApi.GET('/api/v1/ops/tenants/{tenantId}/nav-settings', {
+        params: { path: { tenantId: resolvedId } },
+      });
+      if (!response.ok || !data) {
+        throw new Error('菜单设置加载失败');
+      }
+      return data;
+    },
+  });
+  const navSettings = navSettingsQuery.data?.items ?? [];
+
+  const packagesQuery = useQuery({
+    queryKey: ['ops-packages'],
+    queryFn: async (): Promise<PackageList> => {
+      const { data, response } = await opsApi.GET('/api/v1/ops/packages');
+      if (!response.ok || !data) {
+        throw new Error('行业包加载失败');
+      }
+      return data;
+    },
+  });
+  const activePackages = (packagesQuery.data?.items ?? []).filter(
+    (pkg) => pkg.status === 'active',
+  );
+  const selectedPackage = activePackages.find(
+    (pkg) => pkg.packageKey === packageForm.packageKey,
+  );
+
   const invalidate = async (): Promise<void> => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['ops-tenant', resolvedId] }),
       queryClient.invalidateQueries({ queryKey: ['ops-tenant-admins', resolvedId] }),
       queryClient.invalidateQueries({ queryKey: ['ops-tenant-account-counts', resolvedId] }),
+      queryClient.invalidateQueries({ queryKey: ['ops-tenant-extensions', resolvedId] }),
+      queryClient.invalidateQueries({ queryKey: ['ops-tenant-nav-settings', resolvedId] }),
       queryClient.invalidateQueries({ queryKey: ['ops-tenants'] }),
     ]);
   };
@@ -213,36 +310,6 @@ export default function OpsTenantDetailPage({
       showFeedback(
         `套餐已切换；新增功能 ${data.added.length} 项，关闭功能 ${data.removed.length} 项。`,
       );
-      await invalidate();
-    } catch {
-      setDialogError(networkErrorMessage());
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleSaveFeatures(event: React.FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    setDialogError(null);
-    setSubmitting(true);
-    try {
-      const overrides = SELLABLE_FEATURES.map((code) => ({
-        featureCode: code as SellableFeatureCode,
-        enabled: checked.has(code),
-      }));
-      const { error: apiError, response } = await opsApi.PUT(
-        '/api/v1/ops/tenants/{id}/features',
-        {
-          params: { path: { id: resolvedId } },
-          body: { overrides },
-        },
-      );
-      if (!response.ok) {
-        setDialogError(apiErrorMessage(apiError, response.status));
-        return;
-      }
-      setFeaturesOpen(false);
-      showFeedback('功能配置已保存');
       await invalidate();
     } catch {
       setDialogError(networkErrorMessage());
@@ -388,6 +455,204 @@ export default function OpsTenantDetailPage({
     }
   }
 
+  async function handleCreateExtension(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    setDialogError(null);
+    const moduleMeta = registerableModules.find(
+      (item) => item.moduleKey === extensionForm.moduleKey,
+    );
+    const parsed = tenantExtensionCreateSchema.safeParse({
+      ...extensionForm,
+      defaultGroup: moduleMeta?.defaultGroup ?? '',
+    });
+    if (!parsed.success) {
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { error: apiError, response } = await opsApi.POST(
+        '/api/v1/ops/tenants/{tenantId}/extensions',
+        {
+          params: { path: { tenantId: resolvedId } },
+          body: parsed.data,
+        },
+      );
+      if (!response.ok) {
+        setDialogError(apiErrorMessage(apiError, response.status));
+        return;
+      }
+      setExtensionOpen(false);
+      showFeedback('扩展已登记');
+      await invalidate();
+    } catch {
+      setDialogError(networkErrorMessage());
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleEditExtension(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (!editExtension) {
+      return;
+    }
+    setDialogError(null);
+    const parsed = tenantExtensionUpdateSchema.safeParse(editExtensionForm);
+    if (!parsed.success) {
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { error: apiError, response } = await opsApi.PUT(
+        '/api/v1/ops/tenants/{tenantId}/extensions/{extensionId}',
+        {
+          params: { path: { tenantId: resolvedId, extensionId: editExtension.id } },
+          body: parsed.data,
+        },
+      );
+      if (!response.ok) {
+        setDialogError(apiErrorMessage(apiError, response.status));
+        return;
+      }
+      setEditExtension(null);
+      showFeedback('扩展已更新');
+      await invalidate();
+    } catch {
+      setDialogError(networkErrorMessage());
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleToggleExtension(extension: ExtensionItem): Promise<void> {
+    clearFeedback();
+    const nextStatus = extension.status === 'active' ? 'disabled' : 'active';
+    if (nextStatus === 'disabled') {
+      const ok = await confirm({
+        title: '停用扩展',
+        description: `停用「${extension.name}」后，该租户将立即失去对应菜单入口与接口访问。`,
+        confirmText: '停用',
+        tone: 'danger',
+      });
+      if (!ok) {
+        return;
+      }
+    }
+    try {
+      const { error: apiError, response } = await opsApi.PATCH(
+        '/api/v1/ops/tenants/{tenantId}/extensions/{extensionId}/status',
+        {
+          params: { path: { tenantId: resolvedId, extensionId: extension.id } },
+          body: { status: nextStatus },
+        },
+      );
+      if (!response.ok) {
+        showFeedback(apiErrorMessage(apiError, response.status), 'error');
+        return;
+      }
+      showFeedback(nextStatus === 'active' ? '扩展已启用' : '扩展已停用');
+      await invalidate();
+    } catch {
+      showFeedback(networkErrorMessage(), 'error');
+    }
+  }
+
+  function openPackageDialog(): void {
+    setDialogError(null);
+    clearFeedback();
+    const first = activePackages[0];
+    setPackageForm({
+      packageKey: first?.packageKey ?? '',
+      moduleKeys: new Set(first?.moduleKeys ?? []),
+    });
+    setPackageOpen(true);
+  }
+
+  async function handleInstallPackage(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    setDialogError(null);
+    const selected = activePackages.find((pkg) => pkg.packageKey === packageForm.packageKey);
+    if (!selected) {
+      setDialogError('请选择行业包');
+      return;
+    }
+    const moduleKeys = selected.moduleKeys.filter((key) => packageForm.moduleKeys.has(key));
+    if (moduleKeys.length === 0) {
+      setDialogError('请至少选择一个模块');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { data, error: apiError, response } = await opsApi.POST(
+        '/api/v1/ops/tenants/{tenantId}/packages',
+        {
+          params: { path: { tenantId: resolvedId } },
+          body: { packageKey: selected.packageKey, moduleKeys },
+        },
+      );
+      if (!response.ok || !data) {
+        setDialogError(apiErrorMessage(apiError, response.status));
+        return;
+      }
+      setPackageOpen(false);
+      showFeedback(
+        `行业包「${selected.name}」安装完成：新装 ${data.installed.length} 个模块，跳过 ${data.skipped.length} 个。`,
+      );
+      await invalidate();
+    } catch {
+      setDialogError(networkErrorMessage());
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function openNavDialog(): void {
+    setDialogError(null);
+    clearFeedback();
+    setNavForm(
+      extensions
+        .filter((extension) => extension.status === 'active')
+        .map((extension) => {
+          const saved = navSettings.find((item) => item.itemKey === extension.extensionCode);
+          return {
+            itemKey: extension.extensionCode,
+            groupKey: saved?.groupKey ?? extension.defaultGroup ?? '',
+            sort: saved?.sort ?? extension.defaultSort,
+            visible: saved?.visible ?? true,
+          };
+        }),
+    );
+    setNavOpen(true);
+  }
+
+  async function handleSaveNav(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    setDialogError(null);
+    setSubmitting(true);
+    try {
+      const { error: apiError, response } = await opsApi.PUT(
+        '/api/v1/ops/tenants/{tenantId}/nav-settings',
+        {
+          params: { path: { tenantId: resolvedId } },
+          body: { items: navForm },
+        },
+      );
+      if (!response.ok) {
+        setDialogError(apiErrorMessage(apiError, response.status));
+        return;
+      }
+      setNavOpen(false);
+      showFeedback('菜单设置已保存，租户重新登录后生效');
+      await invalidate();
+    } catch {
+      setDialogError(networkErrorMessage());
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   if (detailQuery.isError) {
     return <p className="text-sm text-destructive">加载失败，请稍后重试</p>;
   }
@@ -478,25 +743,126 @@ export default function OpsTenantDetailPage({
         <section className="rounded-lg border border-border bg-card p-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-medium">有效功能</h2>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setDialogError(null);
-                clearFeedback();
-                setChecked(new Set(detail.effectiveFeatures));
-                setFeaturesOpen(true);
-              }}
-            >
-              功能开关
-            </Button>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
             {detail.effectiveFeatures
-              .map((code) => FEATURE_LABELS[code as SellableFeatureCode] ?? code)
+              .map((code) => FEATURE_LABELS[code as FeatureCode] ?? code)
               .join('、')}
           </p>
+        </section>
+
+        <section className="rounded-lg border border-border bg-card p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-medium">扩展功能</h2>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={openPackageDialog}
+                disabled={activePackages.length === 0}
+              >
+                安装行业包
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={openNavDialog}
+                disabled={extensions.every((extension) => extension.status !== 'active')}
+              >
+                菜单设置
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setDialogError(null);
+                  clearFeedback();
+                  const first = registerableModules[0];
+                  setExtensionForm({
+                    name: '',
+                    moduleKey: first?.moduleKey ?? '',
+                    extensionCode: first
+                      ? detail.code.toLowerCase().replace(/[^a-z0-9]/g, '') +
+                        `_${first.moduleKey}`
+                      : '',
+                    defaultSort: String(first?.defaultSort ?? 0),
+                    note: '',
+                  });
+                  setExtensionOpen(true);
+                }}
+              >
+                登记扩展
+              </Button>
+            </div>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            业务模块由「安装行业包」或手工登记开通；启用后租户重新登录即可见对应菜单，停用后接口同步拒绝。
+          </p>
+          <div className="mt-3">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>名称</TableHead>
+                  <TableHead>扩展标识</TableHead>
+                  <TableHead>模块</TableHead>
+                  <TableHead>状态</TableHead>
+                  <TableHead>排序</TableHead>
+                  <TableHead className="text-right">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {extensions.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-muted-foreground">
+                      未登记扩展
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  extensions.map((extension) => (
+                    <TableRow key={extension.id}>
+                      <TableCell>{extension.name}</TableCell>
+                      <TableCell className="font-mono text-xs">{extension.extensionCode}</TableCell>
+                      <TableCell>{extension.moduleKey}</TableCell>
+                      <TableCell>{EXTENSION_STATUS_LABELS[extension.status] ?? extension.status}</TableCell>
+                      <TableCell className="tabular-nums">{extension.defaultSort}</TableCell>
+                      <TableCell>
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setDialogError(null);
+                              clearFeedback();
+                              setEditExtension(extension);
+                              setEditExtensionForm({
+                                name: extension.name,
+                                defaultSort: String(extension.defaultSort),
+                                note: extension.note,
+                              });
+                            }}
+                          >
+                            编辑
+                          </Button>
+                          <Button
+                            type="button"
+                            variant={extension.status === 'active' ? 'destructive' : 'outline'}
+                            size="sm"
+                            onClick={() => void handleToggleExtension(extension)}
+                          >
+                            {extension.status === 'active' ? '停用' : '启用'}
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </section>
 
         <section className="rounded-lg border border-border bg-card p-4">
@@ -682,40 +1048,93 @@ export default function OpsTenantDetailPage({
       </Dialog>
 
       <Dialog
-        open={featuresOpen}
+        open={extensionOpen}
         onOpenChange={(open) => {
           if (!open) {
             setDialogError(null);
           }
-          setFeaturesOpen(open);
+          setExtensionOpen(open);
         }}
       >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
-            <DialogTitle>功能开关</DialogTitle>
-            <DialogDescription>基础功能始终启用；此处只调整可售功能。</DialogDescription>
+            <DialogTitle>登记扩展</DialogTitle>
+            <DialogDescription>
+              为 {detail.code} 登记业务模块扩展；同一模块只能有一个启用中的扩展。
+            </DialogDescription>
           </DialogHeader>
-          <form className="space-y-3" onSubmit={(event) => void handleSaveFeatures(event)}>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {FEATURE_OPTIONS.map((option) => (
-                <label key={option.code} className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={checked.has(option.code)}
-                    onCheckedChange={(value) => {
-                      setChecked((prev) => {
-                        const next = new Set(prev);
-                        if (value === true) {
-                          next.add(option.code);
-                        } else {
-                          next.delete(option.code);
-                        }
-                        return next;
-                      });
-                    }}
-                  />
-                  {option.label}
-                </label>
-              ))}
+          <form className="space-y-3" onSubmit={(event) => void handleCreateExtension(event)}>
+            <div className="space-y-2">
+              <Label htmlFor="extensionName">名称</Label>
+              <Input
+                id="extensionName"
+                value={extensionForm.name}
+                onChange={(event) =>
+                  setExtensionForm({ ...extensionForm, name: event.target.value })
+                }
+                placeholder="如：销售单"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="extensionModule">模块</Label>
+              <Select
+                id="extensionModule"
+                value={extensionForm.moduleKey}
+                onChange={(value) => {
+                  const meta = registerableModules.find((item) => item.moduleKey === value);
+                  setExtensionForm((prev) => ({
+                    ...prev,
+                    moduleKey: value,
+                    defaultSort: String(meta?.defaultSort ?? 0),
+                    extensionCode:
+                      detail.code.toLowerCase().replace(/[^a-z0-9]/g, '') + `_${value}`,
+                  }));
+                }}
+                options={registerableModules.map((item) => ({
+                  value: item.moduleKey,
+                  label: item.name,
+                }))}
+                disabled={registerableModules.length === 0}
+                className="w-full"
+              />
+              {registerableModules.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  当前租户没有可手工登记的模块；如需开通，请使用「安装行业包」或由平台调整模块适用范围。
+                </p>
+              ) : null}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="extensionCode">扩展标识</Label>
+              <Input
+                id="extensionCode"
+                value={extensionForm.extensionCode}
+                onChange={(event) =>
+                  setExtensionForm({ ...extensionForm, extensionCode: event.target.value })
+                }
+                className="font-mono"
+              />
+              <p className="text-xs text-muted-foreground">小写字母、数字与下划线，租户内唯一。</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="extensionSort">默认排序</Label>
+              <Input
+                id="extensionSort"
+                inputMode="numeric"
+                value={extensionForm.defaultSort}
+                onChange={(event) =>
+                  setExtensionForm({ ...extensionForm, defaultSort: event.target.value })
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="extensionNote">备注</Label>
+              <Textarea
+                id="extensionNote"
+                value={extensionForm.note}
+                onChange={(event) =>
+                  setExtensionForm({ ...extensionForm, note: event.target.value })
+                }
+              />
             </div>
             <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
@@ -723,7 +1142,258 @@ export default function OpsTenantDetailPage({
                 type="button"
                 variant="outline"
                 onClick={() => {
-                  setFeaturesOpen(false);
+                  setExtensionOpen(false);
+                  setDialogError(null);
+                }}
+              >
+                取消
+              </Button>
+              <Button type="submit" disabled={submitting || extensionForm.moduleKey === ''}>
+                {submitting ? '保存中…' : '保存'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={editExtension !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setEditExtension(null);
+            setDialogError(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>编辑扩展</DialogTitle>
+            <DialogDescription>{editExtension?.extensionCode}</DialogDescription>
+          </DialogHeader>
+          <form className="space-y-3" onSubmit={(event) => void handleEditExtension(event)}>
+            <div className="space-y-2">
+              <Label htmlFor="editExtensionName">名称</Label>
+              <Input
+                id="editExtensionName"
+                value={editExtensionForm.name}
+                onChange={(event) =>
+                  setEditExtensionForm({ ...editExtensionForm, name: event.target.value })
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="editExtensionSort">默认排序</Label>
+              <Input
+                id="editExtensionSort"
+                inputMode="numeric"
+                value={editExtensionForm.defaultSort}
+                onChange={(event) =>
+                  setEditExtensionForm({ ...editExtensionForm, defaultSort: event.target.value })
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="editExtensionNote">备注</Label>
+              <Textarea
+                id="editExtensionNote"
+                value={editExtensionForm.note}
+                onChange={(event) =>
+                  setEditExtensionForm({ ...editExtensionForm, note: event.target.value })
+                }
+              />
+            </div>
+            <InlineFeedback text={dialogError} tone="error" />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setEditExtension(null);
+                  setDialogError(null);
+                }}
+              >
+                取消
+              </Button>
+              <Button type="submit" disabled={submitting}>
+                {submitting ? '保存中…' : '保存'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={packageOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDialogError(null);
+          }
+          setPackageOpen(open);
+        }}
+      >
+        <DialogContent className="sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle>安装行业包</DialogTitle>
+            <DialogDescription>
+              按包内模块为 {detail.code} 登记扩展；已有启用中的同模块会跳过，停用后重新安装可恢复。
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-3" onSubmit={(event) => void handleInstallPackage(event)}>
+            {activePackages.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                暂无启用中的行业包，请先在「行业包」页创建或启用。
+              </p>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="packageSelect">行业包</Label>
+                  <Select
+                    id="packageSelect"
+                    value={packageForm.packageKey}
+                    onChange={(value) => {
+                      const pkg = activePackages.find((item) => item.packageKey === value);
+                      setPackageForm({
+                        packageKey: value,
+                        moduleKeys: new Set(pkg?.moduleKeys ?? []),
+                      });
+                    }}
+                    options={activePackages.map((pkg) => ({
+                      value: pkg.packageKey,
+                      label: `${pkg.name}（${pkg.moduleKeys.length} 个模块）`,
+                    }))}
+                    className="w-full"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>包内模块（可只装子集）</Label>
+                  {selectedPackage ? (
+                    <div className="space-y-2">
+                      {selectedPackage.moduleKeys.map((key) => (
+                        <label
+                          key={key}
+                          className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm"
+                        >
+                          <Checkbox
+                            checked={packageForm.moduleKeys.has(key)}
+                            onCheckedChange={(value) => {
+                              setPackageForm((prev) => {
+                                const next = new Set(prev.moduleKeys);
+                                if (value === true) {
+                                  next.add(key);
+                                } else {
+                                  next.delete(key);
+                                }
+                                return { ...prev, moduleKeys: next };
+                              });
+                            }}
+                          />
+                          <span>{MODULE_LABELS[key] ?? key}</span>
+                          <span className="font-mono text-xs text-muted-foreground">{key}</span>
+                        </label>
+                      ))}
+                      {selectedPackage.moduleKeys.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">该包暂无成员模块。</p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">该包暂无成员模块。</p>
+                  )}
+                </div>
+              </>
+            )}
+            <InlineFeedback text={dialogError} tone="error" />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setPackageOpen(false);
+                  setDialogError(null);
+                }}
+              >
+                取消
+              </Button>
+              <Button
+                type="submit"
+                disabled={submitting || !selectedPackage || packageForm.moduleKeys.size === 0}
+              >
+                {submitting ? '安装中…' : '安装'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={navOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDialogError(null);
+          }
+          setNavOpen(open);
+        }}
+      >
+        <DialogContent className="sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle>扩展菜单设置</DialogTitle>
+            <DialogDescription>
+              菜单隐藏只影响入口展示；扩展停用后接口同样不可访问。保存后租户重新登录生效。
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-3" onSubmit={(event) => void handleSaveNav(event)}>
+            {navForm.length === 0 ? (
+              <p className="text-sm text-muted-foreground">暂无启用中的扩展开关可配置。</p>
+            ) : (
+              <div className="space-y-2">
+                {navForm.map((item, index) => (
+                  <div
+                    key={item.itemKey}
+                    className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2"
+                  >
+                    <label className="flex items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={item.visible}
+                        onCheckedChange={(value) => {
+                          setNavForm((prev) =>
+                            prev.map((current, currentIndex) =>
+                              currentIndex === index
+                                ? { ...current, visible: value === true }
+                                : current,
+                            ),
+                          );
+                        }}
+                      />
+                      <span className="font-mono text-xs">{item.itemKey}</span>
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">排序</span>
+                      <Input
+                        inputMode="numeric"
+                        className="w-20"
+                        value={String(item.sort)}
+                        onChange={(event) => {
+                          const next = Number.parseInt(event.target.value, 10);
+                          setNavForm((prev) =>
+                            prev.map((current, currentIndex) =>
+                              currentIndex === index
+                                ? { ...current, sort: Number.isNaN(next) ? 0 : next }
+                                : current,
+                            ),
+                          );
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <InlineFeedback text={dialogError} tone="error" />
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setNavOpen(false);
                   setDialogError(null);
                 }}
               >

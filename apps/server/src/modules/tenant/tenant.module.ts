@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PackageController } from './package.controller.js';
 import { PlanController } from './plan.controller.js';
 import { TenantController } from './tenant.controller.js';
 import { TenantService } from './tenant.service.js';
@@ -7,7 +8,7 @@ import { TenantService } from './tenant.service.js';
 // 单向依赖：auth 导入本模块；本模块不导入 auth，也不读写任何业务表。
 // Prisma / Redis 连接来自全局基础设施模块，本模块不重复提供。
 @Module({
-  controllers: [TenantController, PlanController],
+  controllers: [TenantController, PlanController, PackageController],
   providers: [TenantService],
   exports: [TenantService],
 })

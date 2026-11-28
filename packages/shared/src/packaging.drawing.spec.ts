@@ -14,7 +14,6 @@ const sheets = buildUnitDrawingSheets({
   projectCode: 'PD-00001',
   projectName: '出口包装方案',
   customerName: '测试客户',
-  revision: 0,
   unitName: '1200×800 托盘',
   unitType: 'PALLET',
   drawingNo: 'PD-00001-U01-01',

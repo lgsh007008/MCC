@@ -4,6 +4,7 @@ import { AuditInterceptor } from './common/audit.interceptor.js';
 import { HealthController } from './common/health.controller.js';
 import { AuthGuard } from './common/guards/auth.guard.js';
 import { FeatureGuard } from './common/guards/feature.guard.js';
+import { ModuleGuard } from './common/guards/module.guard.js';
 import { PlatformAuthGuard } from './common/guards/platform-auth.guard.js';
 import { ScopeGuard } from './common/guards/scope.guard.js';
 import { PlatformAuditInterceptor } from './common/platform-audit.interceptor.js';
@@ -47,6 +48,7 @@ import { TenantModule } from './modules/tenant/index.js';
     { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: FeatureGuard },
+    { provide: APP_GUARD, useClass: ModuleGuard },
     { provide: APP_GUARD, useClass: ScopeGuard },
     { provide: APP_GUARD, useClass: PlatformAuthGuard },
     // 租户上下文先注入，审计拦截器随后按当前租户落库（技术方案 §8.5）

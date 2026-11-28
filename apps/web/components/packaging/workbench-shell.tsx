@@ -12,9 +12,9 @@ interface WorkbenchShellProps {
 }
 
 // 工作台壳（product/包装设计.md R-包装设计-006 · 工作台 / design/包装设计.md §9.2）：
-// 左栏通高；顶栏只覆盖主内容区（画布 + 右栏）；中央为「视图栏 + 画布 + 底部面板」；
-// 右栏在顶栏下方通高，宽度随开合过渡。平台壳不再做颜色特例：
-// 左栏用 bg-sidebar，顶栏 / 画布 / 右栏 / 底栏用 content 白。
+// 左栏通高；顶栏只覆盖主内容区（画布 + 右栏）；中央只有「视图栏 + 画布」；
+// 欢迎态左 / 右栏不渲染，主区域由结构卡占满；右栏在顶栏下方通高，宽度随开合过渡。平台壳不再做颜色特例：
+// 左栏用 bg-sidebar，顶栏 / 画布 / 右栏用 content 白。
 export function WorkbenchShell({
   topBar,
   left,

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+﻿﻿﻿﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -150,6 +150,11 @@ svg{display:block}
 .fld input:disabled,.fld input[readonly]{background:var(--table-head);color:var(--ink-2)}
 .fld-row{display:flex;gap:8px}
 .fld-row .fld{flex:1;min-width:0}
+.sc-flag-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px;margin:3px 0 6px}
+.sc-flag{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-2);cursor:pointer}
+.sc-flag .switch{width:28px;height:16px}
+.sc-flag .switch i{width:12px;height:12px}
+.sc-flag .switch.on i{left:14px}
 .hint{font-size:11.5px;color:var(--ink-3);line-height:1.55;margin-top:5px}
 .cselect{width:100%;height:32px;border:1px solid var(--line);border-radius:6px;background:var(--surface);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 9px;font-size:13px;color:var(--ink);text-align:left}
 .cselect:hover{border-color:#d8d2c6}
@@ -347,6 +352,47 @@ table.grid .row-actions button:hover{background:var(--danger-soft);color:var(--d
 .cut-row .bar i:nth-child(2n){background:#b8d8c2}
 .cut-row .bar i:nth-child(3n){background:#6fae87}
 .cut-row .pct{width:44px;text-align:right;font-family:var(--mono);color:var(--ink-3);flex:0 0 auto}
+/* D-49 开料排版 */
+.cut-param-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cut-param-grid .fld{margin:0}
+.cut-param-grid .fld:last-child{grid-column:1 / -1}
+.cut-summary{display:flex;flex-wrap:wrap;gap:6px 14px;padding:9px 12px;background:var(--table-head);border-bottom:1px solid var(--line)}
+.cut-summary .item{font-size:11px;color:var(--ink-2)}
+.cut-summary .item b{font-family:var(--mono);color:var(--ink);font-size:12px}
+.cut-bin{padding:8px 12px;border-bottom:1px dashed var(--line-soft)}
+.cut-bin:last-child{border-bottom:0}
+.cut-bin-head{display:flex;align-items:center;gap:8px;font-size:11px;margin-bottom:5px}
+.cut-bin-head .spec{width:76px;flex:0 0 auto;font-family:var(--mono);color:var(--ink-2)}
+.cut-bin-head .cut-bin-title{flex:1;min-width:0;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cut-pct{font-family:var(--mono);flex:0 0 auto;font-size:11px}
+.cut-pct.good{color:var(--primary)}
+.cut-pct.mid{color:var(--warn)}
+.cut-pct.bad{color:var(--danger)}
+.cut-bar{height:18px;border-radius:3px;background:#eee9df;overflow:hidden;display:flex;border:1px solid #e2dccf}
+.cut-bar i{display:flex;align-items:center;justify-content:center;height:100%;background:#8fbf9f;border-right:1px solid rgba(255,255,255,.55);font-style:normal;font-size:9px;color:#1d4430;white-space:nowrap;overflow:hidden;min-width:0}
+.cut-bar i:nth-child(2n){background:#b8d8c2}
+.cut-bar i:nth-child(3n){background:#6fae87}
+.cut-bar i.off{background:repeating-linear-gradient(45deg,#f3efe5,#f3efe5 4px,#e7e1d2 4px,#e7e1d2 8px);border-right:0}
+.cut-bar.err{background:var(--danger-soft);border-color:#e7b9b3;align-items:center;justify-content:center;font-size:10px;font-weight:600;color:var(--danger)}
+.cut-bin-foot{font-size:10px;color:var(--ink-3);margin-top:4px;font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cut-alert{display:flex;align-items:flex-start;gap:6px;background:var(--warn-soft);color:var(--warn);border:1px solid #f0dcb4;border-radius:6px;padding:7px 9px;font-size:10.5px;line-height:1.65}
+.cut-alert.err{background:var(--danger-soft);color:var(--danger);border-color:#e7b9b3}
+.cut-alert .ic{margin-top:1px}
+.cut-sheet-grid{display:flex;flex-direction:column;gap:10px}
+.cut-sheet{border:1px solid var(--line);border-radius:8px;padding:7px 7px 5px;background:var(--surface)}
+.cut-sheet-head{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--ink-3);margin-bottom:5px}
+.cut-sheet-head b{color:var(--ink);font-size:11.5px}
+.cut-sheet-head span:last-child{margin-left:auto;font-family:var(--mono)}
+.cut-sheet-svg{width:100%;height:auto;max-height:260px;display:block;background:#fbfaf7;border-radius:4px}
+.cut-sheet-foot{font-size:10px;color:var(--ink-3);margin-top:4px;line-height:1.5}
+.cut-line{stroke:#b83e38;stroke-width:2;stroke-dasharray:6 5;vector-effect:non-scaling-stroke;opacity:.75}
+.cut-reg{border:1px solid var(--line);border-radius:6px;overflow:hidden;font-size:10.5px;background:var(--surface)}
+.cut-reg-head,.cut-reg-row{display:grid;grid-template-columns:26% 23% 18% 33%}
+.cut-reg-head>div,.cut-reg-row>div{padding:6px 7px;border-bottom:1px solid var(--line-soft);min-width:0;word-break:break-word;line-height:1.5}
+.cut-reg-head{background:var(--table-head);font-weight:600;color:var(--ink-2)}
+.cut-reg-body{max-height:340px;overflow:auto}
+.cut-reg-row .mono{font-family:var(--mono);font-size:10px}
+.cut-reg-row .tag.red{background:var(--danger-soft);color:var(--danger)}
 .empty-mini{padding:22px 12px;text-align:center;color:var(--ink-3);font-size:11.5px;line-height:1.7}
 .tpl-card.free{border-style:dashed;border-color:#c9bda6;background:linear-gradient(180deg,#fffdf8,#fbf7ee)}
 .tpl-card.free .tpl-thumb{background:#fff8e9}
@@ -1864,18 +1910,29 @@ function defaultRuleData() {
       { max: 1500, minBoard: 15, minRunnerW: 90, minRunnerT: 45 },
       { max: 3000, minBoard: 18, minRunnerW: 100, minRunnerT: 60 },
       { max: 99999, minBoard: 21, minRunnerW: 120, minRunnerT: 90 }
-    ]
+    ],
+    calcRules: clone(DEFAULT_CALC_RULES)
   };
+}
+/* 使用工况 11 个计算系数默认值（对齐原工具；D-08：属规则集，标准模式隐藏、专家可改） */
+const DEFAULT_CALC_RULES = {
+  dynamicFactor: 1.3, safety: 2, distribution: 0.85, deflectionRatio: 200,
+  rackSpan: 1000, forkSpacing: 600, stackFactor: 1.5, compositeEfficiency: 0.25,
+  nailCapacity: 450, nailsPerJoint: 3, effectiveJoints: 9
+};
+function calcOpts(instance) {
+  const data = resolveRuleData(instance && instance.ruleSetVersion) || defaultRuleData();
+  return Object.assign({}, DEFAULT_CALC_RULES, (data && data.calcRules) || {}, (instance && instance.calcRules) || {});
 }
 
 const MATERIALS = [
-  { id: 'pine', name: '松木', type: 'solid', density: 500, E: 10000, bending: 24, shear: 3, compression: 4, price: 1850, fumigation: true },
-  { id: 'radiata', name: '辐射松', type: 'solid', density: 500, E: 10000, bending: 26, shear: 3.2, compression: 4.2, price: 2050, fumigation: true },
-  { id: 'spruce', name: '云杉', type: 'solid', density: 450, E: 10000, bending: 24, shear: 3, compression: 3.8, price: 2150, fumigation: true },
-  { id: 'douglas', name: '花旗松', type: 'solid', density: 530, E: 12000, bending: 32, shear: 4, compression: 5, price: 2200, fumigation: true },
-  { id: 'plywood', name: '胶合板', type: 'panel', density: 600, E: 8000, bending: 20, shear: 3, compression: 5, price: 2600, fumigation: false },
-  { id: 'lvl', name: 'LVL', type: 'engineered', density: 650, E: 12000, bending: 28, shear: 3.5, compression: 6, price: 2900, fumigation: false },
-  { id: 'osb', name: 'OSB', type: 'panel', density: 620, E: 5000, bending: 15, shear: 2.5, compression: 4, price: 2200, fumigation: false }
+  { id: 'pine', name: '松木', type: 'solid', density: 500, E: 10000, bending: 24, shear: 3, compression: 4, price: 1850, billUnit: 'm³', waste: 0.08, fumigation: true },
+  { id: 'radiata', name: '辐射松', type: 'solid', density: 500, E: 10000, bending: 26, shear: 3.2, compression: 4.2, price: 2050, billUnit: 'm³', waste: 0.08, fumigation: true },
+  { id: 'spruce', name: '云杉', type: 'solid', density: 450, E: 10000, bending: 24, shear: 3, compression: 3.8, price: 2150, billUnit: 'm³', waste: 0.08, fumigation: true },
+  { id: 'douglas', name: '花旗松', type: 'solid', density: 530, E: 12000, bending: 32, shear: 4, compression: 5, price: 2200, billUnit: 'm³', waste: 0.08, fumigation: true },
+  { id: 'plywood', name: '胶合板', type: 'panel', density: 600, E: 8000, bending: 20, shear: 3, compression: 5, price: 31.2, billUnit: 'm²', waste: 0.06, fumigation: false },
+  { id: 'lvl', name: 'LVL', type: 'engineered', density: 650, E: 12000, bending: 28, shear: 3.5, compression: 6, price: 2900, billUnit: 'm³', waste: 0.06, fumigation: false },
+  { id: 'osb', name: 'OSB', type: 'panel', density: 620, E: 5000, bending: 15, shear: 2.5, compression: 4, price: 26.4, billUnit: 'm²', waste: 0.06, fumigation: false }
 ];
 const matById = (id) => MATERIALS.find(m => m.id === id) || MATERIALS[0];
 
@@ -1889,9 +1946,11 @@ function P(name, role, materialId, orientation, length, width, thickness, quanti
 }
 function baseParams(o = {}) {
   return Object.assign({
-    basis: 'outer', length: 1200, width: 800, height: 900,
+    basis: 'outer', length: 1200, width: 800, height: 900, quantity: 1,
     boardThickness: 12, frameThickness: 30, baseHeight: 0, clearance: 0,
     loadWeight: 500, stackLayers: 1, forkEntry: '2',
+    loadType: 'uniform', loadMode: 'fork',
+    enabled: { floor: true, fork: true, stack: true, rack: true },
     transport: 'exportSea', destination: '通用出口'
   }, o);
 }
@@ -1949,16 +2008,16 @@ function seedTemplates() {
   t.push(makeTemplate('tpl_box_inner', '全夹板木箱 · 内光', 'box', 'plywoodInner', '常用内光夹板构造', '夹板安装在框架内侧，外侧立柱与上下横档完整外露', baseParams({ length: 1200, width: 800, height: 900, boardThickness: 12, frameThickness: 60, baseHeight: 90 }), [
     P('滑木', 'RUNNER', 'pine', 'X', 'outerLength', 90, 90, 3, 'distribute-z'),
     ...boxPanels(12), ...boxBattens()
-  ]));
+  ], { panelMode: 'inner' }));
   t.push(makeTemplate('tpl_box_outer', '全夹板木箱 · 外光', 'box', 'plywoodOuter', '常用外光夹板构造', '夹板安装在框架外侧，形成连续平整外表面并覆盖外框', baseParams({ length: 1200, width: 800, height: 900, boardThickness: 12, frameThickness: 60, baseHeight: 90 }), [
     P('滑木', 'RUNNER', 'pine', 'X', 'outerLength', 90, 90, 3, 'distribute-z'),
     ...boxPanels(12), ...boxBattens()
-  ]));
+  ], { panelMode: 'outer' }));
   t.push(makeTemplate('tpl_box_nine', '九墩四面进叉全夹板木箱', 'box', 'nineBlock', '颂林标准样式', '三根底拉条 + 3×3 九墩底座 + 内嵌底板 + 四周箱板与外部横竖档', baseParams({ length: 1210, width: 830, height: 550, boardThickness: 12, frameThickness: 60, baseHeight: 90, forkEntry: '4' }), [
     P('底拉条', 'BATTEN', 'pine', 'X', 'outerWidth', 60, 18, 2, 'distribute-x'),
     P('墩块', 'BLOCK', 'pine', 'X', 90, 90, 90, 9, 'grid'),
     ...boxPanels(12), ...boxBattens()
-  ]));
+  ], { panelMode: 'inner' }));
 
   t.push(makeTemplate('tpl_pallet_block', '九墩块四向进叉托盘', 'pallet', 'block', '行业通行 / ISO 8611', '5 面板 · 3 中间纵梁板 · 9 墩块 · 3 底板', baseParams({ length: 1200, width: 800, height: 130, boardThickness: 20, baseHeight: 70, loadWeight: 1000, forkEntry: '4' }), [
     P('面板', 'TOP_DECK', 'pine', 'Y', 'outerWidth', 90, 20, 5, 'distribute-x'),
@@ -2112,8 +2171,20 @@ function resolveEnv(instance) {
   const F = Math.max(0, num(p.frameThickness, 0));
   const base = Math.max(0, num(p.baseHeight, 0));
   const clear = Math.max(0, num(p.clearance, 0));
+  const bottomBuffer = Math.max(0, num(p.bottomBuffer, 0));
   let outerL, outerW, outerH, innerL, innerW, innerH;
-  if (p.basis === 'inner') {
+  let productL = 0, productW = 0, productH = 0;
+  if (p.basis === 'product') {
+    productL = Math.max(1, num(p.length, 1200));
+    productW = Math.max(1, num(p.width, 800));
+    productH = Math.max(1, num(p.height, 900));
+    innerL = productL + 2 * clear;
+    innerW = productW + 2 * clear;
+    innerH = productH + clear + bottomBuffer;
+    outerL = innerL + 2 * T;
+    outerW = innerW + 2 * T;
+    outerH = innerH + base + 2 * T;
+  } else if (p.basis === 'inner') {
     innerL = Math.max(1, num(p.length, 1200));
     innerW = Math.max(1, num(p.width, 800));
     innerH = Math.max(1, num(p.height, 900));
@@ -2131,7 +2202,8 @@ function resolveEnv(instance) {
   const ctx = {
     outerLength: outerL, outerWidth: outerW, outerHeight: outerH,
     innerLength: innerL, innerWidth: innerW, innerHeight: innerH,
-    boardThickness: T, frameThickness: F, baseHeight: base, clearance: clear,
+    boardThickness: T, frameThickness: F, baseHeight: base, clearance: clear, bottomBuffer: bottomBuffer,
+    productLength: productL, productWidth: productW, productHeight: productH,
     loadWeight: num(p.loadWeight, 0), stackLayers: Math.max(1, num(p.stackLayers, 1)),
     length: outerL, width: outerW, height: outerH, board: T, weight: num(p.loadWeight, 0),
     L: outerL, W: outerW, H: outerH, T,
@@ -2238,9 +2310,41 @@ function gridPositions(L, W, l, w, qty) {
   return out;
 }
 
+/* D-23：预留参数接线——收口型式 / 底板做法 直接改写板件裁切尺寸（BOM、开料、几何同步） */
+function applyAssemblyRules(instance, parts, env) {
+  if (!instance || instance.category === 'pallet') return parts;
+  const r = instance.rules || {};
+  const L = env.outerL, W = env.outerW, T = env.T;
+  parts.forEach(p => {
+    if (!p.r_quantity) return;
+    if (p.role === 'SIDE_PANEL') {
+      /* 侧包端：侧板通长包住端板；四面平齐：侧板缩进两端板厚 */
+      p.r_length = r.closure === 'sideWrapEnd' ? L : Math.max(1, L - 2 * T);
+    } else if (p.role === 'END_DECK') {
+      p.r_length = r.closure === 'sideWrapEnd' ? Math.max(1, W - 2 * T) : W;
+    } else if (p.role === 'BOTTOM_DECK' && r.floorType === 'inset') {
+      /* 缩进包底：底板缩进到侧/端板内侧 */
+      p.r_length = Math.max(1, L - 2 * T);
+      p.r_width = Math.max(1, W - 2 * T);
+    }
+  });
+  return parts;
+}
+
 function buildGeometry(instance, parts, env) {
-  const L = env.outerL, W = env.outerW, H = env.outerH;
+  const L = env.outerL, W = env.outerW;
+  let H = env.outerH;
   const isPallet = instance.category === 'pallet';
+  const rules = instance.rules || {};
+  const tplInfo = typeof getTemplate === 'function' ? getTemplate() : null;
+  const panelMode = (tplInfo && tplInfo.panelMode) || null;
+  const skinMode = panelMode || 'outer';
+  const skinInset = skinMode === 'inner'
+    ? Math.max(0, ...parts.filter(p => p.role === 'BATTEN' && p.r_quantity > 0).map(p => Number(p.r_thickness) || 0))
+    : 0;
+  /* D-23：底方内移 / 墩子内移——内移量联动支承位置与叉孔开口 */
+  const baseInset = isPallet ? Math.max(0, num(rules.baseInset, 0)) : 0;
+  const blockInset = isPallet ? Math.max(0, num(rules.blockInset, 0)) : 0;
   const pieces = [];
   const byRole = (role) => parts.filter(p => p.role === role && p.r_quantity > 0);
   const first = (role) => byRole(role)[0] || null;
@@ -2254,6 +2358,13 @@ function buildGeometry(instance, parts, env) {
   const runnerH = runner ? runner.r_thickness : 0;
   const dun = first('DUNNAGE');
   const dunH = dun ? dun.r_thickness : 0;
+  /* D-04：托盘总高由各层构件叠高自动计算，参数里的「高」不再手填 */
+  if (isPallet) {
+    const stackH = bottomH + blockH + runnerH + dunH;
+    H = Math.max(1, (env.base > 0 ? Math.max(env.base, stackH) : stackH) + topH);
+    env.outerH = H;
+    env.innerH = Math.max(0, H - env.base - 2 * env.T);
+  }
   const baseTop = env.base > 0 ? Math.max(env.base, blockH + runnerH + dunH) : Math.max(blockH + runnerH + dunH, runnerH + dunH);
   const bodyY0 = baseTop + bottomH;
   const bodyH = Math.max(1, H - bodyY0 - topH);
@@ -2313,9 +2424,10 @@ function buildGeometry(instance, parts, env) {
     if (isPallet) {
       const palletBottom = bottomDeck ? bottomH : 0;
       if (role === 'BLOCK') {
-        gridPositions(L, W, rl, rw, qty).forEach(p => add(part, rl, rw, rt, p.x, palletBottom + rt / 2, p.z));
+        const gL = Math.max(rl, L - 2 * blockInset), gW = Math.max(rw, W - 2 * blockInset);
+        gridPositions(gL, gW, rl, rw, qty).forEach(p => add(part, rl, rw, rt, p.x + blockInset, palletBottom + rt / 2, p.z + blockInset));
       } else if (role === 'STRINGER' || role === 'RUNNER') {
-        distPositions(W, rw, qty).forEach(z => add(part, rl, rw, rt, L / 2, palletBottom + blockH + rt / 2, z));
+        distPositions(Math.max(rw, W - 2 * baseInset), rw, qty).forEach(z => add(part, rl, rw, rt, L / 2, palletBottom + blockH + rt / 2, z + baseInset));
       } else if (role === 'BOTTOM_DECK') {
         const y = rt / 2;
         if (part.orientation === 'Y') {
@@ -2363,36 +2475,47 @@ function buildGeometry(instance, parts, env) {
       const h = Math.max(1, rw);
       const y = bodyY0 + h / 2;
       const t = Math.max(1, rt);
-      [t / 2, W - t / 2].forEach(z => add(part, rl, t, h, L / 2, y, z));
+      const inset = skinMode === 'inner' ? skinInset : 0;
+      [inset + t / 2, W - inset - t / 2].forEach(z => add(part, rl, t, h, L / 2, y, z));
     } else if (role === 'END_DECK') {
       const h = Math.max(1, rw);
       const y = bodyY0 + h / 2;
       const t = Math.max(1, rt);
-      [t / 2, L - t / 2].forEach(x => add(part, t, rl, h, x, y, W / 2));
+      const inset = skinMode === 'inner' ? skinInset : 0;
+      [inset + t / 2, L - inset - t / 2].forEach(x => add(part, t, rl, h, x, y, W / 2));
     } else if (role === 'BATTEN') {
       const attachEnd = part.attach === '端板' || layout === 'end-battens';
+      const ribOut = panelMode === 'inner' ? true : panelMode === 'outer' ? false : rules.ribSide === 'out';
       if (attachEnd) {
         const positions = distPositions(bodyH, Math.max(1, rw), Math.max(1, qty / 2), 40);
-        [endT + rt / 2, L - endT - rt / 2].forEach(x => positions.forEach(yy => add(part, rt, rl, rw, x, bodyY0 + yy, W / 2)));
+        const xs = ribOut ? [rt / 2, L - rt / 2] : [endT + rt / 2, L - endT - rt / 2];
+        xs.forEach(x => positions.forEach(yy => add(part, rt, rl, rw, x, bodyY0 + yy, W / 2)));
       } else {
         const positions = distPositions(bodyH, Math.max(1, rw), Math.max(1, qty / 2), 40);
-        [sideT + rt / 2, W - sideT - rt / 2].forEach(z => positions.forEach(yy => add(part, rl, rt, rw, L / 2, bodyY0 + yy, z)));
+        const zs = ribOut ? [rt / 2, W - rt / 2] : [sideT + rt / 2, W - sideT - rt / 2];
+        zs.forEach(z => positions.forEach(yy => add(part, rl, rt, rw, L / 2, bodyY0 + yy, z)));
       }
     } else if (role === 'VERTICAL') {
       const sectionX = Math.max(1, rl), sectionZ = Math.max(1, rw), h = Math.max(1, rt);
       const y = bodyY0 + h / 2;
+      const frameOff = skinMode === 'outer' ? env.T : 0;
       const corners = [
-        { x: frameT / 2, z: frameT / 2 }, { x: L - frameT / 2, z: frameT / 2 },
-        { x: frameT / 2, z: W - frameT / 2 }, { x: L - frameT / 2, z: W - frameT / 2 }
+        { x: frameOff + sectionX / 2, z: frameOff + sectionZ / 2 },
+        { x: L - frameOff - sectionX / 2, z: frameOff + sectionZ / 2 },
+        { x: frameOff + sectionX / 2, z: W - frameOff - sectionZ / 2 },
+        { x: L - frameOff - sectionX / 2, z: W - frameOff - sectionZ / 2 }
       ];
       corners.forEach(p => add(part, sectionX, sectionZ, h, p.x, y, p.z));
     } else if (role === 'FRAME') {
       if (layout === 'corners') {
         const sectionX = Math.max(1, rl), sectionZ = Math.max(1, rw), h = Math.max(1, rt);
         const y = bodyY0 + h / 2;
+        const frameOff = skinMode === 'outer' ? env.T : 0;
         const corners = [
-          { x: frameT / 2, z: frameT / 2 }, { x: L - frameT / 2, z: frameT / 2 },
-          { x: frameT / 2, z: W - frameT / 2 }, { x: L - frameT / 2, z: W - frameT / 2 }
+          { x: frameOff + sectionX / 2, z: frameOff + sectionZ / 2 },
+          { x: L - frameOff - sectionX / 2, z: frameOff + sectionZ / 2 },
+          { x: frameOff + sectionX / 2, z: W - frameOff - sectionZ / 2 },
+          { x: L - frameOff - sectionX / 2, z: W - frameOff - sectionZ / 2 }
         ];
         corners.forEach(p => add(part, sectionX, sectionZ, h, p.x, y, p.z));
       } else if (layout === 'ends') {
@@ -2517,31 +2640,185 @@ function buildGeometry(instance, parts, env) {
 /* ================= BOM / 开料 ================= */
 function buildBOM(instance, parts, geo, env) {
   const rows = [];
+  const overrides = (instance && instance.priceOverrides) || {};
+  const qtyBoxes = Math.max(1, Math.round(num(instance && instance.params && instance.params.quantity, 1)));
+  const SOURCE_TEXT = { template: '模板', rule: '规则', manual: '手工', standard: '国标', formula: '公式', custom: '自定义' };
+  const BASIS_TEXT = {
+    template: '模板默认尺寸', rule: '按规则集推荐', manual: '手工覆盖',
+    standard: '按国标知识包推荐', formula: '由公式派生', custom: '自定义构件'
+  };
   parts.forEach(p => {
     if (!p.r_quantity) return;
     const l = p.r_length, w = p.r_width, t = p.r_thickness, q = p.r_quantity;
-    const vol = l * w * t * q / 1e9;
+    const netVolume = l * w * t * q / 1e9;
+    const waste = Math.max(0, num(p.material.waste, 0));
+    const volume = netVolume * (1 + waste);
     const area = (p.roleMeta.kind === 'panel' || p.roleMeta.kind === 'deck' || p.material.type === 'panel')
       ? l * w * q / 1e6 : 0;
-    const weight = vol * p.material.density;
-    const cost = vol * p.material.price;
+    const unit = p.material.billUnit || (p.material.type === 'panel' ? 'm²' : 'm³');
+    const price = num(overrides[p.materialId], 0) > 0 ? num(overrides[p.materialId], 0) : p.material.price;
+    const weight = volume * p.material.density;
+    let usageNet, usage, usageUnit, cost;
+    if (unit === 'm²') {
+      usageUnit = 'm²';
+      usageNet = area;
+      usage = area * (1 + waste);
+      cost = usage * price;
+    } else if (unit === 'm³') {
+      usageUnit = p.material.type === 'solid' ? 'm' : 'm³';
+      usageNet = p.material.type === 'solid' ? l * q / 1000 : netVolume;
+      usage = volume;
+      cost = volume * price;
+    } else {
+      usageUnit = '件';
+      usageNet = q;
+      usage = q;
+      cost = q * price;
+    }
+    const src = p.source || 'template';
     rows.push({
       partId: p.id, name: p.name, role: p.role, roleLabel: p.roleMeta.label,
       materialId: p.materialId, materialName: p.material.name,
       spec: `${round(l)}×${round(w)}×${round(t)}`,
       length: l, width: w, thickness: t, qty: q,
-      volume: vol, area, weight, cost
+      netVolume, volume, waste, price, area, weight, cost,
+      unit, usageNet, usage, usageUnit,
+      sourceText: SOURCE_TEXT[src] || src,
+      basisText: BASIS_TEXT[src] || '—'
     });
   });
+  const netVolume = rows.reduce((s, r) => s + r.netVolume, 0);
   const volume = rows.reduce((s, r) => s + r.volume, 0);
   const area = rows.reduce((s, r) => s + r.area, 0);
   const weight = rows.reduce((s, r) => s + r.weight, 0);
   const cost = rows.reduce((s, r) => s + r.cost, 0);
-  return { rows, volume, area, weight, cost };
+  const groupDefs = {
+    solid: { label: '实木', unit: 'm' },
+    engineered: { label: '工程木', unit: 'm³' },
+    panel: { label: '板材', unit: 'm²' },
+    other: { label: '五金 / 其他', unit: '件' }
+  };
+  const groups = {};
+  rows.forEach(r => {
+    const mat = matById(r.materialId);
+    const key = groupDefs[mat.type] ? mat.type : 'other';
+    const def = groupDefs[key];
+    const g = groups[key] || (groups[key] = { key, label: def.label, unit: def.unit, usage: 0, cost: 0, rows: 0 });
+    g.usage += (key === 'solid' ? r.usageNet : key === 'panel' ? r.usageNet : key === 'engineered' ? r.netVolume : r.qty);
+    g.cost += r.cost;
+    g.rows++;
+  });
+  return {
+    rows, netVolume, volume, area, weight, cost,
+    qtyBoxes,
+    totalNetVolume: netVolume * qtyBoxes,
+    totalVolume: volume * qtyBoxes,
+    totalArea: area * qtyBoxes,
+    totalWeight: weight * qtyBoxes,
+    totalCost: cost * qtyBoxes,
+    groups
+  };
 }
 
+/* D-49：开料排版（托盘 / 木箱共用）——参数可编辑、实木套裁、板料 2D 排样、超板拆分与分件对应 */
+const CUT_DEFAULTS = { stockLength: 4000, kerf: 3, sheetLength: 2440, sheetWidth: 1220, sheetKerf: 3 };
+function cutSettings(env) {
+  const p = (env && env.p) || {};
+  return {
+    stock: clamp(num(p.stockLength, CUT_DEFAULTS.stockLength), 500, 12000),
+    kerf: clamp(num(p.kerf, CUT_DEFAULTS.kerf), 0, 30),
+    sheetL: clamp(num(p.sheetLength, CUT_DEFAULTS.sheetLength), 300, 6000),
+    sheetW: clamp(num(p.sheetWidth, CUT_DEFAULTS.sheetWidth), 300, 3000),
+    sheetKerf: clamp(num(p.sheetKerf, CUT_DEFAULTS.sheetKerf), 0, 30)
+  };
+}
+function woodComboText(pieces) {
+  const map = new Map();
+  pieces.forEach(p => { const k = round(p.length); map.set(k, (map.get(k) || 0) + 1); });
+  return Array.from(map.entries()).sort((a, b) => b[0] - a[0]).map(([len, n]) => (n > 1 ? n + '×' : '') + fmt(len)).join(' + ');
+}
+/* 板件超原板：按最少块数拆分为等大方块（保留整宽优先，减少拼缝） */
+function planPanelSplit(l, w, sheetL, sheetW) {
+  const eps = 0.01;
+  if (l <= sheetL + eps && w <= sheetW + eps) return { n: 1, m: 1, tileL: round(l), tileW: round(w), tiles: [{ l, w }] };
+  if (l <= sheetW + eps && w <= sheetL + eps) return { n: 1, m: 1, tileL: round(l), tileW: round(w), tiles: [{ l, w }] };
+  let best = null;
+  for (let n = 1; n <= 12; n++) {
+    for (let m = 1; m <= 12; m++) {
+      const tl = l / n, tw = w / m;
+      const direct = tl <= sheetL + eps && tw <= sheetW + eps;
+      const rot = tl <= sheetW + eps && tw <= sheetL + eps;
+      if (!direct && !rot) continue;
+      const score = n * m * 100 + (m - 1) * 8 + Math.abs(n - m) * 0.5 + (direct ? 0 : 2);
+      if (!best || score < best.score) best = { n, m, tileL: round(tl, 1), tileW: round(tw, 1), score };
+    }
+  }
+  if (!best) return { n: 1, m: 1, tileL: round(l), tileW: round(w), tiles: [{ l, w }], impossible: true };
+  const tiles = [];
+  for (let i = 0; i < best.n; i++) for (let j = 0; j < best.m; j++) tiles.push({ l: best.n > 1 ? round(l / best.n, 1) : l, w: best.m > 1 ? round(w / best.m, 1) : w });
+  return { n: best.n, m: best.m, tileL: best.tileL, tileW: best.tileW, tiles };
+}
+/* 货架式排样：按行（纵向条带）放置，允许 90° 旋转；生成纵切 / 横切刀路 */
+function packPanelSheets(items, SW, SH, kerf) {
+  const sheets = [];
+  const eps = 0.01;
+  function candidateFor(sh, it) {
+    let best = null;
+    const orient = [[it.l, it.w, false], [it.w, it.l, true]];
+    sh.shelves.forEach(shelf => {
+      orient.forEach(([w, h, rotated]) => {
+        if (!(w > 0) || !(h > 0) || w > SW + eps || h > shelf.h + eps) return;
+        const pad = shelf.items.length ? kerf : 0;
+        if (shelf.x + pad + w > SW + eps) return;
+        const score = (shelf.h - h) * 2 + (SW - shelf.x - pad - w) + (rotated ? 0.5 : 0);
+        if (!best || score < best.score) best = { shelf, w, h, rotated, x: shelf.x + pad, y: shelf.y, score };
+      });
+    });
+    if (best) return best;
+    const last = sh.shelves[sh.shelves.length - 1];
+    const y = last ? last.y + last.h + kerf : 0;
+    orient.forEach(([w, h, rotated]) => {
+      if (!(w > 0) || !(h > 0) || w > SW + eps || y + h > SH + eps) return;
+      const score = (SW - w) + (rotated ? 1 : 0);
+      if (!best || score < best.score) best = { shelf: null, w, h, rotated, x: 0, y, score };
+    });
+    return best;
+  }
+  function place(sh, it, cand) {
+    let shelf = cand.shelf;
+    if (!shelf) { shelf = { y: cand.y, h: cand.h, x: 0, items: [] }; sh.shelves.push(shelf); }
+    const pl = { name: it.name, x: cand.x, y: cand.y, w: cand.w, h: cand.h, rotated: cand.rotated, regKey: it.regKey, copy: it.copy, tileIndex: it.tileIndex, tileCount: it.tileCount };
+    shelf.items.push(pl);
+    sh.items.push(pl);
+    shelf.x = cand.x + cand.w + kerf;
+    shelf.h = Math.max(shelf.h, cand.h);
+  }
+  items.slice().sort((a, b) => Math.max(b.l, b.w) - Math.max(a.l, a.w) || b.l * b.w - a.l * a.w).forEach(it => {
+    for (const sh of sheets) {
+      const cand = candidateFor(sh, it);
+      if (cand) { place(sh, it, cand); return; }
+    }
+    const sh = { shelves: [], items: [] };
+    sheets.push(sh);
+    const cand = candidateFor(sh, it);
+    if (cand) place(sh, it, cand);
+    else {
+      const pl = { name: it.name, x: 0, y: 0, w: Math.min(SW, it.l), h: Math.min(SH, it.w), rotated: false, regKey: it.regKey, copy: it.copy, tileIndex: it.tileIndex, tileCount: it.tileCount, overflow: true };
+      sh.items.push(pl);
+      sh.shelves.push({ y: 0, h: pl.h, x: pl.w + kerf, items: [pl] });
+    }
+  });
+  sheets.forEach(sh => {
+    sh.ripCuts = sh.shelves.slice(1).map(s => round(s.y - kerf / 2, 1));
+    sh.crossCuts = sh.shelves.map(s => ({
+      y: s.y, h: s.h,
+      cuts: s.items.slice(1).map(p => round(p.x - kerf / 2, 1))
+    })).filter(c => c.cuts.length);
+  });
+  return sheets;
+}
 function buildCut(parts, env) {
-  const stock = 4000, kerf = 3;
+  const cfg = cutSettings(env);
   const wood = [];
   const groups = new Map();
   parts.forEach(p => {
@@ -2549,63 +2826,103 @@ function buildCut(parts, env) {
     if (!['solid', 'engineered'].includes(p.material.type)) return;
     const key = `${round(p.r_width)}×${round(p.r_thickness)}`;
     if (!groups.has(key)) groups.set(key, []);
-    for (let i = 0; i < p.r_quantity; i++) groups.get(key).push({ name: p.name, length: p.r_length });
+    for (let i = 0; i < p.r_quantity; i++) groups.get(key).push({ name: p.name, role: p.role, length: Math.max(0, num(p.r_length, 0)) });
   });
   groups.forEach((cuts, spec) => {
     const bars = [];
-    cuts.slice().sort((a, b) => b.length - a.length).forEach(c => {
-      if (c.length + kerf > stock) { bars.push({ pieces: [c], used: c.length + kerf, error: true }); return; }
+    cuts.filter(c => c.length > 0).sort((a, b) => b.length - a.length).forEach(c => {
+      if (c.length > cfg.stock) {
+        const n = Math.max(2, Math.ceil(c.length / cfg.stock));
+        bars.push({ pieces: [c], used: c.length, error: true, suggestion: `超原料 ${fmt(c.length - cfg.stock)} mm；建议对接 ${n} 段 × ${fmt(c.length / n)} mm` });
+        return;
+      }
       let best = null, remain = Infinity;
       bars.forEach(b => {
-        const r = stock - b.used - c.length - kerf;
+        if (b.error) return;
+        const pad = b.pieces.length ? cfg.kerf : 0;
+        const r = cfg.stock - b.used - pad - c.length;
         if (r >= 0 && r < remain) { best = b; remain = r; }
       });
       if (!best) { best = { pieces: [], used: 0 }; bars.push(best); }
-      best.pieces.push(c); best.used += c.length + kerf;
+      best.used += (best.pieces.length ? cfg.kerf : 0) + c.length;
+      best.pieces.push(c);
     });
-    bars.forEach((b, i) => wood.push({ spec, index: i + 1, pieces: b.pieces, used: b.used, stock, utilization: b.used / stock, error: !!b.error }));
+    bars.forEach((b, i) => {
+      wood.push({
+        spec, index: i + 1, pieces: b.pieces, used: b.used, stock: cfg.stock,
+        offcut: b.error ? 0 : Math.max(0, cfg.stock - b.used),
+        utilization: b.error ? null : b.used / cfg.stock,
+        error: !!b.error, suggestion: b.suggestion || '', combo: woodComboText(b.pieces)
+      });
+    });
   });
 
-  const sheetL = 2440, sheetW = 1220, sheetKerf = 3;
-  const panels = [];
-  const byTh = new Map();
+  const panelParts = [];
   parts.forEach(p => {
     if (!p.r_quantity) return;
     if (p.material.type !== 'panel') return;
-    const key = round(p.r_thickness);
-    if (!byTh.has(key)) byTh.set(key, []);
-    for (let i = 0; i < p.r_quantity; i++) byTh.get(key).push({ name: p.name, l: p.r_length, w: p.r_width });
+    const l = Math.max(0, num(p.r_length, 0));
+    const w = Math.max(0, num(p.r_width, 0));
+    if (l <= 0 || w <= 0) return;
+    for (let i = 0; i < p.r_quantity; i++) panelParts.push({ name: p.name, thickness: round(p.r_thickness), l, w });
   });
-  byTh.forEach((items, th) => {
-    const sheets = [];
-    items.slice().sort((a, b) => b.l * b.w - a.l * a.w).forEach(it => {
-      let placed = false;
-      for (const sh of sheets) {
-        if (sh.shelfY + Math.min(it.l, it.w) + sheetKerf <= sheetL && sh.x + Math.max(it.l, it.w) + sheetKerf <= sheetW) {
-          sh.items.push({ name: it.name, l: it.l, w: it.w, x: sh.x, y: sh.shelfY, rotated: false });
-          sh.x += Math.max(it.l, it.w) + sheetKerf; placed = true; break;
-        }
-        if (sh.x + Math.min(it.l, it.w) + sheetKerf <= sheetW) {
-          sh.shelfY += sh.shelfH + sheetKerf; sh.x = 0; sh.shelfH = 0;
-          if (sh.shelfY + Math.min(it.l, it.w) + sheetKerf <= sheetL) {
-            sh.items.push({ name: it.name, l: it.l, w: it.w, x: 0, y: sh.shelfY, rotated: false });
-            sh.x = Math.max(it.l, it.w) + sheetKerf; sh.shelfH = Math.min(it.l, it.w); placed = true; break;
-          }
-        }
-      }
-      if (!placed) {
-        const sh = { items: [], x: 0, shelfY: 0, shelfH: 0 };
-        sh.items.push({ name: it.name, l: it.l, w: it.w, x: 0, y: 0, rotated: false });
-        sh.x = Math.max(it.l, it.w) + sheetKerf; sh.shelfH = Math.min(it.l, it.w);
-        sheets.push(sh);
-      }
-    });
-    sheets.forEach((sh, i) => {
-      const used = sh.items.reduce((s, p) => s + p.l * p.w, 0);
-      panels.push({ thickness: th, index: i + 1, items: sh.items, used, sheet: sheetL * sheetW, utilization: used / (sheetL * sheetW) });
-    });
+  const byTh = new Map();
+  panelParts.forEach(it => {
+    if (!byTh.has(it.thickness)) byTh.set(it.thickness, []);
+    byTh.get(it.thickness).push(it);
   });
-  return { wood, panels, stock, sheetL, sheetW };
+  const panels = [], registers = [];
+  let sheetArea = 0, sheetUsed = 0;
+  Array.from(byTh.keys()).sort((a, b) => a - b).forEach(th => {
+    const packItems = [];
+    const regMap = new Map();
+    byTh.get(th).forEach((it, idx) => {
+      const plan = planPanelSplit(it.l, it.w, cfg.sheetL, cfg.sheetW);
+      const rk = `${it.name}|${round(it.l)}|${round(it.w)}`;
+      let reg = regMap.get(rk);
+      if (!reg) {
+        reg = {
+          name: it.name, l: it.l, w: it.w, thickness: th,
+          splitN: plan.n, splitM: plan.m, count: plan.tiles.length,
+          tileL: plan.tileL, tileW: plan.tileW, qty: 0, tiles: [], regKey: rk
+        };
+        regMap.set(rk, reg);
+      }
+      reg.qty++;
+      plan.tiles.forEach((tile, ti) => {
+        packItems.push({ name: it.name, l: tile.l, w: tile.w, regKey: rk, copy: idx + 1, tileIndex: ti + 1, tileCount: plan.tiles.length });
+      });
+    });
+    const packed = packPanelSheets(packItems, cfg.sheetW, cfg.sheetL, cfg.sheetKerf);
+    packed.forEach((sh, i) => {
+      const used = sh.items.reduce((s, p) => s + p.w * p.h, 0);
+      sh.items.forEach(pl => {
+        const reg = regMap.get(pl.regKey);
+        if (reg) reg.tiles.push({ sheet: i + 1, copy: pl.copy, tileIndex: pl.tileIndex, x: pl.x, y: pl.y, w: pl.w, h: pl.h, rotated: pl.rotated });
+      });
+      panels.push({
+        thickness: th, index: i + 1, items: sh.items, shelves: sh.shelves,
+        ripCuts: sh.ripCuts, crossCuts: sh.crossCuts,
+        used, sheet: cfg.sheetW * cfg.sheetL,
+        utilization: used / (cfg.sheetW * cfg.sheetL),
+        sheetW: cfg.sheetW, sheetL: cfg.sheetL
+      });
+      sheetArea += cfg.sheetW * cfg.sheetL;
+      sheetUsed += used;
+    });
+    registers.push(...Array.from(regMap.values()));
+  });
+  const splitAlerts = registers.filter(r => r.count > 1).map(r =>
+    `${r.name} ${fmt(r.l)}×${fmt(r.w)} × ${r.qty} 件 → 每件拆 ${r.splitN}×${r.splitM} = ${r.count} 块（${fmt(r.tileL)}×${fmt(r.tileW)} mm）`
+  );
+  return {
+    wood, panels, registers, splitAlerts,
+    stock: cfg.stock, kerf: cfg.kerf,
+    sheetL: cfg.sheetL, sheetW: cfg.sheetW, sheetKerf: cfg.sheetKerf,
+    sheetCount: panels.length,
+    sheetUtilization: sheetArea ? sheetUsed / sheetArea : 0,
+    settings: cfg
+  };
 }
 
 /* ================= 工程校核 ================= */
@@ -2615,6 +2932,7 @@ function statusOf(ratio) {
 }
 function buildReport(instance, parts, geo, bom, env) {
   const isPallet = instance.category === 'pallet';
+  const c = calcOpts(instance);
   const get = (role) => parts.find(p => p.role === role && p.r_quantity > 0);
   const runner = get('RUNNER') || get('STRINGER');
   const block = get('BLOCK');
@@ -2624,9 +2942,17 @@ function buildReport(instance, parts, geo, bom, env) {
   const matRunner = matById(runner ? runner.materialId : 'pine');
   const matDeck = matById(deck ? deck.materialId : 'plywood');
   const matBlock = matById(block ? block.materialId : 'pine');
-  const gross = env.p.loadWeight + bom.weight;
+  /* D-02：需求值 = 纯货重（目标载荷），堆码用长期系数补偿 */
+  const target = Math.max(0, num(env.p.loadWeight, 0));
+  const gross = target + bom.weight;
   const stackLayers = Math.max(1, num(env.p.stackLayers, 1));
-  const safety = 2;
+  const safety = Math.max(1, num(c.safety, 2));
+  const loadType = env.p.loadType === 'concentrated' ? 'concentrated' : 'uniform';
+  const loadMode = env.p.loadMode || 'fork';
+  /* D-38：木箱用装卸方式驱动叉车/吊装；托盘保留四开关 */
+  const enabled = isPallet
+    ? Object.assign({ floor: true, fork: true, stack: true, rack: true }, env.p.enabled || {})
+    : { floor: true, fork: loadMode !== 'hoist', stack: stackLayers > 1, rack: loadMode !== 'fork' };
   const g = 9.80665;
   const span = Math.max(300, env.outerL / Math.max(2, (runner ? runner.r_quantity : 2) - 1));
   const runnerW = runner ? runner.r_width : 90;
@@ -2639,52 +2965,108 @@ function buildReport(instance, parts, geo, bom, env) {
   const matPost = matById(post ? post.materialId : 'pine');
   const postCapacity = postArea > 0 ? matPost.compression * postArea * postN / g / safety : baseCapacity;
   const topCapacity = Math.min(postCapacity, baseCapacity * 0.9);
-  const forkCapacity = baseCapacity / 1.35;
+  const forkCapacity = baseCapacity / Math.max(1.01, num(c.dynamicFactor, 1.3));
   const hoistCapacity = Math.min(baseCapacity, postCapacity) * 0.6;
-  const stackDemand = gross * Math.max(0, stackLayers - 1);
+  const demandBase = isPallet ? target : gross;
+  const stackDemand = demandBase * Math.max(0, stackLayers - 1);
 
   let deckUniformB = 0, deckUniformD = 0, deckShear = 0, blockCompression = 0, connection = 0;
   if (deck) {
-    const b = deck.r_width, h = deck.r_thickness, n = Math.max(1, deck.r_quantity * 0.85);
+    const b = deck.r_width, h = deck.r_thickness, n = Math.max(1, deck.r_quantity * num(c.distribution, 0.85));
     const I = b * h * h * h / 12;
     const W = b * h * h / 6;
     const allowB = matDeck.bending / safety;
     const allowS = matDeck.shear / safety;
-    const deltaLimit = span / 200;
+    const deltaLimit = span / Math.max(50, num(c.deflectionRatio, 200));
     deckUniformB = allowB * W * 8 * n / span / g;
     deckUniformD = deltaLimit * 384 * matDeck.E * I * n / (5 * Math.pow(span, 3)) / g;
     deckShear = allowS * b * h * n / 0.75 / g;
   }
   if (block) blockCompression = matBlock.compression / safety * block.r_length * block.r_width * block.r_quantity / g;
-  connection = 450 / safety * 3 * 9 / g;
+  connection = num(c.nailCapacity, 450) / safety * num(c.nailsPerJoint, 3) * num(c.effectiveJoints, 9) / g;
+
+  /* D-03：集中载荷按跨中点载荷校核（弯矩为均布的两倍，承载约减半） */
+  const deckBending = loadType === 'concentrated' ? deckUniformB * 0.5 : deckUniformB;
+
+  /* D-06：货架工况——承载梁跨梁抗弯/挠度 + 组合效应 */
+  const rackSpan = Math.max(200, num(c.rackSpan, 1000));
+  const compEff = clamp(num(c.compositeEfficiency, 0.25), 0, 1);
+  const rackI = runnerW * Math.pow(runnerH, 3) / 12;
+  const rackW = runnerW * runnerH * runnerH / 6;
+  const rackBeamB = rackW * (matRunner.bending / safety) * 8 * runnerN / rackSpan / g * (1 + compEff);
+  const rackBeamD = (rackSpan / Math.max(50, num(c.deflectionRatio, 200))) * 384 * matRunner.E * rackI * runnerN / (5 * Math.pow(rackSpan, 3)) / g * (1 + compEff);
+  const rackCapacity = Math.min(rackBeamB, rackBeamD, connection);
 
   const floorCapacity = isPallet
-    ? Math.min(deckUniformB, deckUniformD, deckShear, blockCompression, connection)
+    ? Math.min(deckBending, deckUniformD, deckShear, blockCompression, connection)
     : baseCapacity;
-  const dynamicCapacity = isPallet ? floorCapacity / 1.3 : forkCapacity;
-  const stackCapacity = isPallet ? Math.min(blockCompression / 1.5, connection) : topCapacity;
+  const dynamicCapacity = isPallet ? floorCapacity / Math.max(1.01, num(c.dynamicFactor, 1.3)) : forkCapacity;
+  const stackCapacity = isPallet ? Math.min(blockCompression / Math.max(1.01, num(c.stackFactor, 1.5)), connection) : topCapacity;
 
+  const loadTypeLabel = loadType === 'concentrated' ? '集中载荷' : '均布载荷';
   const scenarios = isPallet ? [
-    { key: 'floor', name: '地面静载', capacity: floorCapacity, demand: gross, note: '按支承跨距 ' + round(span) + ' mm 进行面板抗弯/挠度筛选' },
-    { key: 'fork', name: '叉车动载', capacity: dynamicCapacity, demand: gross, note: '已计入起升、制动与路面冲击折减' },
-    { key: 'stack', name: '堆码', capacity: stackCapacity, demand: stackDemand, note: stackLayers > 1 ? `目标 ${stackLayers} 层；堆码需求 ${round(stackDemand)} kg` : '当前单层放置，未启用堆码' },
-    { key: 'rack', name: '货架', capacity: Math.min(deckUniformB, connection), demand: gross, note: '货架工况按跨距与承载梁筛选，需实物验证' }
+    { key: 'floor', name: '地面静载', capacity: floorCapacity, demand: demandBase, enabled: !!enabled.floor, note: `${loadTypeLabel}；按支承跨距 ${round(span)} mm 进行面板抗弯/挠度筛选` },
+    { key: 'fork', name: '叉车动载', capacity: dynamicCapacity, demand: demandBase, enabled: !!enabled.fork, note: `已计入动载系数 ${fmt(num(c.dynamicFactor, 1.3), 2)} 与起升/制动冲击` },
+    { key: 'stack', name: '堆码', capacity: stackCapacity, demand: stackDemand, enabled: !!enabled.stack, note: stackLayers > 1 ? `目标 ${stackLayers} 层；堆码需求 ${round(stackDemand)} kg，已计长期系数 ${fmt(num(c.stackFactor, 1.5), 2)}` : '当前单层放置，未启用堆码需求' },
+    { key: 'rack', name: '货架', capacity: rackCapacity, demand: demandBase, enabled: !!enabled.rack, note: `货架梁跨度 ${round(rackSpan)} mm，含组合效应 ${pct(compEff, 0)}，需实物验证` }
   ] : [
-    { key: 'base', name: '地面/底座', capacity: baseCapacity, demand: gross, note: '滑木抗弯筛选，跨距 ' + round(span) + ' mm' },
-    { key: 'fork', name: '叉车搬运', capacity: forkCapacity, demand: gross, note: '已计入起升、制动与路面冲击折减' },
-    { key: 'stack', name: '堆码适用性', capacity: topCapacity, demand: stackDemand, note: stackLayers > 1 ? `目标 ${stackLayers} 层；建议上限 ${Math.max(1, Math.floor(topCapacity / Math.max(1, gross)) + 1)} 层` : '当前单层放置，未进行堆码' },
-    { key: 'hoist', name: '吊装适用性', capacity: hoistCapacity, demand: gross, note: '仅结构筛选；吊点、索具角度与重心未定义' }
+    { key: 'base', name: '地面/底座', capacity: baseCapacity, demand: demandBase, enabled: !!enabled.floor, note: '滑木抗弯筛选，跨距 ' + round(span) + ' mm' },
+    { key: 'fork', name: '叉车搬运', capacity: forkCapacity, demand: demandBase, enabled: !!enabled.fork, note: `已计入动载系数 ${fmt(num(c.dynamicFactor, 1.3), 2)}` },
+    { key: 'stack', name: '堆码适用性', capacity: topCapacity, demand: stackDemand, enabled: !!enabled.stack, note: stackLayers > 1 ? `目标 ${stackLayers} 层；建议上限 ${Math.max(1, Math.floor(topCapacity / Math.max(1, demandBase)) + 1)} 层` : '当前单层放置，未进行堆码' },
+    { key: 'hoist', name: '吊装适用性', capacity: hoistCapacity, demand: demandBase, enabled: !!enabled.rack, note: '仅结构筛选；吊点、索具角度与重心未定义' }
   ];
-  scenarios.forEach(s => { s.ratio = s.capacity / Math.max(1, s.demand); s.status = statusOf(s.ratio); });
-  const weakest = scenarios.slice().sort((a, b) => a.ratio - b.ratio)[0];
+  scenarios.forEach(s => {
+    if (!s.enabled) { s.status = 'off'; s.ratio = null; return; }
+    s.ratio = s.capacity / Math.max(1, s.demand);
+    s.status = (!isPallet && s.key === 'hoist') ? (s.ratio >= 1 ? 'conditional' : 'fail') : statusOf(s.ratio);
+  });
+  const active = scenarios.filter(s => s.enabled);
+  const weakest = (active.length ? active : scenarios).slice().sort((a, b) => (a.ratio == null ? 9 : a.ratio) - (b.ratio == null ? 9 : b.ratio))[0];
+
+  /* D-25②：失效模式明细（每行利用率 + 结论），只做呈现 */
+  const modes = [];
+  const pushMode = (name, capacity, rule) => modes.push({ name, capacity, rule });
+  if (isPallet) {
+    pushMode(loadType === 'concentrated' ? '面板集中抗弯' : '面板均布抗弯', deckBending, '增加面板厚度/宽度或数量，缩短支承净跨，或改用抗弯更高的材料；集中载荷可加铺分载板。');
+    pushMode('面板挠度', deckUniformD, '优先增加面板厚度或支承数量、缩短净跨，并选用弹性模量 E 更高的材料。');
+    pushMode('面板抗剪', deckShear, '降低局部冲击，增加面板厚度或有效受力面板数量，并缩短支承间距。');
+    pushMode('墩块横纹承压', blockCompression, '增大墩块承压面积、增加墩块数量或提高横纹承压强度，并使堆码载荷对准墩块。');
+    pushMode('连接件承载', connection, '增加钉径、钉长、每连接点钉数或有效连接点，校核钉距与端距。');
+    pushMode('承载梁货架抗弯', rackBeamB, '增大纵梁截面高度或数量、缩短货架跨度；完成验证前禁止货架使用。');
+    pushMode('承载梁货架挠度', rackBeamD, '增大纵梁截面高度、选用更高 E 材料或缩短货架跨度。');
+  } else {
+    pushMode('滑木/底座抗弯', baseCapacity, '增大滑木截面或数量、缩短支承跨距。');
+    pushMode('立柱/框抗压', postCapacity, '增大立柱承压面积或数量，提高材料顺纹抗压强度。');
+    pushMode('顶盖/堆码', topCapacity, '加厚顶盖或增加立柱/横档数量。');
+  }
+  modes.forEach(m => {
+    m.demand = demandBase;
+    m.ratio = m.capacity / Math.max(1, demandBase);
+    m.sf = m.ratio;
+    m.status = statusOf(m.ratio);
+  });
+
+  /* D-11：建议额定载荷（启用工况最低承载向下取 50kg 档） */
+  const minCap = active.length ? Math.min.apply(null, active.map(s => s.capacity)) : 0;
+  const control = active.slice().sort((a, b) => a.capacity - b.capacity)[0] || null;
+  const suggestedGross = Math.max(0, Math.floor(minCap / 50) * 50);
+  const suggested = isPallet ? suggestedGross : Math.max(0, suggestedGross - Math.round(gross - target));
+
+  const topH = deck ? deck.r_thickness : 0;
+  const bottomH = bottom ? bottom.r_thickness : 0;
+  const forkPocket = Math.max(0, round(
+    (block ? block.r_thickness : 0) + (runner ? runner.r_thickness : 0) + (get('DUNNAGE') ? get('DUNNAGE').r_thickness : 0)
+  ));
 
   return {
-    gross, crateWeight: bom.weight, span, safety,
+    gross, crateWeight: bom.weight, span, safety, target, loadType, loadTypeLabel, enabled,
     baseCapacity, postCapacity, topCapacity, forkCapacity, hoistCapacity,
-    deckUniformB, deckUniformD, deckShear, blockCompression, connection,
-    stackLayers, stackDemand, scenarios, weakest,
-    passCount: scenarios.filter(s => s.status === 'pass').length,
-    failCount: scenarios.filter(s => s.status === 'fail').length,
+    deckUniformB, deckUniformD, deckShear, blockCompression, connection, deckBending,
+    rackCapacity, rackSpan, rackBeamB, rackBeamD, compositeEfficiency: compEff,
+    stackLayers, stackDemand, scenarios, active, weakest, modes,
+    suggested, control, margin: suggested - target, forkPocket,
+    passCount: active.filter(s => s.status === 'pass').length,
+    failCount: active.filter(s => s.status === 'fail').length,
     engine: isPallet ? '托盘力学筛选' : '木箱承载力筛选'
   };
 }
@@ -2710,19 +3092,161 @@ function validateDerived(instance, parts, geo, bom, env) {
   if (devL > Math.max(5, geo.outer.L * 0.01) || devW > Math.max(5, geo.outer.W * 0.01) || devH > Math.max(5, geo.outer.H * 0.01)) {
     out.push({ level: 'warn', title: '外轮廓与试算尺寸存在偏差', detail: `试算 ${round(geo.outer.L)}×${round(geo.outer.W)}×${round(geo.outer.H)}，派生 ${round(geo.outer.maxX - geo.outer.minX)}×${round(geo.outer.maxZ - geo.outer.minZ)}×${round(geo.outer.maxY - geo.outer.minY)} mm` });
   }
+  /* D-52：面板与框架干涉检查（只提示，不阻断保存；不做全构件两两检查，避免把正常接头算成干涉） */
+  const interTol = 6;
+  const panelRoles = new Set(['SIDE_PANEL', 'END_DECK', 'TOP_COVER', 'TOP_DECK', 'BOTTOM_DECK']);
+  const frameRoles = new Set(['FRAME', 'VERTICAL']);
+  const overlapMap = new Map();
+  for (let i = 0; i < geo.pieces.length; i++) {
+    const a = geo.pieces[i];
+    for (let j = i + 1; j < geo.pieces.length; j++) {
+      const b = geo.pieces[j];
+      if (a.partId === b.partId) continue;
+      const panelFrame = (panelRoles.has(a.role) && frameRoles.has(b.role)) || (frameRoles.has(a.role) && panelRoles.has(b.role));
+      if (!panelFrame) continue;
+      const ox = Math.min(a.x + a.l / 2, b.x + b.l / 2) - Math.max(a.x - a.l / 2, b.x - b.l / 2);
+      const oy = Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2);
+      const oz = Math.min(a.z + a.w / 2, b.z + b.w / 2) - Math.max(a.z - a.w / 2, b.z - b.w / 2);
+      if (ox > interTol && oy > interTol && oz > interTol) {
+        const key = [a.partId, b.partId].sort().join('|');
+        if (!overlapMap.has(key)) overlapMap.set(key, { a: a.name, b: b.name, ox, oy, oz });
+      }
+    }
+  }
+  const overlaps = [...overlapMap.values()];
+  if (overlaps.length) {
+    const sample = overlaps.slice(0, 3).map(o => `${o.a} × ${o.b}（${round(o.ox)}×${round(o.oy)}×${round(o.oz)} mm）`).join('；');
+    out.push({ level: 'warn', title: '面板与框架干涉', detail: `发现 ${overlaps.length} 组面板与框架重叠超过 ${interTol} mm：${sample}${overlaps.length > 3 ? ' 等' : ''}` });
+  }
   if (!parts.some(p => ['RUNNER', 'STRINGER', 'BLOCK', 'BOTTOM_DECK'].includes(p.role) && p.r_quantity > 0)) {
     out.push({ level: 'warn', title: '缺少底座承重构件', detail: '建议至少包含滑木、纵梁、墩块或底板之一' });
   }
   if (!parts.some(p => ['SIDE_PANEL', 'END_DECK', 'TOP_DECK', 'TOP_COVER'].includes(p.role) && p.r_quantity > 0)) {
     out.push({ level: 'warn', title: '缺少围板或顶盖', detail: '当前结构可能是开放框架' });
   }
+  /* D-10：模板级规则校验（对齐原工具），与装配诊断合并展示 */
+  const hasRole = (role) => parts.some(p => p.role === role && p.r_quantity > 0);
+  const tpl = getTemplate();
+  if (instance.category === 'pallet') {
+    if (!hasRole('TOP_DECK') && !hasRole('TOP_COVER')) {
+      out.push({ level: 'err', title: '模板级检查：缺少承载面板', detail: '托盘至少需要一层面板承担货载' });
+    }
+    if (!hasRole('BLOCK') && !hasRole('RUNNER') && !hasRole('STRINGER') && !hasRole('STRINGER_BOARD')) {
+      out.push({ level: 'err', title: '模板级检查：缺少支承构件', detail: '托盘需要墩块、滑木或纵梁承担货载' });
+    }
+    if (tpl && tpl.subtype === 'block' && hasRole('BLOCK')) {
+      const b = parts.find(p => p.role === 'BLOCK');
+      if (b && b.r_quantity !== 9) {
+        out.push({ level: 'warn', title: '模板级检查：九墩块专属规则', detail: `九墩块托盘墩块应为 9 个，当前 ${b.r_quantity} 个` });
+      }
+    }
+    if (hasRole('BLOCK') && !hasRole('BOTTOM_DECK')) {
+      out.push({ level: 'warn', title: '模板级检查：层级顺序', detail: '存在墩块但缺少底板，墩块直接落地，建议补底板' });
+    }
+    if (hasRole('STRINGER_BOARD') && !hasRole('TOP_DECK')) {
+      out.push({ level: 'warn', title: '模板级检查：层级顺序', detail: '存在中间纵梁板但缺少面板，货载缺少承载面' });
+    }
+  }
+  const zeroParts = parts.filter(p => p.r_quantity > 0 && (p.r_length <= 0 || p.r_width <= 0 || p.r_thickness <= 0));
+  if (zeroParts.length) {
+    out.push({ level: 'err', title: '模板级检查：零尺寸构件', detail: zeroParts.map(p => p.name).join('、') + ' 的解析尺寸为 0，请检查公式' });
+  }
   return out;
+}
+
+function ensureSpecParams(inst) {
+  if (!inst || inst.category === 'pallet') return;
+  const p = inst.params || (inst.params = {});
+  if (p.bottomBuffer == null) p.bottomBuffer = 0;
+  if (p.crateMaterial == null) p.crateMaterial = 'plywood';
+  const parts = inst.parts || [];
+  const runner = parts.find(x => ['RUNNER', 'STRINGER'].includes(x.role) && typeof x.width === 'number' && typeof x.thickness === 'number');
+  const frame = parts.find(x => x.role === 'FRAME' && x.layout === 'corners' && typeof x.length === 'number' && typeof x.width === 'number')
+    || parts.find(x => x.role === 'VERTICAL' && typeof x.length === 'number' && typeof x.width === 'number');
+  if (!p.specInit) {
+    if (runner) { p.runnerWidth = runner.width; p.runnerThickness = runner.thickness; }
+    if (frame) { p.frameWidth = frame.length; p.frameThickness = frame.width; }
+    p.specInit = true;
+  } else {
+    if (p.runnerWidth == null && runner) { p.runnerWidth = runner.width; p.runnerThickness = runner.thickness; }
+    if (p.frameWidth == null && frame) { p.frameWidth = frame.length; p.frameThickness = frame.width; }
+  }
+}
+function applyStructureSpecs(inst, parts) {
+  if (!inst || inst.category === 'pallet') return parts;
+  const p = inst.params || {};
+  const pos = (v, d) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : d;
+  };
+  const boardT = pos(p.boardThickness, 0);
+  const runnerW = pos(p.runnerWidth, 0);
+  const runnerT = pos(p.runnerThickness, 0);
+  const frameW = pos(p.frameWidth, 0);
+  const frameT = pos(p.frameThickness, 0);
+  const panelRoles = new Set(['SIDE_PANEL', 'END_DECK', 'TOP_COVER', 'TOP_DECK', 'BOTTOM_DECK']);
+  const tpl = (state.templates || []).concat(state.myTemplates || []).find(x => x.id === inst.templateId);
+  const nine = !!(tpl && tpl.subtype === 'nineBlock');
+  inst.partSources = inst.partSources || {};
+  parts.forEach(part => {
+    let changed = false;
+    if (panelRoles.has(part.role)) {
+      if (boardT > 0 && typeof part.thickness === 'number' && part.thickness !== boardT) {
+        part.thickness = boardT;
+        changed = true;
+      }
+      if (nine && (p.crateMaterial === 'plywood' || p.crateMaterial === 'pine') && part.materialId !== p.crateMaterial) {
+        part.materialId = p.crateMaterial;
+        changed = true;
+      }
+    }
+    if (['RUNNER', 'STRINGER', 'DUNNAGE'].includes(part.role)) {
+      if (runnerW > 0 && typeof part.width === 'number' && part.width !== runnerW) {
+        part.width = runnerW;
+        changed = true;
+      }
+      if (runnerT > 0 && typeof part.thickness === 'number' && part.thickness !== runnerT) {
+        part.thickness = runnerT;
+        changed = true;
+      }
+    }
+    if (['FRAME', 'VERTICAL'].includes(part.role) && (part.role === 'VERTICAL' || part.layout === 'corners')) {
+      if (frameW > 0 && typeof part.length === 'number' && part.length !== frameW) {
+        part.length = frameW;
+        changed = true;
+      }
+      if (frameT > 0 && typeof part.width === 'number' && part.width !== frameT) {
+        part.width = frameT;
+        changed = true;
+      }
+    }
+    if (changed) inst.partSources[part.id] = 'manual';
+  });
+  return parts;
+}
+function syncSpecParams(inst) {
+  if (!inst || inst.category === 'pallet') return;
+  const p = inst.params || {};
+  const runner = (inst.parts || []).find(x => ['RUNNER', 'STRINGER'].includes(x.role) && typeof x.width === 'number' && typeof x.thickness === 'number');
+  if (runner) {
+    p.runnerWidth = runner.width;
+    p.runnerThickness = runner.thickness;
+  }
+  const frame = (inst.parts || []).find(x => x.role === 'FRAME' && x.layout === 'corners' && typeof x.length === 'number' && typeof x.width === 'number')
+    || (inst.parts || []).find(x => x.role === 'VERTICAL' && typeof x.length === 'number' && typeof x.width === 'number');
+  if (frame) {
+    p.frameWidth = frame.length;
+    p.frameThickness = frame.width;
+  }
 }
 
 function derive(instance) {
   const env = resolveEnv(instance);
   const resolver = makeResolver(instance, env);
   const parts = resolveParts(instance, env, resolver);
+  ensureSpecParams(instance);
+  applyStructureSpecs(instance, parts);
+  applyAssemblyRules(instance, parts, env);
   const geo = buildGeometry(instance, parts, env);
   const bom = buildBOM(instance, parts, geo, env);
   const cut = buildCut(parts, env);
@@ -2913,6 +3437,7 @@ function loadStore() {
 function normalizeInstance(inst) {
   if (!inst) return inst;
   inst.params = Object.assign(baseParams(), inst.params || {});
+  inst.params.enabled = Object.assign({ floor: true, fork: true, stack: true, rack: true }, inst.params.enabled || {});
   inst.rules = Object.assign({ autoSpec: true, closure: 'endWrapSide', floorType: 'sit', ribSide: 'in', hbarCount: 'auto', baseInset: 0, blockInset: 0 }, inst.rules || {});
   inst.parts = (inst.parts || []).map(p => Object.assign({
     id: uid('part'), name: '构件', role: 'CUSTOM', materialId: 'pine', orientation: 'X',
@@ -2921,6 +3446,7 @@ function normalizeInstance(inst) {
   inst.ruleSetId = inst.ruleSetId || 'rs_company';
   inst.ruleSetVersion = inst.ruleSetVersion || 1;
   inst.partSources = inst.partSources || {};
+  inst.priceOverrides = inst.priceOverrides || {};
   return inst;
 }
 function saveStore() {
@@ -3186,24 +3712,36 @@ function cselectHtml(kind, key, value, options) {
 }
 function leftParamsHtml() {
   const inst = state.instance;
+  ensureSpecParams(inst);
   const p = inst.params;
   const t = getTemplate();
+  const isPallet = inst.category === 'pallet';
+  const isNine = !!(t && t.subtype === 'nineBlock');
+  const hasRunner = (inst.parts || []).some(x => ['RUNNER', 'STRINGER'].includes(x.role));
+  const hasFrame = (inst.parts || []).some(x => ['FRAME', 'VERTICAL'].includes(x.role));
   const numField = (key, label, val, step = 1, unit = 'mm') => `<div class="fld"><label>${label}${unit ? ' <span class="muted">(' + unit + ')</span>' : ''}</label><input type="number" data-param="${key}" value="${esc(val)}" step="${step}"></div>`;
-  return `
-  <div class="section">
-    <div class="section-head">基本参数</div>
-    <div class="fld"><label>方案名称</label><input data-inst="name" value="${esc(inst.name)}"></div>
-    <div class="fld"><label>客户公司名</label><input data-inst="customer" value="${esc(inst.customer || '')}" placeholder="可留空"></div>
-    <div class="fld"><label>模板</label><input value="${esc(t ? t.name : '')}" readonly></div>
-    <div class="fld"><label>单元类型</label><input value="${t ? (t.category === 'pallet' ? '参数化托盘' : '参数化木箱') : ''}" readonly></div>
-    <div class="fld"><label>尺寸口径</label>${cselectHtml('psel', 'basis', p.basis, [{ v: 'outer', label: '外尺寸' }, { v: 'inner', label: '内尺寸' }])}</div>
-  </div>
-  <div class="section">
+  const autoH = state.derived ? state.derived.env.outerH : p.height;
+  const heightLabel = isPallet ? '高' : p.basis === 'product' ? '产品高' : p.basis === 'inner' ? '内高' : '外高';
+  const heightField = isPallet
+    ? `<div class="fld"><label>高 <span class="muted">(mm · 自动)</span></label><input value="${fmt(autoH)}" readonly title="托盘总高由各层构件叠高自动计算"></div>`
+    : numField('height', heightLabel, p.height);
+  const en = Object.assign({ floor: true, fork: true, stack: true, rack: true }, p.enabled || {});
+  const flagLabels = isPallet
+    ? { floor: '地面静载', fork: '叉车动载', stack: '堆码', rack: '货架' }
+    : { floor: '地面/底座', fork: '叉车搬运', stack: '堆码', rack: '吊装' };
+  const flagRow = Object.keys(flagLabels).map(k => `<div class="sc-flag">
+      <button class="switch ${en[k] ? 'on' : ''}" data-act="toggle-scenario" data-key="${k}" type="button"><i></i></button>
+      <span>${flagLabels[k]}</span>
+    </div>`).join('');
+  const basisOpts = [{ v: 'product', label: '产品净尺寸' }, { v: 'inner', label: '内尺寸' }];
+  if (p.basis === 'outer') basisOpts.push({ v: 'outer', label: '外尺寸（旧数据）' });
+  const sizeLabel = p.basis === 'product' ? ['产品长', '产品宽'] : p.basis === 'inner' ? ['内长', '内宽'] : ['外长', '外宽'];
+  const palletSize = `<div class="section">
     <div class="section-head">外形尺寸</div>
     <div class="fld-row">
       ${numField('length', '长', p.length)}
       ${numField('width', '宽', p.width)}
-      ${numField('height', '高', p.height)}
+      ${heightField}
     </div>
     <div class="fld-row">
       ${numField('boardThickness', '板厚', p.boardThickness, 1)}
@@ -3213,8 +3751,50 @@ function leftParamsHtml() {
       ${numField('baseHeight', '底部支承高', p.baseHeight, 1)}
       ${numField('clearance', '装配间隙', p.clearance, 1)}
     </div>
-    <div class="hint">尺寸口径改为内尺寸后，外尺寸由板厚与底部支承反算；派生结果显示在右侧与画布。</div>
+    <div class="hint">托盘「高」由面板、墩块、纵梁与底板叠高自动计算。</div>
+  </div>`;
+  const crateSize = `<div class="section">
+    <div class="section-head">外形尺寸</div>
+    <div class="fld"><label>尺寸口径</label>${cselectHtml('psel', 'basis', p.basis, basisOpts)}</div>
+    <div class="fld-row">
+      ${numField('length', sizeLabel[0], p.length)}
+      ${numField('width', sizeLabel[1], p.width)}
+      ${heightField}
+    </div>
+    <div class="hint">${p.basis === 'product' ? '产品净尺寸 + 四周间隙 = 箱内；箱外由板厚与底部支承派生，只读。' : p.basis === 'inner' ? '直接填箱内尺寸，箱外由板厚与底部支承派生，只读。' : '旧数据口径：长宽高按箱外尺寸；建议切换为产品净尺寸。'}</div>
   </div>
+  <div class="section">
+    <div class="section-head">结构规格</div>
+    <div class="fld-row">
+      ${numField('boardThickness', '面板厚', p.boardThickness, 1)}
+      ${numField('baseHeight', '底部支承高', p.baseHeight, 1)}
+    </div>
+    ${hasRunner ? `<div class="fld-row">
+      ${numField('runnerWidth', '滑木宽', p.runnerWidth == null ? 90 : p.runnerWidth, 1)}
+      ${numField('runnerThickness', '滑木厚', p.runnerThickness == null ? 90 : p.runnerThickness, 1)}
+    </div>` : ''}
+    ${hasFrame ? `<div class="fld-row">
+      ${numField('frameWidth', '框材宽', p.frameWidth == null ? 90 : p.frameWidth, 1)}
+      ${numField('frameThickness', '框材厚', p.frameThickness == null ? 30 : p.frameThickness, 1)}
+    </div>` : ''}
+    ${p.basis === 'product' ? `<div class="fld-row">
+      ${numField('clearance', '四周间隙', p.clearance, 1)}
+      ${numField('bottomBuffer', '底部缓冲', p.bottomBuffer == null ? 0 : p.bottomBuffer, 1)}
+    </div>` : `<div class="hint">当前按${p.basis === 'inner' ? '内尺寸' : '外尺寸'}输入，四周间隙与底部缓冲不参与换算；切换为产品净尺寸后生效。</div>`}
+    <div class="fld"><label>框架最大间距</label><input value="按模板布置" readonly title="现有模板按结构定义布置，不开放全局间距"></div>
+    ${isNine ? `<div class="fld"><label>主体材料</label>${cselectHtml('psel', 'crateMaterial', p.crateMaterial || 'plywood', [{ v: 'plywood', label: '胶合板' }, { v: 'pine', label: '实木' }])}</div>` : ''}
+    <div class="hint">滑木截面作用于滑木 / 纵梁 / 垫木；框材截面作用于立柱 / 框架；改字段会重算构件与 BOM。</div>
+  </div>`;
+  return `
+  <div class="section">
+    <div class="section-head">基本参数</div>
+    <div class="fld"><label>方案名称</label><input data-inst="name" value="${esc(inst.name)}"></div>
+    <div class="fld"><label>客户公司名</label><input data-inst="customer" value="${esc(inst.customer || '')}" placeholder="可留空"></div>
+    <div class="fld"><label>模板</label><input value="${esc(t ? t.name : '')}" readonly></div>
+    <div class="fld"><label>单元类型</label><input value="${t ? (t.category === 'pallet' ? '参数化托盘' : '参数化木箱') : ''}" readonly></div>
+    <div class="fld"><label>制作数量 <span class="muted">(箱)</span></label><input type="number" data-param="quantity" value="${esc(p.quantity == null ? 1 : p.quantity)}" step="1"></div>
+  </div>
+  ${isPallet ? palletSize : crateSize}
   <div class="section">
     <div class="section-head">使用工况</div>
     <div class="fld-row">
@@ -3222,11 +3802,17 @@ function leftParamsHtml() {
       ${numField('stackLayers', '堆码层数', p.stackLayers, 1, '层')}
     </div>
     <div class="fld-row">
+      <div class="fld"><label>载荷形式</label>${cselectHtml('psel', 'loadType', p.loadType || 'uniform', [{ v: 'uniform', label: '均布载荷' }, { v: 'concentrated', label: '集中载荷' }])}</div>
       <div class="fld"><label>进叉方向</label>${cselectHtml('psel', 'forkEntry', p.forkEntry, [{ v: '2', label: '两面进叉' }, { v: '4', label: '四面进叉' }])}</div>
-      <div class="fld"><label>运输方式</label>${cselectHtml('psel', 'transport', p.transport, [{ v: 'exportSea', label: '出口 · 海运' }, { v: 'domestic', label: '国内 · 陆运' }, { v: 'exportAir', label: '出口 · 空运' }, { v: 'warehouse', label: '长期仓储' }])}</div>
     </div>
-    <div class="fld"><label>目的地</label>${cselectHtml('psel', 'destination', p.destination, [{ v: '通用出口', label: '通用出口' }, { v: '欧盟', label: '欧盟' }, { v: '美国/加拿大', label: '美国/加拿大' }, { v: '澳大利亚/新西兰', label: '澳大利亚/新西兰' }, { v: '日本', label: '日本' }, { v: '国内', label: '国内' }])}</div>
-    <div class="hint">目的地与运输方式影响检疫、防水与堆码提示；不改变构件派生。</div>
+    ${isPallet ? '' : `<div class="fld"><label>装卸方式</label>${cselectHtml('psel', 'loadMode', p.loadMode || 'fork', [{ v: 'fork', label: '叉车' }, { v: 'forkHoist', label: '叉车 + 吊装' }, { v: 'hoist', label: '吊装' }])}</div>`}
+    <div class="fld-row">
+      <div class="fld"><label>运输方式</label>${cselectHtml('psel', 'transport', p.transport, [{ v: 'exportSea', label: '出口 · 海运' }, { v: 'domestic', label: '国内 · 陆运' }, { v: 'exportAir', label: '出口 · 空运' }, { v: 'warehouse', label: '长期仓储' }])}</div>
+      <div class="fld"><label>目的地</label>${cselectHtml('psel', 'destination', p.destination, [{ v: '通用出口', label: '通用出口' }, { v: '欧盟', label: '欧盟' }, { v: '美国/加拿大', label: '美国/加拿大' }, { v: '澳大利亚/新西兰', label: '澳大利亚/新西兰' }, { v: '日本', label: '日本' }, { v: '国内', label: '国内' }])}</div>
+    </div>
+    ${isPallet ? `<div class="section-head" style="border:0;padding:8px 0 4px;">启用工况 <span class="muted" style="font-weight:400;font-size:10.5px;">关闭后不参与校核</span></div>
+    <div class="sc-flag-grid">${flagRow}</div>
+    <div class="hint">只有启用的工况参与「最弱工况 / 通过数 / 建议额定载荷」；关闭的工况在报告里灰显。</div>` : `<div class="hint">地面始终启用；叉车 / 吊装由装卸方式决定；堆码层数大于 1 时启用堆码。</div>`}
   </div>
   <div class="section">
     <div class="section-head">快捷操作</div>
@@ -3306,7 +3892,7 @@ function getSchemes() {
 const TOOL_TABS = ['params', 'parts', 'bom', 'rules', 'check', 'output'];
 const TOOL_LABELS = { params: '参数', parts: '构件', bom: '料单', rules: '规则', check: '检查', output: '输出' };
 const TOOL_SUBS = {
-  parts: [['table', '构件表'], ['inspector', '检查器']],
+  parts: [['table', '构件表'], ['inspector', '构件详情']],
   bom: [['bom', 'BOM'], ['cut', '开料']],
   rules: [['rules', '规则'], ['basis', '规则明细']],
   check: [['check', '校验'], ['assembly', '装配']],
@@ -3415,6 +4001,7 @@ function renderToolPanel() {
   host.innerHTML = html;
 }
 function renderRight() { renderToolPanel(); }
+function basisLabel(b) { return b === 'product' ? '产品净尺寸' : b === 'inner' ? '内尺寸' : '外尺寸'; }
 function rightScheme() {
   const d = state.derived, inst = state.instance, t = getTemplate();
   const ok = d.validation.filter(v => v.level !== 'err').length;
@@ -3430,7 +4017,7 @@ function rightScheme() {
   <div class="card"><div class="card-title">方案摘要</div>
     <div class="kv"><span class="k">模板</span><span class="v">${esc(t ? t.name : '—')}</span></div>
     <div class="kv"><span class="k">客户</span><span class="v">${esc(inst.customer || '—')}</span></div>
-    <div class="kv"><span class="k">尺寸口径</span><span class="v">${inst.params.basis === 'inner' ? '内尺寸' : '外尺寸'}</span></div>
+    <div class="kv"><span class="k">尺寸口径</span><span class="v">${basisLabel(inst.params.basis)}</span></div>
     <div class="kv"><span class="k">构件行</span><span class="v">${d.parts.length} 行 / ${d.pieces.length} 件</span></div>
     <div class="kv"><span class="k">货重 / 堆码</span><span class="v">${fmt(inst.params.loadWeight)} kg / ${inst.params.stackLayers} 层</span></div>
     <div class="kv"><span class="k">进叉</span><span class="v">${String(inst.params.forkEntry) === '4' ? '四面' : '两面'}</span></div>
@@ -3454,7 +4041,7 @@ function rightPart() {
   const raw = state.instance.parts.find(p => p.id === state.selectedPartId);
   if (!raw) {
     const inst = state.instance;
-    return `<div class="panel-title">构件 <span class="sub">未选择构件</span></div>
+    return `<div class="panel-title">构件详情 <span class="sub">未选择构件</span></div>
     <div class="status-row ok">${icon('info')}<span>在 3D 中点击构件，或到「构件 → 构件表」选择一行。新增构件请用构件表工具栏（专家模式）。</span></div>
     <div class="card"><div class="card-title">当前方案</div>
       <div class="kv"><span class="k">名称</span><span class="v">${esc(inst.name)}</span></div>
@@ -3467,7 +4054,7 @@ function rightPart() {
   if (state.mode === 'standard') {
     const p = d.parts.find(x => x.id === raw.id) || raw;
     const rm = p.roleMeta || ROLE_META[p.role] || ROLE_META.CUSTOM;
-    return `<div class="panel-title">构件 <span class="sub">只读</span></div>
+    return `<div class="panel-title">构件详情 <span class="sub">只读</span></div>
     <div class="card">
       <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
         <span class="role-chip ${p.role === 'CUSTOM' ? 'custom' : ''}">${rm.label}</span>
@@ -3494,7 +4081,7 @@ function rightPart() {
     { v: 'end-battens', label: '端板横档' }, { v: 'stack', label: '上下叠放' }
   ];
   const attachOpts = [{ v: '', label: '自动 / 不指定' }, { v: '底座', label: '底座' }, { v: '底板上', label: '底板上方' }, { v: '盖板下', label: '盖板下方' }, { v: '侧板', label: '侧板' }, { v: '端板', label: '端板' }];
-  return `<div class="panel-title">构件 <span class="sub">第 ${p.idx + 1} 行</span></div>
+  return `<div class="panel-title">构件详情 <span class="sub">第 ${p.idx + 1} 行</span></div>
   <div class="card">
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
       <span class="role-chip ${p.role === 'CUSTOM' ? 'custom' : ''}">${p.roleMeta.label}</span>
@@ -3561,6 +4148,16 @@ function rightRules() {
   const latest = rs ? rs.published.version : 1;
   const pinned = tpl ? (tpl.ruleSetVersion || 1) : latest;
   const hasNew = latest > pinned;
+  const calc = calcOpts(inst);
+  const calcCard = state.mode === 'expert' ? `<div class="card"><div class="card-title">计算系数 <span class="sub">专家可见</span></div>
+    <div class="kv"><span class="k">安全系数</span><span class="v">${fmt(calc.safety, 2)}</span></div>
+    <div class="kv"><span class="k">动载 / 堆码系数</span><span class="v">${fmt(calc.dynamicFactor, 2)} / ${fmt(calc.stackFactor, 2)}</span></div>
+    <div class="kv"><span class="k">挠度限值 / 载荷分配</span><span class="v">L/${fmt(calc.deflectionRatio)} · ${pct(calc.distribution, 0)}</span></div>
+    <div class="kv"><span class="k">货架跨度 / 组合效应</span><span class="v">${fmt(calc.rackSpan)} mm · ${pct(calc.compositeEfficiency, 0)}</span></div>
+    <div class="kv"><span class="k">单钉 / 每点 / 有效点</span><span class="v">${fmt(calc.nailCapacity)} N · ${calc.nailsPerJoint} · ${calc.effectiveJoints}</span></div>
+    <div class="btn-row"><button class="btn sm" data-act="open-rule-calc">${icon('inspect')}在规则库修改</button></div>
+    <div class="hint">标准模式隐藏。修改属规则集变更，需发布新版本并升级模板后生效。</div>
+  </div>` : '';
   return `<div class="panel-title">规则 <span class="sub">尺寸 / 重量 / 装配</span></div>
   <div class="card"><div class="card-title">规则集 <span class="sub">${esc(rs ? rs.name : '公司默认规则')}</span></div>
     <div class="status-row ${hasNew ? 'warn' : 'ok'}">${icon(hasNew ? 'warning' : 'check')}<span>${hasNew ? '规则库已发布 v' + latest + '，当前模板锁定 v' + pinned : '当前模板使用规则集 v' + pinned}</span></div>
@@ -3577,6 +4174,7 @@ function rightRules() {
     <div class="hint" style="margin-top:0;">开启后，货重变化时可一键把推荐截面与板厚写回构件；不覆盖公式，只改数值字段。</div>
     <div class="btn-row"><button class="btn sm primary" data-act="auto-spec">${icon('bolt')}按 ${fmt(kg)} kg 配规格</button></div>
   </div>
+  ${calcCard}
   <div class="card"><div class="card-title">装配与让位</div>
     <div class="fld"><label>收口型式</label>${cselectHtml('rsel', 'closure', r.closure || 'endWrapSide', [{ v: 'endWrapSide', label: '四面平齐 · 端板通宽' }, { v: 'sideWrapEnd', label: '侧包端 · 侧板通长' }])}</div>
     <div class="fld"><label>底板做法</label>${cselectHtml('rsel', 'floorType', r.floorType || 'sit', [{ v: 'sit', label: '通长坐壁' }, { v: 'inset', label: '缩进包底' }])}</div>
@@ -3667,29 +4265,50 @@ function rightVersion() {
 }
 function rightReport() {
   const d = state.derived;
-  const schemes = getSchemes();
   const sc = d.report;
+  const loadLabel = sc.loadType === 'concentrated' ? '集中载荷' : '均布载荷';
+  const ctrl = sc.control;
+  const marginText = ctrl ? `${sc.margin >= 0 ? '余量' : '缺口'} ${fmt(Math.abs(sc.margin))} kg` : '—';
+  const bars = sc.modes.map(m => {
+    const ratio = m.ratio || 0;
+    const color = m.status === 'pass' ? '#2e8052' : m.status === 'conditional' ? '#c88124' : '#b83e38';
+    return `<div style="display:flex;align-items:center;gap:6px;margin:3px 0;font-size:10.5px;">
+      <span style="width:88px;flex:0 0 88px;color:var(--ink-2);">${esc(m.name)}</span>
+      <span style="flex:1;height:7px;background:var(--table-head);border-radius:4px;overflow:hidden;"><i style="display:block;height:100%;width:${Math.round(Math.min(1.6, ratio) / 1.6 * 100)}%;background:${color};"></i></span>
+      <b style="width:38px;text-align:right;color:${color};">${ratio.toFixed(2)}</b>
+    </div>`;
+  }).join('');
+  const levels = [500, 1000, 1500, 2000, 2500];
+  const dyn = sc.scenarios.find(s => s.key === 'fork');
+  const dynCap = dyn ? dyn.capacity : 0;
+  const curLevel = levels.filter(v => v <= dynCap).pop() || 0;
+  const levelRows = levels.map(v => `<div style="display:flex;align-items:center;gap:6px;margin:3px 0;font-size:10.5px;">
+      <span style="width:54px;flex:0 0 54px;color:var(--ink-2);">${v} kg</span>
+      <span style="flex:1;height:8px;background:var(--table-head);border-radius:4px;overflow:hidden;"><i style="display:block;height:100%;width:${Math.round(v / 2500 * 100)}%;background:${v <= dynCap ? '#2e8052' : '#d8d2c6'};"></i></span>
+    </div>`).join('');
   return `<div class="panel-title">工程报告 <span class="sub">${d.report.engine}</span></div>
   <div class="kpi-grid">
-    <div class="kpi"><div class="lab">总重</div><div class="num">${fmt(sc.gross, 1)}</div><div class="unit">kg</div></div>
-    <div class="kpi"><div class="lab">最弱工况</div><div class="num" style="font-size:12px;">${esc(sc.weakest.name)}</div><div class="unit">${pct(sc.weakest.ratio, 0)}</div></div>
-    <div class="kpi"><div class="lab">通过</div><div class="num">${sc.passCount}</div><div class="unit">/ ${sc.scenarios.length}</div></div>
+    <div class="kpi"><div class="lab">总重（含包装）</div><div class="num">${fmt(sc.gross, 1)}</div><div class="unit">kg</div></div>
+    <div class="kpi"><div class="lab">建议额定载荷</div><div class="num">${fmt(sc.suggested)}</div><div class="unit">kg</div></div>
+    <div class="kpi"><div class="lab">通过</div><div class="num">${sc.passCount}</div><div class="unit">/ ${sc.active.length}</div></div>
     <div class="kpi"><div class="lab">不通过</div><div class="num" style="color:${sc.failCount ? 'var(--danger)' : 'var(--ink)'};">${sc.failCount}</div><div class="unit">项</div></div>
   </div>
-  <div class="card"><div class="card-title">工况校核 <span class="sub">目标货重 ${fmt(state.instance.params.loadWeight)} kg</span></div>
+  <div class="card"><div class="card-title">工况校核 <span class="sub">目标货重 ${fmt(sc.target)} kg · ${loadLabel}</span></div>
     <div class="report" style="padding:0;"><div class="scenario-grid">
-      ${sc.scenarios.map(s => `<div class="scenario"><div class="lab">${s.name}</div><div class="val">${fmt(s.capacity)} kg</div><div class="st ${s.status === 'pass' ? 'pass' : s.status === 'conditional' ? 'warn' : 'fail'}">${statusLabel(s.status)} · ${pct(s.ratio, 0)}</div></div>`).join('')}
+      ${sc.scenarios.map(s => `<div class="scenario" style="${s.enabled ? '' : 'opacity:.45;'}"><div class="lab">${s.name}${s.enabled ? '' : ' · 未启用'}</div><div class="val">${fmt(s.capacity)} kg</div><div class="st ${s.status === 'pass' ? 'pass' : s.status === 'conditional' ? 'warn' : s.status === 'fail' ? 'fail' : ''}">${statusLabel(s.status)}${s.ratio != null ? ' · ' + pct(s.ratio, 0) : ''}</div></div>`).join('')}
     </div></div>
   </div>
-  <div class="btn-row"><button class="btn sm primary" data-act="open-report">${icon('chart')}完整报告</button><button class="btn sm" data-act="print-report">${icon('print')}打印</button></div>
-  <div class="card" style="margin-top:10px;"><div class="card-title">方案对比 <span class="sub">经济 / 标准 / 加强</span></div>
-    <div class="scheme-grid">${schemes.map(s => `<div class="scheme-card ${s.name === '标准型' ? 'rec' : ''}">
-      <span class="tag">${s.name === '标准型' ? '推荐' : '比较'}</span>
-      <h5>${s.name} · 材料费 ${money(s.cost)}</h5>
-      <p>${s.note}</p>
-      <div class="scheme-stats"><div><span>材积</span><b>${fmt(s.volume, 3)} m³</b></div><div><span>承载</span><b>${fmt(s.capacity)} kg</b></div><div><span>安全比</span><b>${s.ratio.toFixed(2)}</b></div></div>
-    </div>`).join('')}</div>
+  <div class="card"><div class="card-title">建议额定载荷 <span class="sub">最低承载向下取 50kg 档</span></div>
+    <div class="kv"><span class="k">建议额定</span><span class="v"><b>${fmt(sc.suggested)} kg</b></span></div>
+    <div class="kv"><span class="k">控制工况</span><span class="v">${ctrl ? esc(ctrl.name) + ' · ' + fmt(ctrl.capacity) + ' kg' : '—'}</span></div>
+    <div class="kv"><span class="k">相对目标</span><span class="v">${marginText}</span></div>
+    <div class="hint">按已启用工况的最低计算承载向下取整到 50kg 档；结论为筛选结果，需实物验证。</div>
   </div>
+  <div class="card"><div class="card-title">失效模式安全比 <span class="sub">计算承载 / 目标货重</span></div>${bars}</div>
+  <div class="card"><div class="card-title">承载规格等级参考 <span class="sub">叉车动载 ${fmt(dynCap)} kg</span></div>${levelRows}
+    <div class="hint">绿条为当前方案已达到的承载档位，本方案约落在 ${curLevel} kg 档以上。</div>
+  </div>
+  <div class="btn-row"><button class="btn sm primary" data-act="open-report">${icon('chart')}完整报告</button><button class="btn sm" data-act="print-report">${icon('print')}打印</button></div>
   <div class="lp-note" style="margin-top:10px;">报告为筛查级工程估算，不替代实物试验与注册工程师复核；出口检疫与堆码试验按项目适用标准执行。</div>`;
 }
 function rightMaterial() {
@@ -3841,12 +4460,12 @@ function partsTableHtml() {
       <td class="num ${editable ? 'cell-edit' : ''}" ${editable ? `data-cell="${p.id}:quantity"` : ''}>${p.r_quantity}${isFormula(state.instance.parts[p.idx].quantity) ? ' <span style="color:var(--primary);font-size:9px;">ƒ</span>' : ''}</td>
       <td class="center">${partStatusChip(p)}</td>
       <td class="center" style="max-width:118px;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono);font-size:10px;color:var(--ink-3);" title="${esc(srcTitle)}">${srcLabel}</td>
-      <td class="center">${esc(p.attach || '—')}</td>
+      <td class="center">${editable ? `<span class="cell-edit" style="display:inline-block;padding:1px 6px;border-radius:4px;min-width:52px;" data-rowfsel="${p.id}:attach">${esc(p.attach || '自动')}</span>` : esc(p.attach || '—')}</td>
       <td class="center"><div class="row-actions"><button data-act="delete-part-row" data-id="${p.id}" title="删除">${icon('trash')}</button></div></td>
     </tr>`;
   }).join('');
   return `<div style="display:flex;align-items:center;gap:8px;padding:5px 10px;border-bottom:1px solid var(--line);background:var(--surface);">
-    <span class="muted" style="font-size:11px;">${d.parts.length} 行 · ${d.pieces.length} 件 · ${editable ? '点击单元格后在 fx 栏编辑公式' : '只读'}</span>
+    <span class="muted" style="font-size:11px;">${d.parts.length} 行 · ${d.pieces.length} 件 · ${editable ? '点击单元格选常用值，或编辑公式' : '只读'}</span>
     <span style="flex:1"></span>
     ${canAdd ? `<button class="btn xs" data-act="add-part">${icon('plus')}新增构件</button>` : ''}
   </div>
@@ -3857,39 +4476,197 @@ function partsTableHtml() {
 }
 function bomHtml() {
   const d = state.derived;
+  const inst = state.instance;
+  const overrides = inst.priceOverrides || {};
+  const usedMats = [...new Set(d.bom.rows.map(r => r.materialId))];
+  const priceRows = usedMats.map(id => {
+    const m = matById(id);
+    const ov = num(overrides[id], 0);
+    const unit = m.billUnit || (m.type === 'panel' ? 'm²' : 'm³');
+    return `<div class="fld-row" style="align-items:flex-end;gap:8px;margin-bottom:8px;">
+      <div class="fld" style="flex:1.2;"><label>${esc(m.name)} 本项目单价 <span class="muted">(元/${unit})</span></label><input type="number" data-price-mat="${id}" value="${ov > 0 ? ov : ''}" placeholder="${m.price}"></div>
+      <div class="fld" style="flex:1;"><label>材料库默认价 <span class="muted">(元/${unit})</span></label><input value="${m.price}" readonly></div>
+      <div class="fld" style="flex:.8;"><label>损耗率</label><input value="${pct(num(m.waste, 0), 0)}" readonly></div>
+    </div>`;
+  }).join('');
+  const groupRows = Object.values(d.bom.groups).map(g => `<tr>
+    <td>${esc(g.label)}</td><td class="num">${fmt(g.usage, 2)} ${g.unit}</td><td class="num">${money(g.cost)}</td>
+  </tr>`).join('');
   return `<div class="bom-summary">
-    <span class="item">材积 <b>${fmt(d.bom.volume, 3)} m³</b></span>
-    <span class="item">重量 <b>${fmt(d.bom.weight, 1)} kg</b></span>
-    <span class="item">面积 <b>${fmt(d.bom.area, 2)} m²</b></span>
-    <span class="item">材料费 <b>${money(d.bom.cost)}</b></span>
-    <span class="item">构件 <b>${d.parts.length} 行 / ${d.pieces.length} 件</b></span>
+    <span class="item">制作数量 <b>${d.bom.qtyBoxes} 箱</b></span>
+    <span class="item">单箱净材积 <b>${fmt(d.bom.netVolume, 3)} m³</b></span>
+    <span class="item">单箱材料费 <b>${money(d.bom.cost)}</b></span>
+    <span class="item">项目材料费 <b>${money(d.bom.totalCost)}</b></span>
+  </div>
+  <div class="card" style="margin:8px 10px;"><div class="card-title">项目单价与损耗</div>
+    ${priceRows || '<div class="hint">暂无材料用量。</div>'}
+    <div class="hint">板材按 m²、实木 / 工程木按 m³、五金 / 其他按件；材料费按含损耗用量 × 对应单价。板材默认价按 12 mm 折算，实际项目请按供应商 m² 价覆盖；实木净用量按米展示。</div>
   </div>
   <div class="table-wrap"><table class="grid">
-    <thead><tr><th style="width:38px;" class="center">序号</th><th>构件</th><th>角色</th><th>材料</th><th>规格 mm</th><th class="num">数量</th><th class="num">材积 m³</th><th class="num">面积 m²</th><th class="num">重量 kg</th><th class="num">材料费</th></tr></thead>
+    <thead><tr><th style="width:38px;" class="center">序号</th><th>构件</th><th>角色</th><th>材料</th><th>规格 mm</th><th class="num">数量</th><th class="num">净用量</th><th class="num">净材积 m³</th><th class="num">含损耗 m³</th><th class="num">重量 kg</th><th class="num">材料费</th><th>规则来源</th><th>计算依据</th></tr></thead>
     <tbody>${d.bom.rows.map((r, i) => `<tr>
       <td class="center mono" style="color:var(--ink-3);">${i + 1}</td><td>${esc(r.name)}</td><td class="center">${esc(r.roleLabel)}</td><td>${esc(r.materialName)}</td><td class="mono">${esc(r.spec)}</td>
-      <td class="num">${r.qty}</td><td class="num">${fmt(r.volume, 4)}</td><td class="num">${r.area ? fmt(r.area, 3) : '—'}</td><td class="num">${fmt(r.weight, 2)}</td><td class="num">${fmt(r.cost, 2)}</td>
-    </tr>`).join('') || '<tr><td colspan="10" class="center" style="padding:18px;color:var(--ink-3);">暂无 BOM</td></tr>'}
-    <tr style="background:var(--table-head);font-weight:600;"><td colspan="5" style="text-align:right;">合计</td><td class="num">${d.bom.rows.reduce((s, r) => s + r.qty, 0)}</td><td class="num">${fmt(d.bom.volume, 4)}</td><td class="num">${fmt(d.bom.area, 3)}</td><td class="num">${fmt(d.bom.weight, 2)}</td><td class="num">${fmt(d.bom.cost, 2)}</td></tr>
-    </tbody></table></div>`;
+      <td class="num">${r.qty}</td><td class="num">${fmt(r.usageNet, 2)} ${r.usageUnit}</td><td class="num">${fmt(r.netVolume, 4)}</td><td class="num">${fmt(r.volume, 4)}</td><td class="num">${fmt(r.weight, 2)}</td><td class="num">${fmt(r.cost, 2)}</td><td>${esc(r.sourceText)}</td><td>${esc(r.basisText)}</td>
+    </tr>`).join('') || '<tr><td colspan="13" class="center" style="padding:18px;color:var(--ink-3);">暂无 BOM</td></tr>'}
+    <tr style="background:var(--table-head);font-weight:600;"><td colspan="5" style="text-align:right;">单箱合计</td><td class="num">${d.bom.rows.reduce((s, r) => s + r.qty, 0)}</td><td class="num">—</td><td class="num">${fmt(d.bom.netVolume, 4)}</td><td class="num">${fmt(d.bom.volume, 4)}</td><td class="num">${fmt(d.bom.weight, 2)}</td><td class="num">${fmt(d.bom.cost, 2)}</td><td colspan="2">—</td></tr>
+    <tr style="background:var(--table-head);font-weight:600;"><td colspan="5" style="text-align:right;">项目合计（${d.bom.qtyBoxes} 箱）</td><td class="num">${d.bom.rows.reduce((s, r) => s + r.qty * d.bom.qtyBoxes, 0)}</td><td class="num">—</td><td class="num">${fmt(d.bom.totalNetVolume, 4)}</td><td class="num">${fmt(d.bom.totalVolume, 4)}</td><td class="num">${fmt(d.bom.totalWeight, 2)}</td><td class="num">${fmt(d.bom.totalCost, 2)}</td><td colspan="2">—</td></tr>
+    </tbody></table></div>
+  <div class="card" style="margin:8px 10px;"><div class="card-title">按材料类型汇总</div>
+    <div class="table-wrap"><table class="grid"><thead><tr><th>材料类型</th><th class="num">净用量</th><th class="num">材料费</th></tr></thead><tbody>${groupRows || '<tr><td colspan="3" class="center">暂无</td></tr>'}</tbody></table></div>
+  </div>`;
+}
+function cutShortName(name) {
+  const s = String(name || '');
+  return s.length > 6 ? s.slice(0, 6) : s;
+}
+/* 原板 2D 示意图：坐标原点在左下角（旋转 90° 显示，长边横向） */
+function cutSheetSvg(s) {
+  const fill = ['#dcebe1', '#cfe3d6', '#e6f0e8', '#f2ead9', '#e9e2f2', '#dbe8f2', '#f6e2dc'];
+  const SL = s.sheetL, SW = s.sheetW;
+  const tileTag = p => p.tileCount > 1 ? ` ${p.tileIndex}/${p.tileCount}` : '';
+  const parts = s.items.map((p, i) => {
+    const tip = `${p.name}${tileTag(p)} ${fmt(p.w)}×${fmt(p.h)}${p.rotated ? '（旋转 90°）' : ''}`;
+    return `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" fill="${fill[i % fill.length]}" stroke="#5c8a6d" stroke-width="1.5" vector-effect="non-scaling-stroke"><title>${esc(tip)}</title></rect>`;
+  }).join('');
+  const rip = s.ripCuts.map(y => `<line x1="0" y1="${y}" x2="${SW}" y2="${y}" class="cut-line"></line>`).join('');
+  const cross = s.crossCuts.map(c => c.cuts.map(x => `<line x1="${x}" y1="${c.y}" x2="${x}" y2="${c.y + c.h}" class="cut-line"></line>`).join('')).join('');
+  const labels = s.items.map(p => {
+    if (Math.min(p.w, p.h) < 180) return '';
+    const cx = p.y + p.h / 2;
+    const cy = SW - p.x - p.w / 2;
+    const fs = clamp(Math.min(p.w, p.h) * 0.28, 55, 110);
+    return `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-size="${fs}" fill="#244b34" pointer-events="none">${esc(cutShortName(p.name) + tileTag(p))}${p.rotated ? ' ↻' : ''}</text>`;
+  }).join('');
+  return `<svg class="cut-sheet-svg" viewBox="0 0 ${SL} ${SW}" preserveAspectRatio="xMidYMid meet">
+    <rect x="0" y="0" width="${SL}" height="${SW}" fill="#fbfaf7" stroke="#cfc7b8" stroke-width="1.5" vector-effect="non-scaling-stroke"></rect>
+    <g transform="translate(0 ${SW}) rotate(-90)">${parts}${rip}${cross}</g>
+    ${labels}
+  </svg>`;
+}
+function cutResultHtml() {
+  const d = state.derived;
+  if (!d) return '';
+  const cut = d.cut || {};
+  const wood = cut.wood || [], panels = cut.panels || [], registers = cut.registers || [];
+  const splitAlerts = cut.splitAlerts || [];
+  const woodHtml = wood.length ? wood.map(b => {
+    if (b.error) {
+      const p = b.pieces[0];
+      return `<div class="cut-bin" style="border-bottom-style:solid;">
+        <div class="cut-bin-head"><span class="spec">${esc(b.spec)}</span><span class="cut-bin-title">#${b.index} · 超原料</span><span class="cut-pct bad">超长</span></div>
+        <div class="cut-bar err"><span>${esc(p.name)} ${fmt(p.length)} mm &gt; 原料 ${fmt(b.stock)} mm</span></div>
+        <div class="cut-alert err" style="margin-top:6px;">${icon('alert')}<span>${esc(b.suggestion)}</span></div>
+      </div>`;
+    }
+    const segs = b.pieces.map(p => {
+      const w = Math.max(1, p.length / b.stock * 100);
+      return `<i style="flex:0 0 ${w}%;" title="${esc(p.name)} ${fmt(p.length)} mm">${w >= 12 ? esc(cutShortName(p.name)) : ''}</i>`;
+    }).join('');
+    const off = b.offcut > 0.5 ? `<i class="off" style="flex:0 0 ${b.offcut / b.stock * 100}%" title="余料 ${fmt(b.offcut)} mm"></i>` : '';
+    return `<div class="cut-bin">
+      <div class="cut-bin-head"><span class="spec">${esc(b.spec)}</span><span class="cut-bin-title">#${b.index} · 余料 ${fmt(b.offcut)} mm</span><span class="cut-pct ${b.utilization >= 0.85 ? 'good' : b.utilization >= 0.6 ? 'mid' : 'bad'}">${pct(b.utilization, 0)}</span></div>
+      <div class="cut-bar">${segs}${off}</div>
+      <div class="cut-bin-foot">${esc(b.combo)}</div>
+    </div>`;
+  }).join('') : '<div class="empty-mini">暂无实木 / 工程木构件</div>';
+  const panelHtml = panels.length ? panels.map(s => `<div class="cut-sheet">
+      <div class="cut-sheet-head"><b>#${s.index}</b><span>${s.thickness} mm · ${fmt(s.sheetL)}×${fmt(s.sheetW)}</span><span class="${s.utilization >= 0.8 ? 'cut-pct good' : s.utilization >= 0.6 ? 'cut-pct mid' : 'cut-pct bad'}">${pct(s.utilization, 0)}</span></div>
+      ${cutSheetSvg(s)}
+      <div class="cut-sheet-foot">顺序：纵切 ${s.ripCuts.length} 刀 → 横切 ${s.crossCuts.reduce((n, c) => n + c.cuts.length, 0)} 刀 · 余料 ${fmt((s.sheet - s.used) / 1e6, 2)} m²</div>
+    </div>`).join('') : '<div class="empty-mini">暂无板料构件</div>';
+  const regRows = registers.slice().sort((a, b) => a.thickness - b.thickness || String(a.name).localeCompare(String(b.name), 'zh')).map(r => {
+    const pos = r.tiles.length ? r.tiles.map(t => `#${t.sheet} (${fmt(t.x)},${fmt(t.y)})${r.count > 1 ? ' ' + t.tileIndex + '/' + r.count : ''}${t.rotated ? ' ↻' : ''}`).join('<br>') : '—';
+    const split = r.count > 1
+      ? `<span class="tag red">${r.splitN}×${r.splitM} = ${r.count} 块</span><div class="muted">${fmt(r.tileL)}×${fmt(r.tileW)}</div>`
+      : '<span class="tag">整块</span>';
+    return `<div class="cut-reg-row"><div><b>${esc(r.name)}</b><div class="muted">${r.thickness} mm · ×${r.qty} 件</div></div><div class="mono">${fmt(r.l)}×${fmt(r.w)}</div><div>${split}</div><div class="mono">${pos}</div></div>`;
+  }).join('');
+  return `<div class="cut-summary">
+      <span class="item">实木 / 工程木 <b>${wood.length}</b> 根</span>
+      <span class="item">板料 <b>${panels.length}</b> 张</span>
+      <span class="item">板料利用率 <b>${pct(cut.sheetUtilization, 0)}</b></span>
+      <span class="item">拼板 <b>${splitAlerts.length}</b> 项</span>
+    </div>
+    <div class="btn-row" style="padding:9px 12px 0;">
+      <button class="btn sm" data-act="cut-csv">${icon('download')}导出开料 CSV</button>
+      <button class="btn sm" data-act="cut-dxf">${icon('download')}导出 DXF</button>
+    </div>
+    ${splitAlerts.length ? `<div style="padding:9px 12px 0;"><div class="cut-alert err">${icon('alert')}<div><b>超原板，需拼板</b>${splitAlerts.map(t => `<div>${esc(t)}</div>`).join('')}</div></div></div>` : ''}
+    <div class="cut-section"><h4>实木 / 工程木套裁 <span class="muted" style="font-weight:400;">原料 ${fmt(cut.stock)} mm · 锯缝 ${fmt(cut.kerf)} mm</span></h4>${woodHtml}</div>
+    <div class="cut-section"><h4>胶合板 / 板料排版 <span class="muted" style="font-weight:400;">原板 ${fmt(cut.sheetL)}×${fmt(cut.sheetW)} mm · 锯缝 ${fmt(cut.sheetKerf)} mm</span></h4><div class="cut-sheet-grid">${panelHtml}</div></div>
+    <div class="cut-section"><h4>箱板到分件对应表 <span class="muted" style="font-weight:400;">坐标原点在原板左下角 · ↻ 旋转 90°</span></h4>
+      <div class="cut-reg">
+        <div class="cut-reg-head"><div>分件</div><div>成品尺寸</div><div>拆分</div><div>对应原板 / 位置</div></div>
+        <div class="cut-reg-body">${regRows || '<div class="empty-mini" style="padding:14px;">暂无板料分件</div>'}</div>
+      </div>
+    </div>
+    <div class="cut-section" style="border-bottom:0;"><h4>说明</h4><div class="hint" style="margin:0;">实木按宽度×厚度分组、首次适应递减套裁；板料按厚度分组、货架式排样并允许 90° 旋转；超原板自动按最少块数拆分并计入对应表。排版结果仅供开料参考，正式生产需结合纹理、设备与工艺余量。</div></div>`;
 }
 function cutHtml() {
   const d = state.derived;
-  const wood = d.cut.wood || [];
-  const panels = d.cut.panels || [];
-  const woodHtml = wood.length ? wood.map((b, i) => `<div class="cut-row">
-    <span class="spec">${esc(b.spec)}</span>
-    <span class="bar" title="${b.pieces.map(p => p.name + ' ' + fmt(p.length)).join(' + ')}">${b.pieces.map(p => `<i style="width:${Math.max(1, p.length / b.stock * 100)}%"></i>`).join('')}</span>
-    <span class="pct">${pct(b.utilization, 0)}</span>
-  </div>`).join('') : '<div class="empty-mini">暂无实木/工程木构件</div>';
-  const panelHtml = panels.length ? panels.map((s, i) => `<div class="cut-row">
-    <span class="spec">${s.thickness}mm #${s.index}</span>
-    <span class="bar" title="${s.items.map(p => p.name).join(' / ')}">${s.items.map(p => `<i style="width:${Math.max(1, p.l * p.w / s.sheet * 100)}%"></i>`).join('')}</span>
-    <span class="pct">${pct(s.utilization, 0)}</span>
-  </div>`).join('') : '<div class="empty-mini">暂无板料构件</div>';
-  return `<div class="cut-section"><h4>实木 / 工程木套裁 <span class="muted" style="font-weight:400;">原料 ${d.cut.stock} mm · 锯缝 3 mm</span></h4>${woodHtml}</div>
-  <div class="cut-section"><h4>胶合板 / 板料排版 <span class="muted" style="font-weight:400;">原板 ${d.cut.sheetL}×${d.cut.sheetW} mm · 锯缝 3 mm</span></h4>${panelHtml}</div>
-  <div class="cut-section" style="border-bottom:0;"><h4>说明</h4><div class="hint" style="margin:0;">演示采用首次适应递减（木方）与货架式排样（板料），只做利用率参考；正式开料需结合原料长度、纹理、锯缝与设备能力。</div></div>`;
+  if (!d) return '';
+  const p = state.instance.params || {};
+  const v = k => p[k] == null ? CUT_DEFAULTS[k] : p[k];
+  const field = (key, label, val, step) => `<div class="fld"><label>${label} <span class="muted">(mm)</span></label><input type="number" data-cut-param="${key}" value="${esc(val)}" step="${step}" min="0"></div>`;
+  return `<div class="cut-section">
+    <h4>开料参数 <span class="muted" style="font-weight:400;">存单元参数 · 改后即时重算</span></h4>
+    <div class="cut-param-grid">
+      ${field('stockLength', '原料长度', v('stockLength'), 100)}
+      ${field('kerf', '锯缝', v('kerf'), 1)}
+      ${field('sheetLength', '原板长', v('sheetLength'), 10)}
+      ${field('sheetWidth', '原板宽', v('sheetWidth'), 10)}
+      ${field('sheetKerf', '板料锯缝', v('sheetKerf'), 1)}
+    </div>
+    <div class="hint">默认 4000 / 3 / 2440 / 1220 / 3 mm；参数只影响开料与排版，不改构件几何。</div>
+  </div>
+  <div id="cutResult">${cutResultHtml()}</div>`;
+}
+function fmtDxf(n) { return String(round(n, 2)); }
+function exportCutCSV() {
+  const d = state.derived;
+  if (!d || !d.cut) return;
+  const cut = d.cut;
+  const rows = [['类型', '规格 / 原板', '序号', '分件', '尺寸 mm', '位置 / 分段', '旋转 / 拆分', '利用率', '余料 mm', '备注']];
+  cut.wood.forEach(b => {
+    b.pieces.forEach((p, i) => {
+      rows.push(['实木', b.spec, '#' + b.index, p.name, round(p.length, 1), '第 ' + (i + 1) + ' 段', '', b.error ? '' : pct(b.utilization, 0), b.error ? '' : round(b.offcut, 1), b.error ? b.suggestion : b.combo]);
+    });
+  });
+  cut.panels.forEach(s => {
+    s.items.forEach(it => {
+      rows.push(['板材', `${s.thickness}mm ${s.sheetL}×${s.sheetW}`, '#' + s.index, it.name, `${round(it.w, 1)}×${round(it.h, 1)}`, `x=${round(it.x, 1)}, y=${round(it.y, 1)}`, it.rotated ? '旋转 90°' : '', pct(s.utilization, 0), '', '']);
+    });
+  });
+  cut.registers.forEach(r => {
+    rows.push(['分件对应', `${r.thickness}mm`, '', r.name, `${round(r.l, 1)}×${round(r.w, 1)}`, `拆 ${r.splitN}×${r.splitM}`, r.count > 1 ? `共 ${r.count} 块 / 件` : '整块', '', '', `数量 ${r.qty}`]);
+  });
+  rows.push(['汇总', '', '', `${cut.wood.length} 根 / ${cut.sheetCount} 张板`, '', '', '', pct(cut.sheetUtilization, 0), '', cut.splitAlerts.join('；')]);
+  const csv = '\uFEFF' + rows.map(r => r.map(csvEscape).join(',')).join('\r\n');
+  downloadFile('开料-' + (state.instance.name || '结构') + '.csv', csv, 'text/csv;charset=utf-8');
+  toast('已导出开料 CSV');
+}
+function exportCutDXF() {
+  const d = state.derived;
+  if (!d || !d.cut || !d.cut.panels.length) { toast('当前没有板料排版可导出', 'warn'); return; }
+  const out = [];
+  const push = (...v) => out.push(...v);
+  const line = (x1, y1, x2, y2, layer) => push('0', 'LINE', '8', layer, '10', fmtDxf(x1), '20', fmtDxf(y1), '30', '0', '11', fmtDxf(x2), '21', fmtDxf(y2), '31', '0');
+  const text = (x, y, h, s, layer) => push('0', 'TEXT', '8', layer, '10', fmtDxf(x), '20', fmtDxf(y), '30', '0', '40', fmtDxf(h), '1', String(s));
+  const rect = (x, y, w, h, layer) => { line(x, y, x + w, y, layer); line(x + w, y, x + w, y + h, layer); line(x + w, y + h, x, y + h, layer); line(x, y + h, x, y, layer); };
+  push('0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC');
+  push('0', 'SECTION', '2', 'ENTITIES');
+  let ox = 0;
+  state.derived.cut.panels.forEach(s => {
+    rect(ox, 0, s.sheetW, s.sheetL, 'SHEET');
+    s.items.forEach(it => rect(ox + it.x, it.y, it.w, it.h, 'PIECE'));
+    s.ripCuts.forEach(y => line(ox, y, ox + s.sheetW, y, 'CUT'));
+    s.crossCuts.forEach(c => c.cuts.forEach(x => line(ox + x, c.y, ox + x, c.y + c.h, 'CUT')));
+    text(ox + 40, s.sheetL + 60, 50, `#${s.index} ${s.thickness}mm ${pct(s.utilization, 0)}`, 'TEXT');
+    ox += s.sheetW + 300;
+  });
+  push('0', 'ENDSEC', '0', 'EOF');
+  downloadFile('开料排版-' + (state.instance.name || '结构') + '.dxf', out.join('\r\n'), 'application/dxf');
+  toast('已导出 DXF 排版图');
 }
 function basisHtml() {
   const d = state.derived;
@@ -3938,7 +4715,7 @@ function renderViewbar() {
   const badge = $('#canvasBadge');
   if (badge && state.instance) {
     const t = getTemplate();
-    badge.innerHTML = `<span class="tag">${esc(t ? t.name : state.instance.name)}</span><span class="tag">${state.derived.pieces.length} 件</span><span class="tag">${state.instance.params.basis === 'inner' ? '内尺寸' : '外尺寸'}</span>`;
+    badge.innerHTML = `<span class="tag">${esc(t ? t.name : state.instance.name)}</span><span class="tag">${state.derived.pieces.length} 件</span><span class="tag">${basisLabel(state.instance.params.basis)}</span>`;
   } else if (badge) badge.innerHTML = '';
 }
 function renderCanvas() {
@@ -4001,6 +4778,29 @@ function createInstance(templateId) {
     createdAt: new Date().toISOString()
   };
   inst.parts.forEach(p => { if (!p.id) p.id = uid('part'); });
+  const cp = inst.params;
+  if (cp.stockLength == null) cp.stockLength = CUT_DEFAULTS.stockLength;
+  if (cp.kerf == null) cp.kerf = CUT_DEFAULTS.kerf;
+  if (cp.sheetLength == null) cp.sheetLength = CUT_DEFAULTS.sheetLength;
+  if (cp.sheetWidth == null) cp.sheetWidth = CUT_DEFAULTS.sheetWidth;
+  if (cp.sheetKerf == null) cp.sheetKerf = CUT_DEFAULTS.sheetKerf;
+  if (inst.category === 'box') {
+    const p = inst.params;
+    if (p.basis !== 'inner' && p.basis !== 'product') {
+      const T = Math.max(1, num(p.boardThickness, 12));
+      const base = Math.max(0, num(p.baseHeight, 0));
+      const outerL = Math.max(1, num(p.length, 1200));
+      const outerW = Math.max(1, num(p.width, 800));
+      const outerH = Math.max(1, num(p.height, 900));
+      p.basis = 'product';
+      p.length = Math.max(1, outerL - 2 * T);
+      p.width = Math.max(1, outerW - 2 * T);
+      p.height = Math.max(1, outerH - base - 2 * T);
+      p.clearance = Math.max(0, num(p.clearance, 0));
+      p.bottomBuffer = Math.max(0, num(p.bottomBuffer, 0));
+    }
+    ensureSpecParams(inst);
+  }
   const wasWelcome = !state.instance;
   state.instance = inst;
   state.freeBuild = false;
@@ -4031,12 +4831,42 @@ function updateParam(key, value, fromSelect = false) {
   if (!state.instance) return;
   pushUndo();
   const p = state.instance.params;
-  if (['basis', 'forkEntry', 'transport', 'destination'].includes(key)) p[key] = value;
+  if (key === 'basis' && value !== p.basis && state.derived) {
+    const env = state.derived.env;
+    const clear = Math.max(0, num(p.clearance, 0));
+    const bottom = Math.max(0, num(p.bottomBuffer, 0));
+    if (value === 'product') {
+      p.length = Math.max(1, env.innerL - 2 * clear);
+      p.width = Math.max(1, env.innerW - 2 * clear);
+      p.height = Math.max(1, env.innerH - clear - bottom);
+    } else if (value === 'inner') {
+      p.length = env.innerL;
+      p.width = env.innerW;
+      p.height = env.innerH;
+    } else if (value === 'outer') {
+      p.length = env.outerL;
+      p.width = env.outerW;
+      p.height = env.outerH;
+    }
+  }
+  if (['basis', 'forkEntry', 'transport', 'destination', 'loadType', 'crateMaterial', 'loadMode'].includes(key)) p[key] = value;
   else p[key] = num(value, 0);
   state.dirty = true;
   recompute();
   renderTopbar();
   if (!isEditingRight()) renderToolPanel();
+  renderCanvas();
+}
+/* D-05：启用工况开关（关闭的工况不参与校核与报告统计） */
+function toggleScenario(key) {
+  if (!state.instance) return;
+  const p = state.instance.params;
+  p.enabled = Object.assign({ floor: true, fork: true, stack: true, rack: true }, p.enabled || {});
+  p.enabled[key] = !p.enabled[key];
+  state.dirty = true;
+  recompute();
+  renderTopbar();
+  renderToolPanel();
   renderCanvas();
 }
 function updateInstanceField(field, value) {
@@ -4067,6 +4897,54 @@ function updatePart(field, value, fromSelect = false) {
     // 输入框失焦后再刷新工具面板，避免打断输入
     setTimeout(() => { if (!isEditingRight()) renderToolPanel(); }, 180);
   }
+}
+/* 按构件 ID 直接改字段（构件表内联编辑用，不依赖当前选中行） */
+function updatePartField(partId, field, value) {
+  if (!state.instance) return;
+  const raw = state.instance.parts.find(x => x.id === partId);
+  if (!raw) return;
+  pushUndo();
+  raw[field] = ['margin', 'offset'].includes(field) ? num(value, 0) : value;
+  state.instance.partSources = state.instance.partSources || {};
+  state.instance.partSources[raw.id] = raw.role === 'CUSTOM' ? 'custom' : 'manual';
+  state.dirty = true;
+  recompute();
+  renderTopbar();
+  renderCanvas();
+  if (!isEditingRight()) renderToolPanel();
+}
+/* D-24：项目内材料单价覆盖（不填则用材料库默认价） */
+function updatePriceOverride(matId, value) {
+  if (!state.instance) return;
+  const inst = state.instance;
+  inst.priceOverrides = inst.priceOverrides || {};
+  const v = num(value, 0);
+  if (v > 0) inst.priceOverrides[matId] = v; else delete inst.priceOverrides[matId];
+  state.dirty = true;
+  recompute();
+  renderTopbar();
+  if (!isEditingRight()) renderToolPanel();
+}
+/* D-09：构件表常用值——复用规则库/知识包推荐值，不另维护第三套数据 */
+function commonValuesFor(field) {
+  const data = getActiveRuleData();
+  if (field === 'thickness') {
+    return [...new Set((data.weightRules || []).map(x => num(x.board, 0)).filter(v => v > 0))];
+  }
+  if (field === 'width') {
+    const out = [];
+    (data.weightRules || []).forEach(x => {
+      [parseSpec(x.bottom), parseSpec(x.runner)].forEach(s => { if (s) out.push(s.w); });
+    });
+    return [...new Set(out)];
+  }
+  if (field === 'quantity') {
+    return [...new Set((((data.dimensionRules || {}).length) || []).map(x => num(x.qty, 0)).filter(v => v > 0))];
+  }
+  if (field === 'length' && state.derived) {
+    return [...new Set([round(state.derived.env.outerL), round(state.derived.env.innerL)])];
+  }
+  return [];
 }
 function updateRule(key, value, fromSelect = false) {
   if (!state.instance) return;
@@ -4147,6 +5025,7 @@ function applyAutoSpec() {
   const data = rs ? clone(rs.published.data) : defaultRuleData();
   const version = rs ? rs.published.version : 1;
   const res = applyRuleDataToInstance(state.instance, data, { markSource: true, version, ruleSetId: rs ? rs.id : 'rs_company' });
+  syncSpecParams(state.instance);
   state.dirty = true;
   recompute();
   renderAll();
@@ -4331,6 +5210,8 @@ function exportMenu() {
   openMenu($('#exportBtn'), [
     { label: '导出项目 JSON', icon: 'download', onClick: exportJSON },
     { label: '导出 BOM CSV', icon: 'table', onClick: exportCSV },
+    { label: '导出开料 CSV', icon: 'table', onClick: exportCutCSV },
+    { label: '导出开料 DXF', icon: 'file', onClick: exportCutDXF },
     { label: '导出图纸 SVG', icon: 'file', onClick: exportSVG },
     { label: '打印工程报告', icon: 'print', onClick: printReport }
   ]);
@@ -4364,45 +5245,106 @@ function openReportDialog() {
 function reportHtml(inst, d) {
   const r = d.report;
   const t = getTemplate();
-  const scenarios = r.scenarios.map(s => `<tr><td>${esc(s.name)}</td><td>${fmt(s.capacity)} kg</td><td>${fmt(s.demand)} kg</td><td>${s.ratio.toFixed(2)}</td><td class="${s.status === 'pass' ? 'pass' : s.status === 'conditional' ? 'warn' : 'fail'}">${statusLabel(s.status)}</td></tr>`).join('');
-  const parts = d.parts.slice(0, 14).map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.name)}</td><td>${esc(p.roleMeta.label)}</td><td>${esc(p.material.name)}</td><td>${fmt(p.r_length)}×${fmt(p.r_width)}×${fmt(p.r_thickness)}</td><td>${p.r_quantity}</td></tr>`).join('');
-  const schemes = getSchemes().map(s => `<tr><td>${esc(s.name)}</td><td>${money(s.cost)}</td><td>${fmt(s.volume, 3)} m³</td><td>${fmt(s.capacity)} kg</td><td>${s.ratio.toFixed(2)}</td></tr>`).join('');
+  const isPallet = inst.category === 'pallet';
+  const loadLabel = r.loadType === 'concentrated' ? '集中载荷' : '均布载荷';
+  const conclLabel = (s) => s.status === 'pass' ? '计算通过，需实物验证'
+    : s.status === 'conditional' ? '接近限值，建议加强'
+      : s.status === 'fail' ? '未达目标，需加强' : '未启用';
+  const scenarios = r.scenarios.map(s => `<tr style="${s.enabled ? '' : 'color:#999;'}"><td>${esc(s.name)}${s.enabled ? '' : '（未启用）'}</td><td>${fmt(s.capacity)} kg</td><td>${fmt(s.demand)} kg</td><td>${s.ratio != null ? s.ratio.toFixed(2) : '—'}</td><td class="${s.status === 'pass' ? 'pass' : s.status === 'conditional' ? 'warn' : s.status === 'fail' ? 'fail' : ''}">${conclLabel(s)}</td></tr>`).join('');
+  const parts = d.parts.slice(0, 20).map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.name)}</td><td>${esc(p.roleMeta.label)}</td><td>${esc(p.material.name)}</td><td>${fmt(p.r_length)}×${fmt(p.r_width)}×${fmt(p.r_thickness)}</td><td>${p.r_quantity}</td></tr>`).join('');
+  const bar = (ratio, status) => {
+    const color = status === 'pass' ? '#2e8052' : status === 'conditional' ? '#c88124' : '#b83e38';
+    return `<span style="display:inline-block;vertical-align:middle;width:110px;height:7px;background:#eee;border-radius:4px;overflow:hidden;"><i style="display:block;height:100%;width:${Math.round(Math.min(1.6, ratio || 0) / 1.6 * 100)}%;background:${color};"></i></span>`;
+  };
+  const modeRows = r.modes.map(m => `<tr><td>${esc(m.name)}</td><td>${fmt(m.capacity)} kg</td><td>${fmt(m.demand)} kg</td><td>${m.sf.toFixed(2)}</td><td>${bar(m.ratio, m.status)} ${pct(m.ratio, 0)}</td><td class="${m.status === 'pass' ? 'pass' : m.status === 'conditional' ? 'warn' : 'fail'}">${m.status === 'pass' ? '满足' : m.status === 'conditional' ? '接近限值' : '不足'}</td></tr>`).join('');
+  const levels = [500, 1000, 1500, 2000, 2500];
+  const dyn = r.scenarios.find(s => s.key === 'fork');
+  const dynCap = dyn ? dyn.capacity : 0;
+  const curLevel = levels.filter(v => v <= dynCap).pop() || 0;
+  const levelRows = levels.slice().reverse().map(v => `<div style="margin:2px 0;font-size:11px;"><span style="display:inline-block;width:56px;">${v} kg</span><span style="display:inline-block;width:${Math.round(v / 2500 * 100)}%;height:8px;background:${v <= dynCap ? '#2e8052' : '#ddd'};border-radius:3px;"></span></div>`).join('');
   const weakest = r.weakest;
-  const advice = weakest.status === 'pass'
-    ? '当前方案在最弱工况下仍有余量；建议按项目运输链补充堆码、跌落、振动等实物试验。'
-    : weakest.status === 'conditional'
-      ? `当前方案在「${weakest.name}」工况下仅条件通过（安全比 ${weakest.ratio.toFixed(2)}）；建议加厚面板、增加滑木/纵梁数量或降低目标载荷后复算。`
-      : `当前方案在「${weakest.name}」工况下不通过（安全比 ${weakest.ratio.toFixed(2)}）；禁止直接投产，需调整结构或降低载荷。`;
+  /* 综合判定（D-25③） */
+  const failed = r.active.filter(s => s.status === 'fail');
+  const passed = r.active.filter(s => s.status === 'pass');
+  let verdictTitle = '', verdictText = '';
+  if (!r.active.length) {
+    verdictTitle = '尚未形成额定使用结论';
+    verdictText = '当前未启用任何使用工况，校核明细仅作为结构边界参考。';
+  } else if (!failed.length) {
+    verdictTitle = '所选工况计算通过，进入实物验证阶段';
+    verdictText = `目标货重 ${fmt(r.target, 0)} kg；${passed.map(s => s.name).join('、')}均达到计算要求。该结论是设计筛选结果，不等同于出厂额定认证。`;
+  } else if (passed.length) {
+    verdictTitle = '条件性使用，部分工况受限';
+    verdictText = `${passed.map(s => s.name).join('、')}通过；${failed.map(s => s.name).join('、')}未通过。只能在已通过且与计算边界一致的工况下使用。`;
+  } else {
+    verdictTitle = '当前目标载荷下不建议投用';
+    verdictText = `已启用的 ${failed.map(s => s.name).join('、')}均未达到 ${fmt(r.target, 0)} kg，结构加强并完成实物验证前不得按目标载荷使用。`;
+  }
+  const panelForStrip = d.parts.find(p => ['SIDE_PANEL', 'END_DECK', 'TOP_COVER', 'TOP_DECK', 'BOTTOM_DECK'].includes(p.role) && p.r_quantity > 0);
+  const panelStripT = panelForStrip ? panelForStrip.r_thickness : d.env.T;
+  const panelStripMat = matById(panelForStrip ? panelForStrip.materialId : 'plywood');
+  const panelSpan = Math.max(300, Math.min(num(calcOpts(inst).frameSpacing, 600), d.env.outerW));
+  const panelStripCapacity = (1000 * panelStripT * panelStripT / 6) * (panelStripMat ? panelStripMat.bending : 20) * 8 / panelSpan / 9.80665 / Math.max(1, r.safety);
+  const improvements = r.modes.filter(m => m.status !== 'pass')
+    .map(m => `当前控制项｜${m.name}（SF ${m.sf.toFixed(2)}）：${m.rule}`)
+    .join('');
+  /* 出厂与实物验证要求（D-12 + D-17） */
+  const hasSolid = d.parts.some(p => p.material.type === 'solid');
+  const isExport = String(inst.params.transport || '').startsWith('export') || inst.params.destination !== '国内';
+  const validation = [];
+  validation.push('首件按合同采用 ISO 8611 系列或 GB/T 4996 的适用项目进行型式试验，试验工况、支承方式和载荷形式必须与本报告一致。');
+  if (r.enabled.floor) validation.push(`${isPallet ? '地面静载' : '地面/底座'}：验证载荷不低于 ${fmt(r.target)} kg，检查面板/底座抗弯与残余变形。`);
+  if (r.enabled.fork) validation.push(`叉车动载：验证载荷不低于 ${fmt(r.target)} kg，检查起升、制动、跌落/冲击后的面板、叉孔与钉接节点。`);
+  if (r.enabled.stack) validation.push(`堆码：按 ${r.stackLayers} 层堆码验证，重点检查墩块横纹压溃、偏载与连接松动。`);
+  if (isPallet && r.enabled.rack) validation.push(`货架：按 ${fmt(r.rackSpan)} mm 货架梁跨度完成弯曲与挠度试验，未通过前不得标注货架额定载荷。`);
+  if (!isPallet && r.enabled.rack) validation.push('吊装：按吊点方案做吊装验证，确认索具角度与重心。');
+  if (hasSolid) validation.push('外观与含水率：实木含水率 <25%，无树皮、贯穿开裂、露钉与漏钉。');
+  validation.push('尺寸公差：长宽 ±3 mm，厚度 ±2 mm，对角线偏差 <23 mm。');
+  if (isExport) validation.push('出口处理：实木按 ISPM 15 / IPPC 处理并在 ≥2 处加施标识；免熏蒸材料核对胶合板/LVL 证明。');
+  validation.push('材料、厚度、树种、钉型或供应商变更时重新复算并复验；批量生产执行尺寸、含水率、外观与连接质量抽检。');
   return `<h1>参数化结构工程报告</h1>
   <div class="note">项目：${esc(inst.name)} · 模板：${esc(t ? t.name : '—')} · 客户：${esc(inst.customer || '—')} · 日期：${todayText()} · 单号：${esc(inst.id)}</div>
+  <div style="border-left:4px solid ${failed.length ? (passed.length ? '#c88124' : '#b83e38') : '#2e8052'};background:${failed.length ? (passed.length ? '#fff8e9' : '#fbeeed') : '#edf7f0'};padding:10px 12px;margin:10px 0;border-radius:6px;">
+    <b>综合判定：${esc(verdictTitle)}</b><div style="font-size:11.5px;color:#506158;margin-top:3px;">${esc(verdictText)}</div>
+  </div>
   <h2>1. 项目与结构摘要</h2>
-  <table><tr><th>结构类型</th><td>${t && t.category === 'pallet' ? '参数化托盘' : '参数化木箱'}</td><th>尺寸口径</th><td>${inst.params.basis === 'inner' ? '内尺寸' : '外尺寸'}</td></tr>
-  <tr><th>外尺寸</th><td>${fmt(d.env.outerL)} × ${fmt(d.env.outerW)} × ${fmt(d.env.outerH)} mm</td><th>目标货重</th><td>${fmt(inst.params.loadWeight)} kg</td></tr>
+  <table><tr><th>结构类型</th><td>${t && t.category === 'pallet' ? '参数化托盘' : '参数化木箱'}</td><th>尺寸口径</th><td>${basisLabel(inst.params.basis)}</td></tr>
+  <tr><th>外尺寸</th><td>${fmt(d.env.outerL)} × ${fmt(d.env.outerW)} × ${fmt(d.env.outerH)} mm</td><th>目标货重</th><td>${fmt(r.target)} kg</td></tr>
+  <tr><th>载荷形式</th><td>${loadLabel}</td><th>计算净跨</th><td>${fmt(r.span)} mm</td></tr>
+  <tr><th>叉孔净高</th><td>${fmt(r.forkPocket)} mm</td><th>进叉</th><td>${String(inst.params.forkEntry) === '4' ? '四面进叉' : '两面进叉'}</td></tr>
   <tr><th>总重（含包装）</th><td>${fmt(r.gross, 1)} kg</td><th>包装自重</th><td>${fmt(r.crateWeight, 1)} kg</td></tr>
-  <tr><th>材积</th><td>${fmt(d.bom.volume, 3)} m³</td><th>材料费</th><td>${money(d.bom.cost)}</td></tr>
-  <tr><th>堆码层数</th><td>${r.stackLayers} 层</td><th>进叉</th><td>${String(inst.params.forkEntry) === '4' ? '四面进叉' : '两面进叉'}</td></tr></table>
+  <tr><th>净材积</th><td>${fmt(d.bom.netVolume, 3)} m³</td><th>含损耗材积</th><td>${fmt(d.bom.volume, 3)} m³</td></tr>
+  <tr><th>材料费</th><td>${money(d.bom.cost)}</td><th>堆码层数</th><td>${r.stackLayers} 层</td></tr></table>
+  <h2>材料与计算边界</h2>
+  <table><tr><th>净材积</th><td>${fmt(d.bom.netVolume, 3)} m³</td><th>含损耗材积</th><td>${fmt(d.bom.volume, 3)} m³</td></tr>
+  <tr><th>包装自重</th><td>${fmt(d.bom.weight, 1)} kg</td><th>材料费</th><td>${money(d.bom.cost)}</td></tr>
+  <tr><th>材料设计值</th><td colspan="3">材料强度取材料数据库值，除以安全系数 ${fmt(r.safety, 2)} 后使用；滑木 / 底座抗弯按简支梁，系数 8；面板按简支梁，允许挠度 L/${fmt(calcOpts(inst).deflectionRatio)}</td></tr>
+  <tr><th>计算模型</th><td colspan="3">滑木 / 底座按简支梁，抗弯系数 8；面板按简支梁，允许挠度 L/${fmt(calcOpts(inst).deflectionRatio)}；筛查结果不替代实物试验</td></tr></table>
   <h2>2. 结构方案与构件</h2>
   <table><thead><tr><th>#</th><th>构件</th><th>角色</th><th>材料</th><th>规格 mm</th><th>数量</th></tr></thead><tbody>${parts}</tbody></table>
-  <div class="note">共 ${d.parts.length} 行构件、${d.pieces.length} 个派生零件；显示前 14 行。</div>
+  <div class="note">共 ${d.parts.length} 行构件、${d.pieces.length} 个派生零件；显示前 20 行。材积已计入材料损耗率。</div>
   <h2>3. 使用工况校核</h2>
   <table><thead><tr><th>工况</th><th>计算承载</th><th>需求</th><th>安全比</th><th>结论</th></tr></thead><tbody>${scenarios}</tbody></table>
-  <div class="note">承载为筛查级估算：板按四边简支/梁按简支梁，安全系数 ${r.safety}；不替代实物试验与注册工程师复核。</div>
+  <div class="note">${isPallet ? '需求值取纯货重（目标载荷），堆码工况用长期系数补偿' : '需求值取毛重（货 + 箱），堆码按毛重 ×（层数 − 1）'}；承载为筛查级估算：板按简支梁，安全系数 ${r.safety}；不替代实物试验与注册工程师复核。</div>
   <h2>4. 构件能力与控制项</h2>
-  <table><tr><th>底座/滑木抗弯</th><td>${fmt(r.baseCapacity)} kg</td><th>立柱/框抗压</th><td>${fmt(r.postCapacity)} kg</td></tr>
-  <tr><th>顶盖/堆码</th><td>${fmt(r.topCapacity)} kg</td><th>叉车动载</th><td>${fmt(r.forkCapacity)} kg</td></tr>
-  <tr><th>吊装筛选</th><td>${fmt(r.hoistCapacity)} kg</td><th>最弱工况</th><td>${esc(weakest.name)} · ${weakest.ratio.toFixed(2)}</td></tr>
-  ${d.report.deckUniformB ? `<tr><th>面板抗弯</th><td>${fmt(r.deckUniformB)} kg</td><th>面板挠度</th><td>${fmt(r.deckUniformD)} kg</td></tr><tr><th>墩块压缩</th><td>${fmt(r.blockCompression)} kg</td><th>钉接</th><td>${fmt(r.connection)} kg</td></tr>` : ''}</table>
+  <table><thead><tr><th>校核项目</th><th>计算承载</th><th>${isPallet ? '目标货重' : '需求（毛重）'}</th><th>安全系数</th><th>利用率</th><th>结论</th></tr></thead><tbody>${modeRows}
+  <tr><td><b>箱板格间抗弯</b></td><td>${fmt(panelStripCapacity)} kg/m</td><td>局部侧向载荷</td><td>—</td><td>边界筛查</td><td class="warn">${fmt(panelSpan)} mm 格间净跨；产品不得直接顶压箱板</td></tr>
+  <tr><td><b>钉接 / 螺栓节点</b></td><td>—</td><td>—</td><td>—</td><td class="warn">未评级</td><td>需补钉型、直径、长度、数量、端距、木材密度与节点试验</td></tr>
+  </tbody></table>
+  <div style="margin-top:8px;"><b>建议额定载荷：${fmt(r.suggested)} kg</b>（控制工况 ${r.control ? esc(r.control.name) + ' · ' + fmt(r.control.capacity) + ' kg' : '—'}；相对目标${r.margin >= 0 ? '余量' : '缺口'} ${fmt(Math.abs(r.margin))} kg）</div>
+  <h3 style="font-size:12px;margin:12px 0 4px;">失效模式安全系数</h3>
+  ${r.modes.map(m => `<div style="display:flex;align-items:center;gap:6px;margin:2px 0;font-size:11px;"><span style="width:120px;">${esc(m.name)}</span>${bar(m.ratio, m.status)}<span>SF ${m.sf.toFixed(2)}</span></div>`).join('')}
+  <h3 style="font-size:12px;margin:12px 0 4px;">承载规格等级参考（叉车动载 ${fmt(dynCap)} kg）</h3>
+  ${levelRows}
+  <div class="note">绿条为当前方案已达到的承载档位，本方案约落在 ${curLevel} kg 档以上。</div>
   <h2>5. 使用边界与整改建议</h2>
-  <p>${esc(advice)}</p>
-  <p>允许使用边界：按本报告输入尺寸、材料、载荷与工况使用；禁止超载、偏载、单点起吊未经复核、在未验证的货架/堆码场景使用。</p>
-  <h2>6. 检验与运输测试计划</h2>
-  <ol>
-    <li>首件核对：外尺寸、板厚、滑木/纵梁截面、构件数量与装配方向。</li>
-    <li>外观与含水率：实木含水率 &lt;25%，无树皮、贯穿开裂、露钉与漏钉。</li>
-    <li>尺寸公差：长宽 ±3 mm，厚度 ±2 mm，对角线偏差 &lt;23 mm。</li>
-    <li>出口处理：实木按 ISPM 15 / IPPC 处理并在 ≥2 处加施标识；免熏蒸材料核对胶合板/LVL 证明。</li>
-    <li>运输测试：按项目运输链选择 GB/T 4857 系列（堆码、振动、跌落/冲击）或 ISO 8611 / GB/T 4996 托盘试验。</li>
-  </ol>
+  <p><b>综合判定：${esc(verdictTitle)}</b></p>
+  <p>${esc(verdictText)}</p>
+  <p><b>限制与不适用场景：</b>按本报告输入尺寸、材料、载荷形式与工况使用；禁止超载、偏载、单点起吊未经复核、在未验证的货架/堆码场景使用。${r.active.some(s => s.status === 'fail') ? '未通过工况禁止按目标载荷使用。' : ''}</p>
+  <p><b>结构改进建议：</b></p>
+  <ul>${improvements || '<li>当前无需按计算结果强制改型；生产时仍需控制木材等级、含水率、构件尺寸和布钉一致性。</li>'}</ul>
+  <h2>6. 出厂与实物验证要求</h2>
+  <ol>${validation.map(v => `<li>${esc(v)}</li>`).join('')}</ol>
   <h2>7. 标准与依据</h2>
   <ul>
     <li>GB/T 7284-2016《框架木箱》</li>
@@ -4410,9 +5352,17 @@ function reportHtml(inst, d) {
     <li>GB/T 12464-2016《普通木箱》</li>
     <li>ISO 8611 / GB/T 4996 托盘试验（如适用）</li>
     <li>ISPM 15 / IPPC 出口木质包装检疫</li>
+    <li>计算规则：规则集 v${inst.ruleSetVersion || 1}；知识包：${inst.stdAudit ? esc(inst.stdAudit.code) + ' v' + esc(inst.stdAudit.version) : '未应用国标审计'}。</li>
   </ul>
-  <h2>8. 方案对比</h2>
-  <table><thead><tr><th>方案</th><th>材料费</th><th>材积</th><th>承载</th><th>安全比</th></tr></thead><tbody>${schemes}</tbody></table>
+  <p><b>计算依据与边界：</b></p>
+  <ul>
+    <li>材料设计值按材料数据库强度 ÷ 安全系数 ${fmt(r.safety, 2)} 计算。</li>
+    <li>滑木 / 底座抗弯按简支梁，抗弯系数 8；材料强度取材料数据库值，除以安全系数后使用。</li>
+    <li>面板按矩形截面简支梁，计算净跨 ${fmt(r.span)} mm，允许挠度 L/${fmt(calcOpts(inst).deflectionRatio)}。</li>
+    ${isPallet ? `<li>层级自上而下：面板 → 中间纵梁板 → 墩块/纵梁 → 底板；托盘总高 ${fmt(d.env.outerH)} mm 由各层叠高自动计算。</li>` : '<li>以滑木/框架底座按简支梁筛选；围板按构造要求配置。</li>'}
+    <li>地面、叉车、堆码、${isPallet ? '货架' : '吊装'}分别输出，不互相强制控制；关闭的工况不出额定结论。</li>
+    <li>计算结果用于方案比较与筛查，承载等级必须通过适用托盘试验标准的实物验证。</li>
+  </ul>
   <div class="note">本报告由 Demo 规则引擎生成，仅用于方案筛查与交互验证；正式投产前必须由包装工程师复核并完成适用标准的实物验证。</div>`;
 }
 function showHelp() {
@@ -4693,6 +5643,7 @@ function onLeftClick(e) {
     else if (a === 'free-finish') saveAsTemplate();
     else if (a === 'free-exit') exitFreeBuild();
     else if (a === 'open-rule-library') openRuleLibrary();
+    else if (a === 'toggle-scenario') toggleScenario(act.getAttribute('data-key'));
     return;
   }
   const psel = e.target.closest('[data-psel]');
@@ -4701,8 +5652,9 @@ function onLeftClick(e) {
     const p = state.instance.params;
     const opts = key === 'basis' ? [{ v: 'outer', label: '外尺寸' }, { v: 'inner', label: '内尺寸' }]
       : key === 'forkEntry' ? [{ v: '2', label: '两面进叉' }, { v: '4', label: '四面进叉' }]
-        : key === 'transport' ? [{ v: 'exportSea', label: '出口 · 海运' }, { v: 'domestic', label: '国内 · 陆运' }, { v: 'exportAir', label: '出口 · 空运' }, { v: 'warehouse', label: '长期仓储' }]
-          : [{ v: '通用出口', label: '通用出口' }, { v: '欧盟', label: '欧盟' }, { v: '美国/加拿大', label: '美国/加拿大' }, { v: '澳大利亚/新西兰', label: '澳大利亚/新西兰' }, { v: '日本', label: '日本' }, { v: '国内', label: '国内' }];
+        : key === 'loadType' ? [{ v: 'uniform', label: '均布载荷' }, { v: 'concentrated', label: '集中载荷' }]
+          : key === 'transport' ? [{ v: 'exportSea', label: '出口 · 海运' }, { v: 'domestic', label: '国内 · 陆运' }, { v: 'exportAir', label: '出口 · 空运' }, { v: 'warehouse', label: '长期仓储' }]
+            : [{ v: '通用出口', label: '通用出口' }, { v: '欧盟', label: '欧盟' }, { v: '美国/加拿大', label: '美国/加拿大' }, { v: '澳大利亚/新西兰', label: '澳大利亚/新西兰' }, { v: '日本', label: '日本' }, { v: '国内', label: '国内' }];
     openSelect(psel, opts, p[key], (v) => updateParam(key, v, true));
   }
 }
@@ -4739,6 +5691,8 @@ function onRightClick(e) {
     if (a === 'go-report') setRightTab('report');
     else if (a === 'go-assembly') setRightTab('assembly');
     else if (a === 'open-rule-library') openRuleLibrary();
+    else if (a === 'open-rule-calc') { state.ruleTab = 'calc'; openRuleLibrary(); }
+    else if (a === 'toggle-scenario') toggleScenario(act.getAttribute('data-key'));
     else if (a === 'std-audit') openStdAudit();
     else if (a === 'upgrade-template-rules') upgradeTemplateRules();
     else if (a === 'self-test') runSelfTest();
@@ -4765,6 +5719,8 @@ function onRightClick(e) {
     else if (a === 'free-finish') saveAsTemplate();
     else if (a === 'free-exit') exitFreeBuild();
     else if (a === 'import') importJSON();
+    else if (a === 'cut-csv') exportCutCSV();
+    else if (a === 'cut-dxf') exportCutDXF();
     else if (a === 'help') showHelp();
     return;
   }
@@ -4779,12 +5735,27 @@ function onRightClick(e) {
     openSelect(psel, opts, p[key], (v) => updateParam(key, v, true));
     return;
   }
+  const rfsel = e.target.closest('[data-rowfsel]');
+  if (rfsel) {
+    const [pid, field] = rfsel.getAttribute('data-rowfsel').split(':');
+    const raw = state.instance.parts.find(x => x.id === pid) || {};
+    const opts = [{ v: '', label: '自动 / 不指定' }, { v: '底座', label: '底座' }, { v: '底板上', label: '底板上方' }, { v: '盖板下', label: '盖板下方' }, { v: '侧板', label: '侧板' }, { v: '端板', label: '端板' }];
+    openSelect(rfsel, opts, raw[field], (v) => updatePartField(pid, field, v));
+    return;
+  }
   const cell = e.target.closest('[data-cell]');
   if (cell) {
     const [pid, field] = cell.getAttribute('data-cell').split(':');
-    state.formula = { partId: pid, field };
-    renderToolPanel();
-    setTimeout(() => { const inp = $('#fxInput'); if (inp) { inp.focus(); inp.select(); } }, 20);
+    if (state.mode !== 'expert') return;
+    const editFormula = () => {
+      state.formula = { partId: pid, field };
+      renderToolPanel();
+      setTimeout(() => { const inp = $('#fxInput'); if (inp) { inp.focus(); inp.select(); } }, 20);
+    };
+    /* D-09：常用值下拉，数据复用规则库与知识包 */
+    const opts = commonValuesFor(field).map(v => ({ v: String(v), label: String(v) }));
+    opts.push({ v: '__edit', label: '编辑公式…' });
+    openSelect(cell, opts, null, (v) => { if (v === '__edit') editFormula(); else updatePartField(pid, field, v); });
     return;
   }
   const row = e.target.closest('[data-row]');
@@ -4822,6 +5793,13 @@ function onRightClick(e) {
   if (fp) { applyFormulaPreset(fp.getAttribute('data-fpreset')); return; }
 }
 function onRightInput(e) {
+  const cutParam = e.target.closest('[data-cut-param]');
+  if (cutParam) {
+    if (e.type !== 'change') updateParam(cutParam.getAttribute('data-cut-param'), cutParam.value, false);
+    const host = $('#cutResult');
+    if (host) host.innerHTML = cutResultHtml();
+    return;
+  }
   const fparam = e.target.closest('[data-free-param]');
   if (fparam) { updateParam(fparam.getAttribute('data-free-param'), fparam.value, false); return; }
   const param = e.target.closest('[data-param]');
@@ -4830,6 +5808,8 @@ function onRightInput(e) {
   if (inst) { updateInstanceField(inst.getAttribute('data-inst'), inst.value); return; }
   const pf = e.target.closest('[data-pf]');
   if (pf) { updatePart(pf.getAttribute('data-pf'), pf.value, false); return; }
+  const priceMat = e.target.closest('[data-price-mat]');
+  if (priceMat) { updatePriceOverride(priceMat.getAttribute('data-price-mat'), priceMat.value); return; }
   const rule = e.target.closest('[data-rule]');
   if (rule) { updateRule(rule.getAttribute('data-rule'), rule.value, false); }
 }
@@ -5072,6 +6052,18 @@ function ruleAsmTab() {
     <div class="hint">装配规则会在“应用规格”或“升级模板”时写入当前结构；实例仍可单独覆盖。</div>
   </div>`;
 }
+function ruleCalcTab() {
+  const c = Object.assign({}, DEFAULT_CALC_RULES, state.ruleDraft.calcRules || {});
+  const row = (f, label, unit) => `<div class="fld"><label>${label}${unit ? ` <span class="muted">(${unit})</span>` : ''}</label><input type="number" step="any" data-rlf="calc" data-f="${f}" value="${esc(c[f])}"></div>`;
+  return `<div class="card"><div class="card-title">使用工况计算系数</div>
+    <div class="hint" style="margin-top:0;">标准模式不显示；专家模式可改。修改后点「发布」生成新版本，模板升级到新版本后生效。</div>
+    <div class="fld-row">${row('dynamicFactor', '动载系数')}${row('safety', '安全系数')}</div>
+    <div class="fld-row">${row('distribution', '载荷分配系数')}${row('deflectionRatio', '挠度限值 L/')}</div>
+    <div class="fld-row">${row('rackSpan', '货架梁跨度', 'mm')}${row('forkSpacing', '叉齿间距', 'mm')}</div>
+    <div class="fld-row">${row('stackFactor', '堆码长期系数')}${row('compositeEfficiency', '组合效应系数')}</div>
+    <div class="fld-row">${row('nailCapacity', '单钉承载', 'N')}${row('nailsPerJoint', '每点钉数', '枚')}${row('effectiveJoints', '有效连接点', '处')}</div>
+  </div>`;
+}
 function ruleHistoryTab() {
   const rs = getRuleSet();
   const rows = (rs.history || []).slice().reverse().map(h => `<div class="status-row ok">${icon('check')}<span><b>v${h.version}</b> · ${new Date(h.at).toLocaleString('zh-CN')}<br><span style="font-size:10.5px;color:var(--ink-3);">${esc(h.by || '')} · ${esc(h.note || '')}</span></span></div>`).join('');
@@ -5116,7 +6108,8 @@ function renderRuleLibrary() {
   const tabContent = state.ruleTab === 'weight' ? ruleWeightTab()
     : state.ruleTab === 'dimension' ? ruleDimTab()
       : state.ruleTab === 'assembly' ? ruleAsmTab()
-        : ruleHistoryTab();
+        : state.ruleTab === 'calc' ? ruleCalcTab()
+          : ruleHistoryTab();
   host.innerHTML = `<div class="rule-head">
     <button class="btn sm" data-rla="close">← 返回工作台</button>
     <span class="title">规则库</span>
@@ -5134,7 +6127,7 @@ function renderRuleLibrary() {
       ${(rs.history || []).slice().reverse().map(h => `<div class="rule-set-card"><b style="font-size:11px;">v${h.version}</b><div style="font-size:10px;color:var(--ink-3);">${new Date(h.at).toLocaleDateString('zh-CN')} · ${esc(h.note || '')}</div></div>`).join('')}
     </div>
     <div class="rule-center">
-      <div class="rule-tabs">${tabBtn('weight', '重量规则')}${tabBtn('dimension', '尺寸规则')}${tabBtn('assembly', '装配规则')}${tabBtn('history', '版本历史')}</div>
+      <div class="rule-tabs">${tabBtn('weight', '重量规则')}${tabBtn('dimension', '尺寸规则')}${tabBtn('assembly', '装配规则')}${tabBtn('calc', '计算系数')}${tabBtn('history', '版本历史')}</div>
       ${tabContent}
     </div>
     <div class="rule-right">${rulePreviewPanel()}
@@ -5192,6 +6185,9 @@ function bindRuleLibraryEvents() {
       if (row) row[f] = num(value, 0);
     } else if (kind === 'asm') {
       state.ruleDraft.assemblyRules[f] = ['baseInset', 'blockInset'].includes(f) ? num(value, 0) : value;
+    } else if (kind === 'calc') {
+      state.ruleDraft.calcRules = Object.assign({}, DEFAULT_CALC_RULES, state.ruleDraft.calcRules || {});
+      state.ruleDraft.calcRules[f] = num(value, 0);
     }
     state.ruleDirty = true;
     const head = host.querySelector('.rule-head .muted');
@@ -5868,7 +6864,7 @@ function renderStdAudit() {
         <div class="kv"><span class="k">模板</span><span class="v">${esc(a.tpl ? a.tpl.name : '自由搭建')}</span></div>
         <div class="kv"><span class="k">外尺寸</span><span class="v">${fmt(a.before.env.outerL)}×${fmt(a.before.env.outerW)}×${fmt(a.before.env.outerH)}</span></div>
         <div class="kv"><span class="k">货重 / 堆码</span><span class="v">${fmt(a.kg)} kg / ${num(inst.params.stackLayers, 1)} 层</span></div>
-        <div class="kv"><span class="k">口径 / 运输</span><span class="v">${inst.params.basis === 'inner' ? '内尺寸' : '外尺寸'} · ${esc(transportText)}</span></div>
+        <div class="kv"><span class="k">口径 / 运输</span><span class="v">${basisLabel(inst.params.basis)} · ${esc(transportText)}</span></div>
       </div>
       <div class="card"><div class="card-title">知识包</div>
         <div class="audit-pack-title"><b>${esc(a.pack.code)}</b><span class="badge gray">${esc(a.pack.version || '')}</span></div>
@@ -5980,6 +6976,7 @@ async function applyStdAudit() {
   });
   syncFreeBaseHeight(inst);
   syncPalletHeight(inst);
+  syncSpecParams(inst);
   state.dirty = true;
   recompute();
   if (!applied) {

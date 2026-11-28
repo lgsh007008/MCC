@@ -45,18 +45,18 @@ export const PALLET_ROLE_LABELS: Record<PalletComponentRole, string> = {
 };
 
 export const PALLET_DEFAULT_MATERIALS: PalletMaterialLike[] = [
-  { code: 'pine', name: '松木', densityKgM3: 500, pricePerM3: 1850, fumigation: true, color: '#b9824e' },
-  { code: 'radiata-pine', name: '辐射松', densityKgM3: 500, pricePerM3: 2050, fumigation: true, color: '#b9824e' },
-  { code: 'spruce', name: '云杉', densityKgM3: 450, pricePerM3: 2150, fumigation: true, color: '#c79b62' },
-  { code: 'fir', name: '杉木', densityKgM3: 420, pricePerM3: 1850, fumigation: true, color: '#c79b62' },
-  { code: 'sugi', name: '日本柳杉', densityKgM3: 380, pricePerM3: 2300, fumigation: true, color: '#d3a064' },
-  { code: 'douglas-fir', name: '花旗松', densityKgM3: 530, pricePerM3: 2200, fumigation: true, color: '#bd8650' },
-  { code: 'poplar', name: '杨木', densityKgM3: 450, pricePerM3: 1550, fumigation: true, color: '#d3a064' },
-  { code: 'eucalyptus', name: '桉木', densityKgM3: 650, pricePerM3: 1750, fumigation: true, color: '#8f6841' },
-  { code: 'hardwood', name: '混合硬木', densityKgM3: 600, pricePerM3: 1550, fumigation: true, color: '#8f6841' },
-  { code: 'plywood', name: '胶合板', densityKgM3: 600, pricePerM3: 1850, fumigation: false, color: '#c79b62' },
-  { code: 'lvl', name: 'LVL', densityKgM3: 550, pricePerM3: 2150, fumigation: false, color: '#b77f48' },
-  { code: 'steel-strap', name: '钢带', densityKgM3: 7850, pricePerM3: 5800, fumigation: false, color: '#7d8791' },
+  { code: 'pine', name: '松木', densityKgM3: 500, pricePerM3: 1850, fumigation: true, color: '#b9824e', kind: 'solid' },
+  { code: 'radiata-pine', name: '辐射松', densityKgM3: 500, pricePerM3: 2050, fumigation: true, color: '#b9824e', kind: 'solid' },
+  { code: 'spruce', name: '云杉', densityKgM3: 450, pricePerM3: 2150, fumigation: true, color: '#c79b62', kind: 'solid' },
+  { code: 'fir', name: '杉木', densityKgM3: 420, pricePerM3: 1850, fumigation: true, color: '#c79b62', kind: 'solid' },
+  { code: 'sugi', name: '日本柳杉', densityKgM3: 380, pricePerM3: 2300, fumigation: true, color: '#d3a064', kind: 'solid' },
+  { code: 'douglas-fir', name: '花旗松', densityKgM3: 530, pricePerM3: 2200, fumigation: true, color: '#bd8650', kind: 'solid' },
+  { code: 'poplar', name: '杨木', densityKgM3: 450, pricePerM3: 1550, fumigation: true, color: '#d3a064', kind: 'solid' },
+  { code: 'eucalyptus', name: '桉木', densityKgM3: 650, pricePerM3: 1750, fumigation: true, color: '#8f6841', kind: 'solid' },
+  { code: 'hardwood', name: '混合硬木', densityKgM3: 600, pricePerM3: 1550, fumigation: true, color: '#8f6841', kind: 'solid' },
+  { code: 'plywood', name: '胶合板', densityKgM3: 600, pricePerM3: 1850, fumigation: false, color: '#c79b62', kind: 'panel' },
+  { code: 'lvl', name: 'LVL', densityKgM3: 550, pricePerM3: 2150, fumigation: false, color: '#b77f48', kind: 'engineered' },
+  { code: 'steel-strap', name: '钢带', densityKgM3: 7850, pricePerM3: 5800, fumigation: false, color: '#7d8791', kind: 'other' },
 ];
 
 export interface PalletTemplateOption {

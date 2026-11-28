@@ -53,7 +53,7 @@ import {
 } from '@mcc/shared';
 import { AuditAction } from '../../common/decorators/audit-action.decorator.js';
 import { CurrentUser, type AuthUser } from '../../common/decorators/current-user.decorator.js';
-import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
+import { RequireModule } from '../../common/decorators/require-module.decorator.js';
 import { RequireScopes } from '../../common/decorators/require-scopes.decorator.js';
 import { withIdempotency } from '../../common/idempotency.js';
 import { RedisService } from '../../common/redis.service.js';
@@ -91,7 +91,7 @@ import { ProductionService } from './production.service.js';
 // 原木领用（MI）与方木产出（PR）是两张独立单据。
 @ApiTags('production')
 @Controller()
-@RequireFeature('production')
+@RequireModule('production')
 export class ProductionController {
   constructor(
     private readonly productionService: ProductionService,

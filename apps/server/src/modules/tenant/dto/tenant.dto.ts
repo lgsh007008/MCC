@@ -59,7 +59,7 @@ export class TenantPlanChangeDto {
 }
 
 export class TenantCreateBodyDto {
-  @ApiProperty({ type: String, description: '租户名称', example: '万木' })
+  @ApiProperty({ type: String, description: '租户名称', example: '万木客' })
   name!: string;
 
   @ApiProperty({ type: String, description: '套餐 id' })

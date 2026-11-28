@@ -7,8 +7,8 @@ import { AppQueryProvider } from '@/components/providers/query-provider';
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
-  title: '万木',
-  description: '万木 · 一站式包装平台',
+  title: '万木客',
+  description: '万木客 · 包装全链路平台',
 };
 
 export default function RootLayout({

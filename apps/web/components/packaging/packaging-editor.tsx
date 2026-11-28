@@ -2,13 +2,15 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDownIcon, CircleCheckIcon, Redo2Icon, SaveIcon, Undo2Icon } from 'lucide-react';
 import {
   bomToCsv,
+  buildCuttingPlan,
   buildUnitDrawingSheets,
   calcPalletBom,
-  cuttingToCsv,
+  cuttingPlanToCsv,
+  cuttingPlanToDxf,
   deriveCrateParts,
   deriveDividerParts,
   deriveDunnageParts,
@@ -65,17 +67,15 @@ import {
 } from '@/lib/packaging/document';
 import { buildGeometryForUnit } from '@/lib/packaging/geometry';
 import { fitViewBox, panViewBox, zoomViewBox, type ViewBox } from '@/lib/packaging/viewport';
-import { BottomLauncher, type BottomTab } from './bottom-launcher';
-import { BottomPanel } from './bottom-panel';
-import { CanvasToolbar, type CanvasView } from './canvas-toolbar';
+import { CanvasToolbar, type CanvasDensity, type CanvasView } from './canvas-toolbar';
 import { DrawingView2D, type PalletDrawingView } from './drawing-view-2d';
 import { Inspector, type InspectorTab } from './inspector';
-import { RevisionDetailDialog } from './revision-detail-dialog';
+import { MaterialLegend } from './material-legend';
 import { SaveSchemeDialog } from './save-scheme-dialog';
 import { SheetView } from './sheet-view';
 import { StartShowcase } from './start-showcase';
 import { ToolRail } from './tool-rail';
-import { UnitPanel, type UnitPanelView } from './unit-panel';
+import { UnitPanel } from './unit-panel';
 import { Viewer3D, type Viewer3DHandle } from './viewer-3d';
 import { WorkbenchShell } from './workbench-shell';
 
@@ -86,11 +86,16 @@ interface PackagingEditorProps {
   initial?: PackagingProjectDto;
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  DRAFT: '草稿',
-  ISSUED: '已发布',
-  ARCHIVED: '已归档',
-};
+const DEFAULT_RIGHT_WIDTH = 560;
+// 切换材料后暂时隐藏选中高亮，留出观察材料效果的时间（design/包装设计.md §4.2 / §4.4）。
+const MATERIAL_PREVIEW_SUPPRESS_MS = 1600;
+const WIDE_DETAIL_TABS: InspectorTab[] = ['part', 'bom', 'cutting'];
+
+// 宽表页签的自动宽屏宽度：min(760, 视口 × 0.55)，上限 960。
+const wideRightWidth = (): number =>
+  typeof window === 'undefined'
+    ? 760
+    : Math.round(Math.min(960, Math.max(560, Math.min(760, window.innerWidth * 0.55))));
 
 const toMaterials = (items: PackagingMaterialDto[] | undefined): PalletMaterialLike[] =>
   (items ?? []).map((item) => ({
@@ -132,6 +137,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
   const canManage = useCan('packaging:manage');
   const confirm = useConfirm();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const isNew = !initial;
   // 已落库（含草稿）：用于“草稿可换模板 / 发布后锁定”的提示与类型锁定。
   const saved = Boolean(initial);
@@ -149,26 +155,32 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
   const canUndo = history.past.length > 0;
   const canRedo = history.future.length > 0;
 
-  const [status, setStatus] = React.useState(initial?.status ?? 'DRAFT');
-  const editable = isProjectEditable(canManage, status);
-  // 草稿可换同类型模板；发布 / 归档后结构锁定（design/包装设计.md §9.2）。
-  const structureLocked = status !== 'DRAFT';
+  const editable = isProjectEditable(canManage);
   const [selectedPart, setSelectedPart] = React.useState(-1);
+  const [suppressSelection, setSuppressSelection] = React.useState(false);
+  const selectionSuppressTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(
+    () => () => {
+      if (selectionSuppressTimer.current) {
+        clearTimeout(selectionSuppressTimer.current);
+        selectionSuppressTimer.current = null;
+      }
+    },
+    [],
+  );
   const [view, setView] = React.useState<CanvasView>('three');
   const [last2D, setLast2D] = React.useState<PalletDrawingView>('three');
   const [viewBox, setViewBox] = React.useState<ViewBox>(fitViewBox);
-  // 工作台 1:1：左栏默认进入单元目录，展示类型 → 模板；点目录项才进入参数。
-  const [leftView, setLeftView] = React.useState<UnitPanelView>('list');
+  const [explode, setExplode] = React.useState(0);
+  // 工作台 1:1：左栏只做单元目录（类型 → 模板），参数统一在右栏。
   const [leftCollapsed, setLeftCollapsed] = React.useState(false);
   const [rightOpen, setRightOpen] = React.useState(false);
-  const [rightWidth, setRightWidth] = React.useState(320);
+  const [rightWidth, setRightWidth] = React.useState(DEFAULT_RIGHT_WIDTH);
   const [rightTab, setRightTab] = React.useState<InspectorTab>('project');
-  const [bottomOpen, setBottomOpen] = React.useState(false);
-  const [bottomTab, setBottomTab] = React.useState<BottomTab>('parts');
-  const [bottomHeight, setBottomHeight] = React.useState(320);
+  const wideRestoreRef = React.useRef<{ width: number; leftCollapsed: boolean } | null>(null);
+  const wideManualRef = React.useRef(false);
   const [saving, setSaving] = React.useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = React.useState(false);
-  const [revisionDialogNo, setRevisionDialogNo] = React.useState<number | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [message, setMessage] = React.useState<string | null>(null);
@@ -252,28 +264,17 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
     },
   });
   const materials = React.useMemo(() => toMaterials(materialsQuery.data), [materialsQuery.data]);
-
-  const revisionsQuery = useQuery({
-    queryKey: ['packaging-revisions', initial?.id],
-    enabled: Boolean(initial?.id),
-    queryFn: async (): Promise<ApiSchemas['PackagingRevisionDto'][]> => {
-      const { data, response } = await api.GET('/api/v1/packaging/projects/{id}/revisions', {
-        params: { path: { id: initial!.id } },
-      });
-      if (!response.ok || !data) {
-        throw new Error('版本加载失败');
-      }
-      return data.items;
-    },
-  });
-  const revisions = revisionsQuery.data ?? [];
-  const latestRevision = revisions.length
-    ? Math.max(...revisions.map((item) => item.revisionNo))
-    : undefined;
+  const legendMaterials = React.useMemo(() => {
+    const codes = new Set(components.map((component) => component.materialCode));
+    return materials.filter((material) => codes.has(material.code));
+  }, [components, materials]);
 
   const geometry = React.useMemo(() => buildGeometryForUnit(unit), [unit]);
 
-  const bom = React.useMemo(() => calcPalletBom(components, materials), [components, materials]);
+  const bom = React.useMemo(
+    () => calcPalletBom(components, materials, partSources),
+    [components, materials, partSources],
+  );
   const issues = React.useMemo(() => validateUnit(unit), [unit]);
   const conclusion = React.useMemo<PackagingConclusion>(
     () =>
@@ -298,7 +299,6 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
         projectCode: initial?.code ?? 'PD-新方案',
         projectName: document.project.name || '包装方案',
         customerName: document.project.customerName,
-        revision: status === 'ISSUED' ? (initial?.currentRevision ?? 0) : 0,
         unitName: unit.name,
         unitType: unit.unitType,
         drawingNo,
@@ -310,8 +310,6 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
       drawingNo,
       geometry,
       initial?.code,
-      initial?.currentRevision,
-      status,
       unit.name,
       unit.unitType,
     ],
@@ -321,25 +319,31 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
     setSelectedPart(-1);
   }, [unit.key]);
 
+  // 切换单元 / 模板时回到装配态，避免旧爆炸程度套到新结构。
+  React.useEffect(() => {
+    setExplode(0);
+  }, [unit.key]);
+
   React.useEffect(() => {
     setViewBox(fitViewBox());
   }, [unit.key, view]);
 
   const canvasRef = React.useRef<HTMLDivElement>(null);
   const viewer3dRef = React.useRef<Viewer3DHandle>(null);
-  const [canvasCompact, setCanvasCompact] = React.useState(false);
+  const [canvasDensity, setCanvasDensity] = React.useState<CanvasDensity>('wide');
   // 画布只保留统一 12px 内边距；各视图共用 ViewportFrame，关闭态浮卡不预留空间。
   React.useEffect(() => {
     const element = canvasRef.current;
     if (!element) return;
     const update = (): void => {
-      setCanvasCompact(element.clientWidth < 560);
+      const width = element.clientWidth;
+      setCanvasDensity(width < 280 ? 'narrow' : width < 560 ? 'compact' : 'wide');
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [started]);
 
   React.useEffect(() => {
     const draft = parseDraft(window.localStorage.getItem(storageKey));
@@ -356,7 +360,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
   }, [storageKey]);
 
   React.useEffect(() => {
-    if (!started || !draftReady || !editable || status === 'ISSUED' || !dirty) return;
+    if (!started || !draftReady || !editable || !dirty) return;
     const timer = window.setTimeout(() => {
       try {
         window.localStorage.setItem(storageKey, serializeDraft(document));
@@ -365,7 +369,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
       }
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [document, dirty, draftReady, editable, status, storageKey, started]);
+  }, [document, dirty, draftReady, editable, storageKey, started]);
 
   React.useEffect(() => {
     if (!started || !dirty || !editable) return;
@@ -399,10 +403,47 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
     [],
   );
 
-  const openTool = React.useCallback((tab: InspectorTab): void => {
+  // 宽表页签自动宽屏：进入时记录右栏宽度与左栏状态并加宽 / 收起左栏，离开时恢复；
+  // 用户在宽表页签内手动拖过宽度后，离开不再覆盖其宽度偏好。
+  const changeRightTab = (tab: InspectorTab): void => {
+    const wasWide = rightOpen && WIDE_DETAIL_TABS.includes(rightTab);
+    const willWide = WIDE_DETAIL_TABS.includes(tab);
+    if (willWide && !wasWide) {
+      wideRestoreRef.current = { width: rightWidth, leftCollapsed };
+      wideManualRef.current = false;
+      setRightWidth(wideRightWidth());
+      setLeftCollapsed(true);
+    } else if (!willWide && wasWide) {
+      const restore = wideRestoreRef.current;
+      if (restore) {
+        if (!wideManualRef.current) setRightWidth(restore.width);
+        setLeftCollapsed(restore.leftCollapsed);
+      }
+      wideRestoreRef.current = null;
+      wideManualRef.current = false;
+    }
     setRightTab(tab);
+  };
+
+  const openTool = (tab: InspectorTab): void => {
+    changeRightTab(tab);
     setRightOpen(true);
-  }, []);
+  };
+
+  const changeRightWidth = (width: number): void => {
+    if (WIDE_DETAIL_TABS.includes(rightTab)) wideManualRef.current = true;
+    setRightWidth(width);
+  };
+
+  const collapseRight = (): void => {
+    if (WIDE_DETAIL_TABS.includes(rightTab) && wideRestoreRef.current) {
+      if (!wideManualRef.current) setRightWidth(wideRestoreRef.current.width);
+      setLeftCollapsed(wideRestoreRef.current.leftCollapsed);
+      wideRestoreRef.current = null;
+      wideManualRef.current = false;
+    }
+    setRightOpen(false);
+  };
 
   const updateProject = (patch: Partial<ProjectState>): void => {
     dispatchDocument(
@@ -572,21 +613,11 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
   };
 
   const changeTemplate = async (templateCode: string): Promise<void> => {
-    if (structureLocked || templateCode === unit.templateCode) return;
+    if (templateCode === unit.templateCode) return;
     if (saved) {
       const confirmed = await confirm({
         title: '更换结构模板',
-        description: (
-          <>
-            更换模板会按新模板重新生成构件，手动修改过的构件将丢失。
-            {latestRevision ? (
-              <>
-                <br />
-                该方案已有发布版本，新版本结构将与上一版不同。
-              </>
-            ) : null}
-          </>
-        ),
+        description: '更换模板会按新模板重新生成构件，手动修改过的构件将丢失。',
         confirmText: '更换',
         tone: 'danger',
       });
@@ -597,6 +628,16 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
   };
 
   const updatePart = (index: number, patch: Partial<PalletComponentInput>): void => {
+    if (patch.materialCode !== undefined) {
+      setSuppressSelection(true);
+      if (selectionSuppressTimer.current) {
+        clearTimeout(selectionSuppressTimer.current);
+      }
+      selectionSuppressTimer.current = setTimeout(() => {
+        setSuppressSelection(false);
+        selectionSuppressTimer.current = null;
+      }, MATERIAL_PREVIEW_SUPPRESS_MS);
+    }
     dispatchDocument(
       { type: 'updatePart', unitIndex: 0, partIndex: index, patch },
       `part:${unit.key}:${index}:${Object.keys(patch).join(',')}`,
@@ -614,12 +655,13 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
     unitType: 'PALLET' | 'CRATE' | 'SKID' | 'FRAME' | 'DIVIDER' | 'DUNNAGE' | 'STEEL_STRAP',
     templateCode: string,
   ): Promise<void> => {
-    if (!editable || structureLocked) return;
+    if (!editable) return;
+    const firstSelection = !started;
+    openTool('params');
     if (saved) {
       // 已保存草稿：类型创建时固定，只允许同类型换模板
       if (unitType !== unit.unitType) return;
       await changeTemplate(templateCode);
-      setLeftView('params');
       return;
     }
     // 首次选择结构：作为文档起点，不进入撤销历史
@@ -632,7 +674,8 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
     setBaseline(documentSignature(next.present));
     setSelectedPart(-1);
     setStarted(true);
-    setLeftView('params');
+    // 对齐 demo：仅首次从欢迎态选中结构后左栏保持收起；后续目录切换不再强制收起。
+    if (firstSelection) setLeftCollapsed(true);
   };
 
   const selectPart = (index: number): void => {
@@ -656,7 +699,6 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
   const recordExport = (body: {
     format: 'svg_view' | 'svg_sheet' | 'dxf' | 'csv_bom' | 'csv_cutting' | 'obj' | 'stl';
     view?: 'top' | 'front' | 'side' | 'iso';
-    revisionNo?: number | null;
   }): void => {
     if (!initial?.id) return;
     void api
@@ -698,18 +740,18 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
     recordExport({ format: 'csv_bom' });
   };
   const exportCuttingCsv = (): void => {
+    const plan = buildCuttingPlan(components, unit.cutting);
     download(
       `${sheet.drawingNo}-开料.csv`,
-      cuttingToCsv([
-        {
-          unitName: unit.name,
-          unitType: unitTypeLabel,
-          parts: unit.parts,
-        },
-      ]),
+      cuttingPlanToCsv(plan, unit.name, unitTypeLabel),
       'text/csv;charset=utf-8',
     );
     recordExport({ format: 'csv_cutting' });
+  };
+  const exportCuttingDxf = (): void => {
+    const plan = buildCuttingPlan(components, unit.cutting);
+    download(`${sheet.drawingNo}-开料.dxf`, cuttingPlanToDxf(plan), 'application/dxf');
+    recordExport({ format: 'dxf' });
   };
 
   const persistExisting = async (): Promise<void> => {
@@ -728,10 +770,11 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
       const saved = fromProjectDto(data);
       dispatchHistory({ type: 'replace', document: saved });
       setBaseline(documentSignature(saved));
-      setStatus(data.status);
       setSelectedPart(-1);
       setMessage('已保存');
       clearDraft();
+      void queryClient.invalidateQueries({ queryKey: ['packaging-project', initial.id] });
+      void queryClient.invalidateQueries({ queryKey: ['packaging-projects'] });
     } catch (saveFailure) {
       setError(saveFailure instanceof Error ? saveFailure.message : '保存失败，请稍后重试');
     } finally {
@@ -765,43 +808,13 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
       }
       clearDraft();
       setSaveDialogOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ['packaging-projects'] });
       router.replace(`/admin/packaging-design/${data.id}`);
     } catch (saveFailure) {
       setSaveError(saveFailure instanceof Error ? saveFailure.message : '保存失败，请稍后重试');
     } finally {
       setSaving(false);
     }
-  };
-
-  const startNextRevision = async (): Promise<void> => {
-    if (!initial || !canManage || status !== 'ISSUED') return;
-    setError(null);
-    const { data, response } = await api.POST(
-      '/api/v1/packaging/projects/{id}/next-revision',
-      { params: { path: { id: initial.id } } },
-    );
-    if (!response.ok || !data) {
-      setError(`新建下一版本失败（${response.status}）`);
-      return;
-    }
-    setStatus(data.status);
-    setMessage('已新建下一版本，可继续编辑；再次发布将生成新版本号');
-  };
-
-  const issue = async (): Promise<void> => {
-    if (!initial || !canManage || status !== 'DRAFT') return;
-    setError(null);
-    const { data, response } = await api.POST('/api/v1/packaging/projects/{id}/issue', {
-      params: { path: { id: initial.id } },
-    });
-    if (!response.ok || !data) {
-      setError(`发布失败（${response.status}）`);
-      return;
-    }
-    setStatus('ISSUED');
-    setMessage(`已发布 R${String(data.revisionNo).padStart(2, '0')}，设计数据已锁定`);
-    clearDraft();
-    await revisionsQuery.refetch();
   };
 
   React.useEffect(() => {
@@ -831,6 +844,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
     if (!draftCandidate) return;
     dispatchHistory({ type: 'replace', document: draftCandidate.document });
     setStarted(true);
+    setLeftCollapsed(true);
     setDraftCandidate(null);
     setDraftReady(true);
     setMessage('已恢复本机草稿');
@@ -895,11 +909,8 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
     }
   };
 
-  const publishDisabled =
-    !initial || !canManage || status !== 'DRAFT' || dirty || blocked || saving;
-
-  // 顶部文档栏（design/包装设计.md §9.2）：左侧方案名 / 状态 / 保存状态 / 版本；
-  // 右侧「撤销 / 重做」图标按钮 + 固定「发布 / 打印 / 保存 / 导出」。
+  // 顶部文档栏（design/包装设计.md §9.2）：左侧方案名 / 保存状态；
+  // 右侧「撤销 / 重做」图标按钮 + 固定「打印 / 保存 / 导出」。
   const topBar = (
     <>
       <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-border bg-background px-3">
@@ -913,9 +924,11 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
           title="点击修改方案名称"
           className="h-8 w-auto min-w-[5.5rem] max-w-[280px] shrink-0 border-transparent bg-transparent px-1.5 text-wb-body font-semibold shadow-none transition-colors hover:bg-muted focus-visible:border-input [field-sizing:content] 2xl:max-w-[340px]"
         />
-        <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-wb-meta text-muted-foreground">
-          {!started ? '未开始' : (STATUS_LABELS[status] ?? status)}
-        </span>
+        {!started ? (
+          <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-wb-meta text-muted-foreground">
+            未开始
+          </span>
+        ) : null}
         <span className="hidden shrink-0 items-center gap-1.5 text-wb-meta text-muted-foreground xl:flex">
           <span
             className={cn(
@@ -926,11 +939,6 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
           />
           {saveLabel}
         </span>
-        {latestRevision ? (
-          <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-wb-meta font-medium">
-            R{String(latestRevision).padStart(2, '0')}
-          </span>
-        ) : null}
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="撤销重做">
@@ -956,15 +964,6 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
             </Button>
           </div>
           <span className="h-4 w-px shrink-0 bg-border" aria-hidden />
-          <Button
-            size="sm"
-            variant="outline"
-            className="text-wb-body"
-            onClick={() => void issue()}
-            disabled={publishDisabled}
-          >
-            发布
-          </Button>
           <Button
             size="sm"
             variant="outline"
@@ -1015,6 +1014,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
               <DropdownMenuItem onClick={exportDxf}>DXF 图纸</DropdownMenuItem>
               <DropdownMenuItem onClick={exportBomCsv}>BOM CSV</DropdownMenuItem>
               <DropdownMenuItem onClick={exportCuttingCsv}>开料 CSV</DropdownMenuItem>
+              <DropdownMenuItem onClick={exportCuttingDxf}>开料 DXF</DropdownMenuItem>
               <DropdownMenuItem
                 disabled={mode !== '3d' && mode !== 'split'}
                 onClick={() => {
@@ -1039,23 +1039,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
       </header>
       {!editable ? (
         <div className="flex shrink-0 items-center gap-2 border-b border-border bg-muted/30 px-3 py-1.5 text-wb-meta text-muted-foreground">
-          <span>
-            {status === 'ISSUED'
-              ? '方案已发布，设计数据已锁定；可新建下一版本继续编辑。'
-              : status === 'ARCHIVED'
-                ? '方案已归档，设计数据已锁定；可导出、打印或复制方案。'
-                : '当前角色为只读，可查看图纸与料单，不能保存修改。'}
-          </span>
-          {status === 'ISSUED' && canManage ? (
-            <Button
-              size="xs"
-              variant="outline"
-              className="ml-auto shrink-0"
-              onClick={() => void startNextRevision()}
-            >
-              新建下一版本
-            </Button>
-          ) : null}
+          <span>当前角色为只读，可查看图纸与料单，不能保存修改。</span>
         </div>
       ) : null}
       {draftCandidate ? (
@@ -1079,19 +1063,22 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
     </>
   );
 
-  const center = (
+  const center = !started ? (
+    <StartShowcase
+      onSelect={(unitType, templateCode) => void selectCatalogItem(unitType, templateCode)}
+    />
+  ) : (
     <>
-      <div
-        inert={!started}
-        className={cn('shrink-0', !started && 'pointer-events-none opacity-50')}
-      >
+      <div className="shrink-0">
         <CanvasToolbar
           mode={mode}
           drawingView={drawingView}
-          info={started ? info : '未选择结构'}
-          compact={canvasCompact}
+          info={info}
+          density={canvasDensity}
+          explode={explode}
           onModeChange={changeMode}
           onDrawingViewChange={changeDrawingView}
+          onExplodeChange={setExplode}
           onZoomIn={() =>
             mode === '3d'
               ? viewer3dRef.current?.zoom(1.2)
@@ -1124,18 +1111,17 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
           setViewBox((current) => zoomViewBox(current, event.deltaY < 0 ? 1.1 : 0.9));
         }}
       >
-        {!started ? (
-          <ViewportFrame>
-            <StartShowcase />
-          </ViewportFrame>
-        ) : view === '3d' ? (
+        {view === '3d' ? (
           <ViewportFrame>
             <Viewer3D
               ref={viewer3dRef}
               frameless
               geometry={geometry}
               selectedIndex={selectedPart}
+              suppressSelection={suppressSelection}
               onSelect={selectPart}
+              explode={explode}
+              materials={materials}
               onFallback={() => {
                 setLast2D('iso');
                 setView('iso');
@@ -1163,8 +1149,10 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
                   geometry={geometry}
                   view={last2D}
                   selectedIndex={selectedPart}
+                  suppressSelection={suppressSelection}
                   onSelect={selectPart}
                   viewBox={viewBox}
+                  materials={materials}
                 />
               </div>
               <Viewer3D
@@ -1172,7 +1160,10 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
                 frameless
                 geometry={geometry}
                 selectedIndex={selectedPart}
+                suppressSelection={suppressSelection}
                 onSelect={selectPart}
+                explode={explode}
+                materials={materials}
                 onFallback={() => {
                   setLast2D('iso');
                   setView('iso');
@@ -1189,8 +1180,10 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
                 geometry={geometry}
                 view={drawingView}
                 selectedIndex={selectedPart}
+                suppressSelection={suppressSelection}
                 onSelect={selectPart}
                 viewBox={viewBox}
+                materials={materials}
               />
             </div>
             <p className="pointer-events-none absolute bottom-2 right-3 text-wb-meta text-muted-foreground">
@@ -1198,15 +1191,8 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
             </p>
           </ViewportFrame>
         )}
-        <ToolRail active={!rightOpen} onOpen={openTool} disabled={!started} />
-        <BottomLauncher
-          visible={!bottomOpen}
-          disabled={!started}
-          onOpen={(tab) => {
-            setBottomTab(tab);
-            setBottomOpen(true);
-          }}
-        />
+        {mode !== 'sheet' ? <MaterialLegend materials={legendMaterials} /> : null}
+        <ToolRail active={!rightOpen} onOpen={openTool} />
         {message ? (
           <div
             role="status"
@@ -1221,32 +1207,6 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
           </div>
         ) : null}
       </div>
-      <div
-        aria-hidden={!bottomOpen}
-        inert={!bottomOpen}
-        className="shrink-0 overflow-hidden transition-[height] duration-200 ease-linear"
-        style={{ height: bottomOpen ? bottomHeight : 0 }}
-      >
-        <BottomPanel
-          height={bottomHeight}
-          tab={bottomTab}
-          compact={rightOpen}
-          parts={components}
-          partSources={partSources}
-          materials={materials}
-          selectedIndex={selectedPart}
-          editable={editable}
-          bom={bom}
-          issueCount={issues.length}
-          onTabChange={setBottomTab}
-          onHeightChange={setBottomHeight}
-          onCollapse={() => setBottomOpen(false)}
-          onOpenIssues={() => openTool('validation')}
-          onPartChange={updatePart}
-          onPartSelect={selectPart}
-          onPartMove={movePart}
-        />
-      </div>
     </>
   );
 
@@ -1255,35 +1215,17 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
       <WorkbenchShell
         topBar={topBar}
         left={
-          <UnitPanel
-            unit={unit}
-            outerSize={{
-              lengthMm: geometry.L,
-              widthMm: geometry.W,
-              heightMm: geometry.H,
-            }}
-            editable={editable}
-            saved={saved}
-            structureLocked={structureLocked}
-            started={started}
-            collapsed={leftCollapsed}
-            view={leftView}
-            onViewChange={setLeftView}
-            onToggleCollapsed={() => setLeftCollapsed((value) => !value)}
-            onSelectCatalog={selectCatalogItem}
-            onUpdateUnit={updateUnit}
-            onApplyPalletDims={applyPalletDims}
-            onApplyCrateParams={applyCrateParams}
-            onApplyFrameParams={applyFrameParams}
-            onApplyDividerParams={applyDividerParams}
-            onApplyDunnageParams={applyDunnageParams}
-            onConfigureDeck={configureDeck}
-            onChangeTemplate={changeTemplate}
-            onOpenParts={() => {
-              setBottomOpen(true);
-              setBottomTab('parts');
-            }}
-          />
+          started ? (
+            <UnitPanel
+              unit={unit}
+              editable={editable}
+              saved={saved}
+              started={started}
+              collapsed={leftCollapsed}
+              onToggleCollapsed={() => setLeftCollapsed((value) => !value)}
+              onSelectCatalog={selectCatalogItem}
+            />
+          ) : null
         }
         center={center}
         rightOpen={rightOpen}
@@ -1292,24 +1234,38 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
           <Inspector
             tab={rightTab}
             width={rightWidth}
-            onWidthChange={setRightWidth}
-            onTabChange={setRightTab}
+            onWidthChange={changeRightWidth}
+            onTabChange={changeRightTab}
             project={document.project}
             projectCode={projectCode}
             unit={unit}
+            outerSize={{
+              lengthMm: geometry.L,
+              widthMm: geometry.W,
+              heightMm: geometry.H,
+            }}
             materials={materials}
             bom={bom}
+            partSources={partSources}
             editable={editable}
+            saved={saved}
             selectedPartIndex={selectedPart}
             issues={issues}
             conclusion={conclusion}
-            revisions={revisions}
-            revisionsLoading={revisionsQuery.isLoading}
             onUpdateProject={updateProject}
+            onUpdateUnit={updateUnit}
+            onApplyPalletDims={applyPalletDims}
+            onApplyCrateParams={applyCrateParams}
+            onConfigureDeck={configureDeck}
+            onApplyFrameParams={applyFrameParams}
+            onApplyDividerParams={applyDividerParams}
+            onApplyDunnageParams={applyDunnageParams}
+            onChangeTemplate={changeTemplate}
+            onOpenParts={() => openTool('part')}
             onUpdatePart={updatePart}
             onSelectPart={selectPart}
-            onOpenRevision={setRevisionDialogNo}
-            onCollapse={() => setRightOpen(false)}
+            onPartMove={movePart}
+            onCollapse={collapseRight}
           />
         }
       />
@@ -1324,19 +1280,6 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
           if (!open) setSaveError(null);
         }}
         onSubmit={(values) => void submitNew(values)}
-      />
-      <RevisionDetailDialog
-        open={revisionDialogNo !== null}
-        projectId={initial?.id ?? ''}
-        revisionNo={revisionDialogNo}
-        onOpenChange={(open) => {
-          if (!open) setRevisionDialogNo(null);
-        }}
-        onPrint={(revisionNo) => {
-          if (!initial) return;
-          setRevisionDialogNo(null);
-          router.push(`/admin/packaging-design/${initial.id}/report?revision=${revisionNo}`);
-        }}
       />
     </>
   );

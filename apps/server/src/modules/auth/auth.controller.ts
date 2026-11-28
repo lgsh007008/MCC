@@ -1,6 +1,7 @@
 ﻿import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpException,
   Post,
@@ -46,6 +47,7 @@ import {
   RefreshRequestDto,
   RefreshResponseDto,
   RegisterBodyDto,
+  RegistrationPackageListDto,
 } from './dto/login.dto.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -106,6 +108,7 @@ export class AuthController {
         role: result.role,
         permissions: result.permissions,
         features: result.features,
+        extensions: result.extensions,
         mustChangePassword: result.mustChangePassword,
       };
     } catch (error) {
@@ -194,8 +197,19 @@ export class AuthController {
       role: result.role,
       permissions: result.permissions,
       features: result.features,
+      extensions: result.extensions,
       mustChangePassword: result.mustChangePassword,
     };
+  }
+
+  // 自助注册可选行业包（design/行业包.md）：公开接口，只返回启用包的标识与名称。
+  @Public()
+  @SkipAudit()
+  @Get('registration-packages')
+  @ApiOperation({ summary: '自助注册可选行业包（启用且含成员模块）', security: [] })
+  @ApiOkResponse({ type: RegistrationPackageListDto })
+  async registrationPackages(): Promise<RegistrationPackageListDto> {
+    return { items: await this.authService.registrationPackages() };
   }
 
   @Public()

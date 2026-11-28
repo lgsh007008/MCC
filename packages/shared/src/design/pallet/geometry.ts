@@ -19,6 +19,8 @@ export interface PalletPiece {
   role: PalletComponentRole;
   componentIndex: number;
   label: string;
+  /** 构件材料；由工作台在几何派生后按 componentIndex 回填，用于 2D / 3D 材料化渲染 */
+  materialCode?: string;
 }
 
 export interface PalletGeometry {

@@ -4,18 +4,13 @@ import * as React from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
-import { PALLET_TEMPLATE_OPTIONS } from '@mcc/shared';
 import { DrawingView2D } from '@/components/packaging/drawing-view-2d';
 import { PublicStage } from '@/components/landing/public-stage';
-import { buildDemoPallet, type DemoTemplate } from '@/lib/landing/demo';
+import { buildDemoPallet } from '@/lib/landing/demo';
 
 export interface AuthShellProps {
   title: string;
   subtitle: string;
-  /** 右侧舞台标题与说明 */
-  asideTitle: string;
-  asideDescription: string;
-  stageLabel: string;
   stageTestId: string;
   /** 表单与表单下方链接 */
   children: React.ReactNode;
@@ -25,27 +20,16 @@ export interface AuthShellProps {
 }
 
 // 登录 / 注册共用外壳（design/账号与权限.md §7、design/落地页.md §8）：
-// 全浅色；桌面左表单、右浅灰面板 + 深色 3D 画布，手机表单优先、不加载 3D。
+// 全浅色；桌面左表单、右浅暖画布内只保留自动旋转的 3D 舞台，手机表单优先、不加载 3D。
 export function AuthShell({
   title,
   subtitle,
-  asideTitle,
-  asideDescription,
-  stageLabel,
   stageTestId,
   children,
   footer,
   features = [],
 }: AuthShellProps): React.ReactElement {
-  const [template, setTemplate] = React.useState<DemoTemplate>('block');
-  const demo = React.useMemo(() => {
-    const option = PALLET_TEMPLATE_OPTIONS.find((item) => item.value === template);
-    return buildDemoPallet(
-      template,
-      option?.defaultLengthMm ?? 1200,
-      option?.defaultWidthMm ?? 800,
-    );
-  }, [template]);
+  const demo = React.useMemo(() => buildDemoPallet('block', 1200, 800), []);
 
   return (
     <main
@@ -63,7 +47,7 @@ export function AuthShell({
               unoptimized
               className="size-8"
             />
-            万木
+            万木客
           </Link>
           <Link
             href="/"
@@ -115,37 +99,22 @@ export function AuthShell({
         </div>
 
         <p className="hidden text-[11px] text-muted-foreground lg:block">
-          © 2026 万木 · 一站式包装平台
+          © 2026 万木客 · 包装全链路平台
         </p>
       </section>
 
-      <aside className="hidden border-l border-border bg-muted/30 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-center lg:px-10 lg:py-12 xl:px-16">
-        <div className="mx-auto w-full max-w-xl">
-          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1 text-[11px] tracking-[0.16em] text-muted-foreground uppercase">
-            <span className="landing-pulse size-1.5 rounded-full bg-primary" aria-hidden="true" />
-            Live demo
-          </p>
-          <h2 className="mt-4 text-2xl font-semibold tracking-tight text-foreground xl:text-3xl">
-            {asideTitle}
-          </h2>
-          <p className="mt-2 max-w-md text-sm leading-7 text-muted-foreground">
-            {asideDescription}
-          </p>
-
+      <aside className="hidden border-l border-border bg-muted lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-center lg:px-8 lg:py-10 xl:px-12">
+        <div className="mx-auto w-full max-w-2xl">
           <PublicStage
             demo={demo}
-            template={template}
-            onTemplateChange={setTemplate}
-            showTemplates
             autoRotate
-            label={stageLabel}
+            showHeader={false}
+            showTemplates={false}
+            showStats={false}
+            bare
             testId={stageTestId}
-            className="mt-6"
-            stageClassName="aspect-[16/11]"
+            stageClassName="aspect-[4/3]"
           />
-          <p className="mt-3 text-[11px] text-muted-foreground">
-            演示只读、不产生方案；登录后按视口进入包装设计工作台或移动端。
-          </p>
         </div>
       </aside>
     </main>

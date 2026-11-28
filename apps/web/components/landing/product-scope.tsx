@@ -1,5 +1,6 @@
 import { Box, PackageCheck, Ruler, Timer, Wrench } from 'lucide-react';
 import { Reveal } from './reveal';
+import { landingCardInteractive } from './surfaces';
 
 const PRODUCTS = [
   {
@@ -37,7 +38,7 @@ const REASONS = [
 // 产品范围（product/落地页.md R-落地页-001）：木箱与托盘并列，避免只讲托盘。
 export function ProductScope(): React.ReactElement {
   return (
-    <section id="products" className="scroll-mt-20 border-b border-border bg-background">
+    <section id="products" className="scroll-mt-20 bg-background">
       <div className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8 md:py-24">
         <Reveal>
           <div className="max-w-2xl">
@@ -58,12 +59,12 @@ export function ProductScope(): React.ReactElement {
             const Icon = item.icon;
             return (
               <Reveal key={item.name} delay={index * 70}>
-                <div className="h-full rounded-lg border border-border bg-card p-6">
+                <div className={`${landingCardInteractive} h-full p-6`}>
                   <div className="flex items-center justify-between">
                     <span className="grid size-10 place-items-center rounded-md bg-primary/10 text-primary">
                       <Icon className="size-5" aria-hidden="true" />
                     </span>
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] text-primary">
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-landing-sub text-primary">
                       {item.status}
                     </span>
                   </div>
@@ -83,7 +84,7 @@ export function ProductScope(): React.ReactElement {
 // 把战略翻译成厂老板关心的三笔账：图纸、报价、车间。
 export function WhyDesign(): React.ReactElement {
   return (
-    <section className="border-b border-border bg-muted/30">
+    <section className="bg-landing-section">
       <div className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8 md:py-24">
         <Reveal>
           <div className="max-w-2xl">
@@ -104,7 +105,7 @@ export function WhyDesign(): React.ReactElement {
             const Icon = item.icon;
             return (
               <Reveal key={item.title} delay={index * 70}>
-                <div className="h-full rounded-lg border border-border bg-card p-5">
+                <div className={`${landingCardInteractive} h-full p-5`}>
                   <span className="grid size-9 place-items-center rounded-md bg-primary/10 text-primary">
                     <Icon className="size-4" aria-hidden="true" />
                   </span>

@@ -49,4 +49,35 @@ describe('calcPalletBom', () => {
     expect(bom.items[0]!.materialName).toBe('未知材料');
     expect(bom.materialCost).toBe(0);
   });
+
+  it('净用量按材料类型计量，并汇总到材料类型', () => {
+    const bom = calcPalletBom([component], PALLET_DEFAULT_MATERIALS);
+    expect(bom.items[0]!.materialKind).toBe('solid');
+    expect(bom.items[0]!.usageNet).toBe(6);
+    expect(bom.items[0]!.usageUnit).toBe('m');
+    expect(bom.byMaterialKind).toEqual([
+      expect.objectContaining({ kind: 'solid', usageNet: 6, usageUnit: 'm', items: 1 }),
+    ]);
+  });
+
+  it('板材净用量按平方米，来源与依据从构件来源派生', () => {
+    const bom = calcPalletBom(
+      [
+        {
+          ...component,
+          role: 'plywood',
+          materialCode: 'plywood',
+          widthMm: 800,
+          quantity: 1,
+        },
+      ],
+      PALLET_DEFAULT_MATERIALS,
+      [{ source: 'manual', changedFields: ['quantity'], reason: 'diff' }],
+    );
+    expect(bom.items[0]!.materialKind).toBe('panel');
+    expect(bom.items[0]!.usageNet).toBe(0.96);
+    expect(bom.items[0]!.usageUnit).toBe('m²');
+    expect(bom.items[0]!.sourceText).toBe('手动');
+    expect(bom.items[0]!.basisText).toContain('数量');
+  });
 });

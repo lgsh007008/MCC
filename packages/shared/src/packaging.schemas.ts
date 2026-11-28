@@ -16,9 +16,6 @@ export const packagingUnitTypeSchema = z.enum([
 ]);
 export type PackagingUnitType = z.infer<typeof packagingUnitTypeSchema>;
 
-export const packagingProjectStatusSchema = z.enum(['DRAFT', 'ISSUED', 'ARCHIVED']);
-export type PackagingProjectStatus = z.infer<typeof packagingProjectStatusSchema>;
-
 export const packagingPartRoleSchema = z.enum([
   'topDeck',
   'endDeck',
@@ -87,7 +84,6 @@ export type PackagingProjectInput = z.infer<typeof packagingProjectInputSchema>;
 export const packagingListQuerySchema = paginationQuerySchema.extend({
   keyword: z.string().trim().max(100).optional(),
   unitType: packagingUnitTypeSchema.optional(),
-  status: packagingProjectStatusSchema.optional(),
   sortOrder: z.enum(['asc', 'desc']).optional(),
 });
 export type PackagingListQuery = z.infer<typeof packagingListQuerySchema>;
@@ -108,16 +104,10 @@ export type PackagingExportFormat = z.infer<typeof packagingExportFormatSchema>;
 export const packagingExportViewSchema = z.enum(['top', 'front', 'side', 'iso']);
 export type PackagingExportView = z.infer<typeof packagingExportViewSchema>;
 
-export const packagingPrintEventSchema = z.object({
-  revisionNo: z.number().int().positive().nullable().optional(),
-});
-export type PackagingPrintEventInput = z.infer<typeof packagingPrintEventSchema>;
-
 export const packagingExportEventSchema = z
   .object({
     format: packagingExportFormatSchema,
     view: packagingExportViewSchema.optional(),
-    revisionNo: z.number().int().positive().nullable().optional(),
     unitCode: z.string().trim().max(50).optional(),
   })
   .superRefine((value, ctx) => {

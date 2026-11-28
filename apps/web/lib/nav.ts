@@ -21,7 +21,12 @@ import {
   WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { hasPermission, type FeatureCode, type Scope } from '@mcc/shared';
+import {
+  hasPermission,
+  type FeatureCode,
+  type Scope,
+  type TenantExtensionSummary,
+} from '@mcc/shared';
 
 // 侧边菜单的静态配置（design/平台布局.md §1.3）：
 // 菜单清单集中在此维护，随 `product/平台布局.md` R-平台布局-001 菜单表更新而更新。
@@ -50,62 +55,9 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-// 当前阶段（v20261121）不设独立首页菜单项：包装设计为 PC 默认落地页与首页标签，设计分组置顶。
-export const navGroups: NavGroup[] = [
-  {
-    label: '设计',
-    domain: 'packaging',
-    icon: RulerIcon,
-    items: [
-      {
-        title: '包装设计',
-        icon: FrameIcon,
-        href: '/admin/packaging-design',
-        scope: 'packaging:view',
-        feature: 'packaging_design',
-      },
-    ],
-  },
-  {
-    label: '销售',
-    domain: 'order',
-    icon: ShoppingCartIcon,
-    items: [
-      { title: '销售单', icon: FileTextIcon, href: '/admin/sale-orders', scope: 'order:view', feature: 'order' },
-      { title: '客户档案', icon: UsersIcon, href: '/admin/customers', scope: 'customer:view', feature: 'customer' },
-    ],
-  },
-  {
-    label: '采购',
-    domain: 'purchase',
-    icon: TruckIcon,
-    items: [
-      { title: '采购单', icon: ClipboardListIcon, href: '/admin/purchases', scope: 'purchase:view', feature: 'purchase' },
-      { title: '供应商', icon: Building2Icon, href: '/admin/suppliers', scope: 'supplier:view', feature: 'supplier' },
-    ],
-  },
-  {
-    label: '生产',
-    domain: 'production',
-    icon: FactoryIcon,
-    items: [
-      { title: '生产批次', icon: LayersIcon, href: '/admin/production/batches', scope: 'production:view', feature: 'production' },
-      { title: '原木领用', icon: ArrowDownToLineIcon, href: '/admin/production/issues', scope: 'production:view', feature: 'production' },
-      { title: '方木产出', icon: ArrowUpFromLineIcon, href: '/admin/production/outputs', scope: 'production:view', feature: 'production' },
-      { title: '库存', icon: BoxesIcon, href: '/admin/production/inventory', scope: 'inventory:view', feature: 'production' },
-      { title: '库存盘点', icon: ListChecksIcon, href: '/admin/production/inventory/counts', scope: 'inventory:view', feature: 'production' },
-    ],
-  },
-  {
-    label: '财务',
-    domain: 'finance',
-    icon: WalletIcon,
-    items: [
-      { title: '资金流水', icon: ArrowLeftRightIcon, href: '/admin/finance/cash', scope: 'finance:view', feature: 'finance' },
-      { title: '收支汇总', icon: BarChart3Icon, href: '/admin/finance/summary', scope: 'finance:view', feature: 'finance' },
-    ],
-  },
-];
+// 设计分组（包装设计）已随 packaging 迁入租户扩展（ADR-017）：
+// 静态菜单不再保留任何业务入口，全部分组由租户扩展动态生成（design/租户.md §6.5）。
+export const navGroups: NavGroup[] = [];
 
 // 平台机制页面：不占侧边业务分组，入口在顶栏头像下拉（product/平台布局.md 权限可见性）
 export const platformNavItems: NavItem[] = [
@@ -114,25 +66,156 @@ export const platformNavItems: NavItem[] = [
   { title: '审计日志', icon: ScrollTextIcon, href: '/admin/audit-logs', scope: 'audit:view', feature: 'audit' },
 ];
 
+// 租户扩展的菜单元数据（design/租户.md §6.5）：代码侧登记 module_key → 分组与菜单项；
+// 名称、顺序与可见性由租户扩展定义与运营菜单设置决定。
+// 一个模块可对应多个菜单项（如生产与库存 5 项、财务 2 项）；单菜单项模块的标题取扩展名称。
+export const EXTENSION_NAV: Record<
+  string,
+  {
+    groupLabel: string;
+    groupDomain: string;
+    groupIcon: LucideIcon;
+    items: NavItem[];
+  }
+> = {
+  packaging: {
+    groupLabel: '设计',
+    groupDomain: 'packaging',
+    groupIcon: RulerIcon,
+    items: [
+      { title: '包装设计', icon: FrameIcon, href: '/admin/packaging-design', scope: 'packaging:view' },
+    ],
+  },
+  order: {
+    groupLabel: '销售',
+    groupDomain: 'order',
+    groupIcon: ShoppingCartIcon,
+    items: [
+      { title: '销售单', icon: FileTextIcon, href: '/admin/sale-orders', scope: 'order:view' },
+    ],
+  },
+  customer: {
+    groupLabel: '销售',
+    groupDomain: 'order',
+    groupIcon: ShoppingCartIcon,
+    items: [
+      { title: '客户档案', icon: UsersIcon, href: '/admin/customers', scope: 'customer:view' },
+    ],
+  },
+  purchase: {
+    groupLabel: '采购',
+    groupDomain: 'purchase',
+    groupIcon: TruckIcon,
+    items: [
+      { title: '采购单', icon: ClipboardListIcon, href: '/admin/purchases', scope: 'purchase:view' },
+    ],
+  },
+  supplier: {
+    groupLabel: '采购',
+    groupDomain: 'purchase',
+    groupIcon: TruckIcon,
+    items: [
+      { title: '供应商', icon: Building2Icon, href: '/admin/suppliers', scope: 'supplier:view' },
+    ],
+  },
+  production: {
+    groupLabel: '生产',
+    groupDomain: 'production',
+    groupIcon: FactoryIcon,
+    items: [
+      { title: '生产批次', icon: LayersIcon, href: '/admin/production/batches', scope: 'production:view' },
+      { title: '原木领用', icon: ArrowDownToLineIcon, href: '/admin/production/issues', scope: 'production:view' },
+      { title: '方木产出', icon: ArrowUpFromLineIcon, href: '/admin/production/outputs', scope: 'production:view' },
+      { title: '库存', icon: BoxesIcon, href: '/admin/production/inventory', scope: 'inventory:view' },
+      { title: '库存盘点', icon: ListChecksIcon, href: '/admin/production/inventory/counts', scope: 'inventory:view' },
+    ],
+  },
+  finance: {
+    groupLabel: '财务',
+    groupDomain: 'finance',
+    groupIcon: WalletIcon,
+    items: [
+      { title: '资金流水', icon: ArrowLeftRightIcon, href: '/admin/finance/cash', scope: 'finance:view' },
+      { title: '收支汇总', icon: BarChart3Icon, href: '/admin/finance/summary', scope: 'finance:view' },
+    ],
+  },
+};
+
 // 按「feature ∩ permissions」过滤侧边菜单：功能未开通或角色无 scope 均隐藏；无可见项的分组不渲染。
 // permissions 为 null 表示尚未取得有效权限（登录 / 刷新响应未到），此时不做权限裁剪。
+// 租户扩展在静态菜单之后追加；没有扩展定义的租户不会出现对应入口。
 export function visibleNavGroups(
   permissions: readonly Scope[] | null,
   features: readonly FeatureCode[] | null = null,
+  extensions: readonly TenantExtensionSummary[] | null = null,
 ): NavGroup[] {
   const featureOn = (feature?: FeatureCode): boolean =>
     !feature || features === null || features.includes(feature);
-  return navGroups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter(
-        (item) => (!item.scope || hasPermission(permissions, item.scope)) && featureOn(item.feature),
-      ),
-    }))
-    .filter((group) => group.items.length > 0);
+  const groups = navGroups.map((group) => ({
+    ...group,
+    items: group.items.filter(
+      (item) => (!item.scope || hasPermission(permissions, item.scope)) && featureOn(item.feature),
+    ),
+  }));
+  const byLabel = new Map(groups.map((group) => [group.label, group]));
+
+  // 分组与菜单顺序按代码侧 EXTENSION_NAV 的登记顺序（设计 → 销售 → 采购 → 生产 → 财务），
+  // 不依赖服务端返回顺序：落地页与折叠图标栏都需要稳定次序。
+  const extensionByModule = new Map(
+    (extensions ?? []).map((extension) => [extension.moduleKey, extension] as const),
+  );
+  for (const [moduleKey, meta] of Object.entries(EXTENSION_NAV)) {
+    const extension = extensionByModule.get(moduleKey);
+    if (!extension) {
+      continue;
+    }
+    const items = meta.items
+      .filter((item) => !item.scope || hasPermission(permissions, item.scope))
+      .map((item) => ({
+        ...item,
+        // 单菜单项模块（订单 / 客户 / 采购 / 供应商）用扩展名称作为菜单标题；
+        // 多菜单项模块（生产与库存 / 财务）保留代码侧固定标题。
+        title: meta.items.length === 1 ? extension.name : item.title,
+      }));
+    if (items.length === 0) {
+      continue;
+    }
+    let group = byLabel.get(meta.groupLabel);
+    if (!group) {
+      group = {
+        label: meta.groupLabel,
+        domain: meta.groupDomain,
+        icon: meta.groupIcon,
+        items: [],
+      };
+      groups.push(group);
+      byLabel.set(meta.groupLabel, group);
+    }
+    group.items.push(...items);
+  }
+
+  return groups.filter((group) => group.items.length > 0);
 }
 
-/** 路径 → 所需可售功能（前端路由裁剪；服务端 FeatureGuard 仍是最终边界） */
+/** 登录后的落地路径：可见菜单的第一项；没有任何可见项时返回 null（壳层显示空态）。
+ *  ADR-017：落地不再硬编码某个模块，由扩展清单与 scope 共同推导。 */
+export function landingPath(
+  permissions: readonly Scope[] | null,
+  features: readonly FeatureCode[] | null,
+  extensions: readonly TenantExtensionSummary[] | null,
+): string | null {
+  for (const group of visibleNavGroups(permissions, features, extensions)) {
+    const first = group.items[0];
+    if (first?.href) {
+      return first.href;
+    }
+  }
+  return null;
+}
+
+/** 路径 → 所需可售功能（前端路由裁剪；服务端 FeatureGuard 仍是最终边界）。
+ *  ADR-017：业务模块（含包装设计）不再有 feature 门，由租户扩展 module 门与 scope 守卫兜底，
+ *  业务路径一律返回 null；仅账号与审计两个平台能力参与 feature 裁剪。 */
 export function featureForPath(pathname: string): FeatureCode | null {
   if (pathname.startsWith('/admin/audit-logs')) {
     return 'audit';
@@ -142,27 +225,6 @@ export function featureForPath(pathname: string): FeatureCode | null {
   }
   if (pathname.startsWith('/admin/roles')) {
     return 'account';
-  }
-  if (pathname.startsWith('/admin/sale-orders')) {
-    return 'order';
-  }
-  if (pathname.startsWith('/admin/customers')) {
-    return 'customer';
-  }
-  if (pathname.startsWith('/admin/packaging-design')) {
-    return 'packaging_design';
-  }
-  if (pathname.startsWith('/admin/purchases')) {
-    return 'purchase';
-  }
-  if (pathname.startsWith('/admin/suppliers')) {
-    return 'supplier';
-  }
-  if (pathname.startsWith('/admin/production')) {
-    return 'production';
-  }
-  if (pathname.startsWith('/admin/finance')) {
-    return 'finance';
   }
   return null;
 }
@@ -175,9 +237,9 @@ export interface NavMatch {
 
 /** 按当前路径反查面包屑（分组 / 菜单项标题）；子路径归到所属菜单项。
  *  最长 href 优先：父子路径同前缀时只匹配最具体的一项（design/平台布局.md §1.3）。 */
-export function findNavByPath(pathname: string): NavMatch | null {
+export function findNavByPath(pathname: string, groups: readonly NavGroup[] = navGroups): NavMatch | null {
   const candidates: Array<{ groupLabel: string; item: NavItem }> = [];
-  for (const group of navGroups) {
+  for (const group of groups) {
     for (const item of group.items) {
       if (item.href && (pathname === item.href || pathname.startsWith(`${item.href}/`))) {
         candidates.push({ groupLabel: group.label, item });

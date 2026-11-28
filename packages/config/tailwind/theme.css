@@ -4,7 +4,26 @@
   --color-bg: var(--mcc-color-bg);
   --color-fg: var(--mcc-color-fg);
   --color-primary: var(--mcc-color-primary);
+  /* 主按钮悬停：hover:bg-primary-hover */
+  --color-primary-hover: var(--mcc-color-primary-hover);
   --color-border: var(--mcc-color-border);
+  /* 落地页暖白表面：bg-landing-surface */
+  --color-landing-surface: var(--mcc-color-landing-surface);
+  /* 落地页表面系统：分区 / 卡片 / 描边 */
+  --color-landing-section: var(--mcc-color-landing-section);
+  --color-landing-card: var(--mcc-color-landing-card);
+  --color-landing-line: var(--mcc-color-landing-line);
+  --color-landing-canvas: var(--mcc-color-landing-canvas);
+  --color-landing-canvas-line: var(--mcc-color-landing-canvas-line);
+  /* 落地页导航：max-w-landing-nav / rounded-landing-nav / shadow-landing-nav */
+  --container-landing-nav: var(--mcc-container-landing-nav);
+  --radius-landing-nav: var(--mcc-radius-landing-nav);
+  --radius-landing-card: var(--mcc-radius-landing-card);
+  --shadow-landing-nav: var(--mcc-shadow-landing-nav);
+  --shadow-landing-nav-scrolled: var(--mcc-shadow-landing-nav-scrolled);
+  --shadow-landing-card: var(--mcc-shadow-landing-card);
+  --shadow-landing-card-hover: var(--mcc-shadow-landing-card-hover);
+  --shadow-landing-stage: var(--mcc-shadow-landing-stage);
   --radius-base: var(--mcc-radius-base);
   --spacing: var(--mcc-space-unit);
 }
@@ -24,6 +43,11 @@
   /* 工作台字阶（PC 专用）：text-wb-body / text-wb-meta */
   --text-wb-body: var(--mcc-text-workbench-body);
   --text-wb-meta: var(--mcc-text-workbench-meta);
+  /* 落地页导航字阶：text-landing-brand / text-landing-nav / text-landing-sub */
+  --text-landing-brand: var(--mcc-text-landing-brand);
+  --text-landing-nav: var(--mcc-text-landing-nav);
+  --text-landing-sub: var(--mcc-text-landing-sub);
+  --text-landing-meta: var(--mcc-text-landing-meta);
   /* 提示语义色：bg-warning-bg / text-warning / border-warning-border，success 同构 */
   --color-warning: var(--mcc-color-warning);
   --color-warning-bg: var(--mcc-color-warning-bg);

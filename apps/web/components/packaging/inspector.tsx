@@ -5,31 +5,45 @@ import {
   AlertTriangleIcon,
   CheckCircle2Icon,
   BoxesIcon,
+  FileSpreadsheetIcon,
   FileTextIcon,
-  HistoryIcon,
   PackageIcon,
+  ScissorsIcon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
   XIcon,
 } from 'lucide-react';
 import {
+  buildCuttingPlan,
+  normalizeCuttingSettings,
   PACKAGING_CONCLUSION_LABELS,
   PALLET_ROLE_LABELS,
-  type ApiSchemas,
   type PackagingConclusion,
   type PalletBom,
   type PalletComponentInput,
   type PalletComponentRole,
+  type PalletDeckMode,
   type PalletMaterialLike,
+  type PartSourceInfo,
 } from '@mcc/shared';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { CuttingView } from './cutting-view';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import type { ProjectState, UnitDraft, UnitIssues } from '@/lib/packaging/document';
+import { BomSummary } from './bom-summary';
 import { PanelHandle } from './panel-handle';
+import { PartTable } from './part-table';
+import { UnitParams } from './unit-params';
 
-export type InspectorTab = 'project' | 'part' | 'validation' | 'revisions';
+export type InspectorTab =
+  | 'project'
+  | 'params'
+  | 'part'
+  | 'bom'
+  | 'cutting'
+  | 'validation';
 
 interface InspectorProps {
   tab: InspectorTab;
@@ -39,30 +53,106 @@ interface InspectorProps {
   project: ProjectState;
   projectCode: string;
   unit: UnitDraft;
+  outerSize: { lengthMm: number; widthMm: number; heightMm: number };
   materials: PalletMaterialLike[];
   bom: PalletBom;
+  partSources: PartSourceInfo[];
   editable: boolean;
+  saved: boolean;
   selectedPartIndex: number;
   issues: UnitIssues;
   conclusion: PackagingConclusion;
-  revisions: ApiSchemas['PackagingRevisionDto'][];
-  revisionsLoading: boolean;
   onUpdateProject: (patch: Partial<ProjectState>) => void;
+  onUpdateUnit: (patch: Partial<UnitDraft>) => void;
+  onApplyPalletDims: (patch: Partial<Pick<UnitDraft, 'lengthMm' | 'widthMm'>>) => void;
+  onApplyCrateParams: (
+    patch: Partial<
+      Pick<
+        UnitDraft,
+        | 'innerLengthMm'
+        | 'innerWidthMm'
+        | 'innerHeightMm'
+        | 'thicknessMm'
+        | 'bottomThicknessMm'
+        | 'baseHeightMm'
+        | 'frameThicknessMm'
+        | 'steelStrapCount'
+        | 'runnerCount'
+        | 'runnerWidthMm'
+        | 'strapWidthMm'
+        | 'strapDirection'
+      >
+    >,
+  ) => void;
+  onConfigureDeck: (deck: 'top' | 'bottom', mode: PalletDeckMode, count?: number | null) => void;
+  onApplyFrameParams: (
+    patch: Partial<
+      Pick<
+        UnitDraft,
+        | 'innerLengthMm'
+        | 'innerWidthMm'
+        | 'innerHeightMm'
+        | 'frameThicknessMm'
+        | 'bottomThicknessMm'
+        | 'baseHeightMm'
+        | 'runnerWidthMm'
+        | 'panelThicknessMm'
+        | 'panelCoverage'
+        | 'hasLid'
+        | 'steelStrapCount'
+      >
+    >,
+  ) => void;
+  onApplyDividerParams: (
+    patch: Partial<
+      Pick<
+        UnitDraft,
+        | 'innerLengthMm'
+        | 'innerWidthMm'
+        | 'layerHeightMm'
+        | 'layerCount'
+        | 'thicknessMm'
+        | 'lapWidthMm'
+        | 'hingeCount'
+      >
+    >,
+  ) => void;
+  onApplyDunnageParams: (
+    patch: Partial<
+      Pick<
+        UnitDraft,
+        | 'dunnageLengthMm'
+        | 'dunnageWidthMm'
+        | 'dunnageThicknessMm'
+        | 'dunnageQuantity'
+        | 'dunnageArrangement'
+      >
+    >,
+  ) => void;
+  onChangeTemplate: (templateCode: string) => void;
+  onOpenParts: () => void;
   onUpdatePart: (index: number, patch: Partial<PalletComponentInput>) => void;
   onSelectPart: (index: number) => void;
-  onOpenRevision: (revisionNo: number) => void;
+  onPartMove: (index: number, direction: -1 | 1) => void;
   onCollapse: () => void;
 }
 
 const TABS: Array<{ value: InspectorTab; label: string; icon: typeof FileTextIcon }> = [
   { value: 'project', label: '方案', icon: FileTextIcon },
+  { value: 'params', label: '参数', icon: SlidersHorizontalIcon },
   { value: 'part', label: '构件', icon: BoxesIcon },
+  { value: 'bom', label: '料单', icon: FileSpreadsheetIcon },
+  { value: 'cutting', label: '开料', icon: ScissorsIcon },
   { value: 'validation', label: '校验', icon: ShieldCheckIcon },
-  { value: 'revisions', label: '版本', icon: HistoryIcon },
 ];
 
-// 右栏宽度（design/包装设计.md §9.2）：默认 320，可拖宽 280–520。
-const clampWidth = (value: number): number => Math.min(520, Math.max(280, value));
+// 右栏宽度（design/包装设计.md §9.2）：默认 560，可拖宽 360–960，且不超过视口 60%。
+const WIDE_TABS: InspectorTab[] = ['part', 'bom', 'cutting'];
+const clampWidth = (value: number): number => {
+  const cap =
+    typeof window === 'undefined' ? 960 : Math.min(960, Math.round(window.innerWidth * 0.6));
+  return Math.min(Math.max(360, cap), Math.max(360, value));
+};
 
 const roleOptions = (Object.keys(PALLET_ROLE_LABELS) as PalletComponentRole[]).map((role) => ({
   value: role,
@@ -151,8 +241,13 @@ function TotalsList({ bom }: { bom: PalletBom }): React.ReactElement {
   );
 }
 
-// 右侧工具面板（product/包装设计.md R-包装设计-006 · 右侧工具面板 / design §9.2）：
-// 固定 4 个标签（方案 / 构件 / 校验 / 版本），无 ×；左边缘 / 把手可拖宽，点击把手收起。
+function DetailHint({ children }: { children: React.ReactNode }): React.ReactElement {
+  return <p className="mb-2 text-wb-meta text-muted-foreground">{children}</p>;
+}
+
+// 右侧统一工具面板（product/包装设计.md R-包装设计-006 · 右侧工具面板 / design §9.2）：
+// 固定 6 个标签（方案 / 参数 / 构件 / 料单 / 开料 / 校验），无 ×；左边缘 / 把手可拖宽，
+// 点击把手收起。构件 / 料单 / 开料为宽表页签，自动宽屏由工作台容器驱动。
 export function Inspector({
   tab,
   width,
@@ -161,18 +256,28 @@ export function Inspector({
   project,
   projectCode,
   unit,
+  outerSize,
   materials,
   bom,
+  partSources,
   editable,
+  saved,
   selectedPartIndex,
   issues,
   conclusion,
-  revisions,
-  revisionsLoading,
   onUpdateProject,
+  onUpdateUnit,
+  onApplyPalletDims,
+  onApplyCrateParams,
+  onConfigureDeck,
+  onApplyFrameParams,
+  onApplyDividerParams,
+  onApplyDunnageParams,
+  onChangeTemplate,
+  onOpenParts,
   onUpdatePart,
   onSelectPart,
-  onOpenRevision,
+  onPartMove,
   onCollapse,
 }: InspectorProps): React.ReactElement {
   const drag = React.useRef<{ startX: number; startWidth: number; fromHandle: boolean } | null>(
@@ -180,6 +285,14 @@ export function Inspector({
   );
   const moved = React.useRef(false);
   const part = selectedPartIndex >= 0 ? unit.parts[selectedPartIndex] : undefined;
+  const cuttingPlan = React.useMemo(
+    () => buildCuttingPlan(unit.parts, unit.cutting),
+    [unit.parts, unit.cutting],
+  );
+  const cuttingSettings = React.useMemo(
+    () => normalizeCuttingSettings(unit.cutting),
+    [unit.cutting],
+  );
   const materialOptions = materials.map((material) => ({
     value: material.code,
     label: material.name,
@@ -243,7 +356,7 @@ export function Inspector({
         aria-hidden
         className="pointer-events-none absolute bottom-0 left-0 top-10 z-10 w-1.5 cursor-col-resize"
       />
-      <div className="flex h-10 shrink-0 items-stretch border-b border-border">
+      <div className="scroll-area flex h-10 shrink-0 items-stretch overflow-x-auto overflow-y-hidden border-b border-border">
         {TABS.map((item) => {
           const active = item.value === tab;
           const Icon = item.icon;
@@ -255,14 +368,14 @@ export function Inspector({
               aria-selected={active}
               onClick={() => onTabChange(item.value)}
               className={cn(
-                'flex min-w-0 flex-1 items-center justify-center gap-1.5 border-b-2 px-2 text-wb-body transition-colors',
+                'flex min-w-[76px] flex-1 items-center justify-center gap-1.5 border-b-2 px-2 text-wb-body transition-colors',
                 active
                   ? 'border-primary font-semibold text-foreground'
                   : 'border-transparent text-muted-foreground hover:text-foreground',
               )}
             >
               <Icon className="size-[13px] shrink-0" />
-              <span className="truncate">{item.label}</span>
+              <span className="whitespace-nowrap">{item.label}</span>
               {item.value === 'validation' && (issues.length > 0 || conclusion.level === 'adjust') ? (
                 <span className="size-1.5 shrink-0 rounded-full bg-destructive" aria-hidden />
               ) : null}
@@ -271,7 +384,12 @@ export function Inspector({
         })}
       </div>
 
-      <div className="scroll-area min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
+      <div
+        className={cn(
+          'scroll-area min-h-0 flex-1 overflow-y-auto px-3.5 py-3',
+          WIDE_TABS.includes(tab) ? 'overflow-x-hidden' : '',
+        )}
+      >
         {tab === 'project' ? (
           <>
             <div className="mb-3 flex items-baseline justify-between gap-2">
@@ -320,6 +438,24 @@ export function Inspector({
           </>
         ) : null}
 
+        {tab === 'params' ? (
+          <UnitParams
+            unit={unit}
+            outerSize={outerSize}
+            editable={editable}
+            saved={saved}
+            onUpdateUnit={onUpdateUnit}
+            onApplyPalletDims={onApplyPalletDims}
+            onApplyCrateParams={onApplyCrateParams}
+            onConfigureDeck={onConfigureDeck}
+            onApplyFrameParams={onApplyFrameParams}
+            onApplyDividerParams={onApplyDividerParams}
+            onApplyDunnageParams={onApplyDunnageParams}
+            onChangeTemplate={onChangeTemplate}
+            onOpenParts={onOpenParts}
+          />
+        ) : null}
+
         {tab === 'part' ? (
           <>
             <div className="mb-2 flex items-baseline justify-between gap-2">
@@ -328,149 +464,179 @@ export function Inspector({
                 {unit.parts.length} 类 · {totalQty} 件
               </span>
             </div>
-            <div className="mb-3 flex items-center gap-0.5 overflow-x-auto border-b border-border">
-              {unit.parts.map((item, index) => {
-                const active = index === selectedPartIndex;
-                return (
-                  <button
-                    key={`picker-${item.role}-${index}`}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onSelectPart(index)}
-                    className={cn(
-                      'flex shrink-0 items-center gap-1 border-b-2 px-2 py-1.5 text-wb-meta transition-colors',
-                      active
-                        ? 'border-primary font-semibold text-foreground'
-                        : 'border-transparent text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {PALLET_ROLE_LABELS[item.role] ?? item.name}
-                    <em className="font-mono text-wb-meta not-italic text-muted-foreground">
-                      {item.quantity}
-                    </em>
-                  </button>
-                );
-              })}
-            </div>
-            {part ? (
-              <>
-                <Section title="基本">
-                  <Field label="构件类型">
-                    <Select
-                      value={part.role}
-                      onChange={(value) =>
-                        onUpdatePart(selectedPartIndex, { role: value as PalletComponentRole })
-                      }
-                      options={roleOptions}
-                      disabled={!editable}
-                      ariaLabel="构件类型"
-                      className="h-8 text-wb-body"
-                    />
-                  </Field>
-                  <Field label="名称">
-                    <Input
-                      value={part.name}
-                      onChange={(event) =>
-                        onUpdatePart(selectedPartIndex, { name: event.target.value })
-                      }
-                      disabled={!editable}
-                      maxLength={50}
-                      className="h-8 text-wb-body"
-                    />
-                  </Field>
-                  <Field label="材料">
-                    <Select
-                      value={part.materialCode}
-                      onChange={(value) => onUpdatePart(selectedPartIndex, { materialCode: value })}
-                      options={materialOptions}
-                      disabled={!editable}
-                      ariaLabel="材料"
-                      className="h-8 text-wb-body"
-                    />
-                  </Field>
-                  <Field label="方向">
-                    <Select
-                      value={part.orientation}
-                      onChange={(value) =>
-                        onUpdatePart(selectedPartIndex, {
-                          orientation: value === 'y' ? 'y' : 'x',
-                        })
-                      }
-                      options={[
-                        { value: 'x', label: '沿长度（x）' },
-                        { value: 'y', label: '沿宽度（y）' },
-                      ]}
-                      disabled={!editable}
-                      ariaLabel="方向"
-                      className="h-8 text-wb-body"
-                    />
-                  </Field>
-                </Section>
-                <Section title="尺寸与用量">
-                  <div className="grid grid-cols-3 gap-2">
-                    <NumberField
-                      label="长 mm"
-                      value={part.lengthMm}
-                      min={1}
-                      disabled={!editable}
-                      onChange={(value) => onUpdatePart(selectedPartIndex, { lengthMm: value })}
-                    />
-                    <NumberField
-                      label="宽 mm"
-                      value={part.widthMm}
-                      min={1}
-                      disabled={!editable}
-                      onChange={(value) => onUpdatePart(selectedPartIndex, { widthMm: value })}
-                    />
-                    <NumberField
-                      label="厚 mm"
-                      value={part.heightMm}
-                      min={1}
-                      disabled={!editable}
-                      onChange={(value) => onUpdatePart(selectedPartIndex, { heightMm: value })}
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <NumberField
-                      label="数量"
-                      value={part.quantity}
-                      min={1}
-                      disabled={!editable}
-                      onChange={(value) => onUpdatePart(selectedPartIndex, { quantity: value })}
-                    />
-                    <NumberField
-                      label="损耗 %"
-                      value={Math.round(part.wastePct * 100)}
-                      disabled={!editable}
-                      onChange={(value) =>
-                        onUpdatePart(selectedPartIndex, { wastePct: value / 100 })
-                      }
-                    />
-                  </div>
-                </Section>
-                <Section title="费用">
-                  <NumberField
-                    label="加工费（元/件）"
-                    value={part.processCost}
-                    disabled={!editable}
-                    onChange={(value) => onUpdatePart(selectedPartIndex, { processCost: value })}
-                  />
-                  <NumberField
-                    label="单价覆盖（元/m³）"
-                    value={part.priceOverride}
-                    disabled={!editable}
-                    onChange={(value) => onUpdatePart(selectedPartIndex, { priceOverride: value })}
-                  />
-                </Section>
-              </>
-            ) : (
-              <div className="grid place-items-center gap-2 px-4 py-10 text-center text-wb-meta text-muted-foreground">
-                <PackageIcon className="size-6 text-muted-foreground/60" />
-                <div>尚未选择构件</div>
-                <div>在画布中点击构件，或在底部构件表中选择</div>
+            <PartTable
+              components={unit.parts}
+              sources={partSources}
+              materials={materials}
+              selectedIndex={selectedPartIndex}
+              disabled={!editable}
+              containerClassName="rounded-md border border-border"
+              onChange={onUpdatePart}
+              onSelect={onSelectPart}
+              onMove={onPartMove}
+            />
+            <div className="mt-4 border-t border-border pt-3">
+              <div className="mb-2 flex items-baseline justify-between gap-2">
+                <b className="text-wb-body font-semibold">选中构件</b>
+                <span className="text-wb-meta text-muted-foreground">
+                  {part ? `${PALLET_ROLE_LABELS[part.role] ?? part.name} × ${part.quantity}` : '未选择'}
+                </span>
               </div>
-            )}
+              {part ? (
+                <>
+                  <Section title="基本">
+                    <Field label="构件类型">
+                      <Select
+                        value={part.role}
+                        onChange={(value) =>
+                          onUpdatePart(selectedPartIndex, { role: value as PalletComponentRole })
+                        }
+                        options={roleOptions}
+                        disabled={!editable}
+                        ariaLabel="构件类型"
+                        className="h-8 text-wb-body"
+                      />
+                    </Field>
+                    <Field label="名称">
+                      <Input
+                        value={part.name}
+                        onChange={(event) =>
+                          onUpdatePart(selectedPartIndex, { name: event.target.value })
+                        }
+                        disabled={!editable}
+                        maxLength={50}
+                        className="h-8 text-wb-body"
+                      />
+                    </Field>
+                    <Field label="材料">
+                      <Select
+                        value={part.materialCode}
+                        onChange={(value) =>
+                          onUpdatePart(selectedPartIndex, { materialCode: value })
+                        }
+                        options={materialOptions}
+                        disabled={!editable}
+                        ariaLabel="材料"
+                        className="h-8 text-wb-body"
+                      />
+                    </Field>
+                    <Field label="方向">
+                      <Select
+                        value={part.orientation}
+                        onChange={(value) =>
+                          onUpdatePart(selectedPartIndex, {
+                            orientation: value === 'y' ? 'y' : 'x',
+                          })
+                        }
+                        options={[
+                          { value: 'x', label: '沿长度（x）' },
+                          { value: 'y', label: '沿宽度（y）' },
+                        ]}
+                        disabled={!editable}
+                        ariaLabel="方向"
+                        className="h-8 text-wb-body"
+                      />
+                    </Field>
+                  </Section>
+                  <Section title="尺寸与用量">
+                    <div className="grid grid-cols-3 gap-2">
+                      <NumberField
+                        label="长 mm"
+                        value={part.lengthMm}
+                        min={1}
+                        disabled={!editable}
+                        onChange={(value) => onUpdatePart(selectedPartIndex, { lengthMm: value })}
+                      />
+                      <NumberField
+                        label="宽 mm"
+                        value={part.widthMm}
+                        min={1}
+                        disabled={!editable}
+                        onChange={(value) => onUpdatePart(selectedPartIndex, { widthMm: value })}
+                      />
+                      <NumberField
+                        label="厚 mm"
+                        value={part.heightMm}
+                        min={1}
+                        disabled={!editable}
+                        onChange={(value) => onUpdatePart(selectedPartIndex, { heightMm: value })}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <NumberField
+                        label="数量"
+                        value={part.quantity}
+                        min={1}
+                        disabled={!editable}
+                        onChange={(value) => onUpdatePart(selectedPartIndex, { quantity: value })}
+                      />
+                      <NumberField
+                        label="损耗 %"
+                        value={Math.round(part.wastePct * 100)}
+                        disabled={!editable}
+                        onChange={(value) =>
+                          onUpdatePart(selectedPartIndex, { wastePct: value / 100 })
+                        }
+                      />
+                    </div>
+                  </Section>
+                  <Section title="费用">
+                    <NumberField
+                      label="加工费（元/件）"
+                      value={part.processCost}
+                      disabled={!editable}
+                      onChange={(value) =>
+                        onUpdatePart(selectedPartIndex, { processCost: value })
+                      }
+                    />
+                    <NumberField
+                      label="单价覆盖（元/m³）"
+                      value={part.priceOverride}
+                      disabled={!editable}
+                      onChange={(value) =>
+                        onUpdatePart(selectedPartIndex, { priceOverride: value })
+                      }
+                    />
+                  </Section>
+                </>
+              ) : (
+                <div className="grid place-items-center gap-2 px-4 py-8 text-center text-wb-meta text-muted-foreground">
+                  <PackageIcon className="size-6 text-muted-foreground/60" />
+                  <div>尚未选择构件</div>
+                  <div>在画布中点击构件，或在上方构件表中选择</div>
+                </div>
+              )}
+            </div>
           </>
+        ) : null}
+
+        {tab === 'bom' ? (
+          <>
+            <div className="mb-2 flex items-baseline justify-between gap-2">
+              <b className="text-wb-body font-semibold">料单</b>
+              <span className="text-wb-meta text-muted-foreground">{bom.items.length} 项</span>
+            </div>
+            <DetailHint>按构件汇总体积、重量与材料费。</DetailHint>
+            <div className="mb-3">
+              <TotalsList bom={bom} />
+            </div>
+            <BomSummary
+              bom={bom}
+              issues={[]}
+              showIssues={false}
+              showMetrics={false}
+              dense
+            />
+          </>
+        ) : null}
+
+        {tab === 'cutting' ? (
+          <CuttingView
+            plan={cuttingPlan}
+            settings={cuttingSettings}
+            editable={editable}
+            onChange={(cutting) => onUpdateUnit({ cutting })}
+          />
         ) : null}
 
         {tab === 'validation' ? (
@@ -496,12 +662,7 @@ export function Inspector({
                   <ConclusionIcon className="size-4" />
                   {PACKAGING_CONCLUSION_LABELS[conclusion.level]}
                 </span>
-                <span
-                  className={cn(
-                    'text-wb-meta tabular-nums',
-                    conclusionTone.text,
-                  )}
-                >
+                <span className={cn('text-wb-meta tabular-nums', conclusionTone.text)}>
                   {conclusion.areaLoadKgM2 === null
                     ? '未评估'
                     : `${conclusion.areaLoadKgM2.toFixed(1)} kg/m²`}
@@ -565,57 +726,6 @@ export function Inspector({
                 ))}
               </div>
             )}
-          </>
-        ) : null}
-
-        {tab === 'revisions' ? (
-          <>
-            <div className="mb-2 flex items-baseline justify-between gap-2">
-              <b className="text-wb-body font-semibold">版本</b>
-              <span className="text-wb-meta text-muted-foreground">
-                {revisions.length} 个版本
-              </span>
-            </div>
-            {revisionsLoading ? (
-              <p className="py-3 text-wb-meta text-muted-foreground">正在加载版本…</p>
-            ) : revisions.length === 0 ? (
-              <div className="grid place-items-center gap-2 px-4 py-10 text-center text-wb-meta text-muted-foreground">
-                <HistoryIcon className="size-6 text-muted-foreground/60" />
-                <div>尚未发布版本</div>
-                <div>发布后生成不可变快照</div>
-              </div>
-            ) : (
-              <div className="border-t border-border">
-                {revisions.map((revision) => (
-                  <div
-                    key={revision.revisionNo}
-                    className="flex items-center gap-2 border-b border-border/60 py-2.5 text-wb-meta"
-                  >
-                    <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-wb-meta text-primary">
-                      R{String(revision.revisionNo).padStart(2, '0')}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-muted-foreground">
-                        {new Date(revision.issuedAt).toLocaleString('zh-CN')}
-                      </div>
-                      <div className="mt-0.5 text-wb-meta tabular-nums">
-                        材料 ¥{revision.materialCost} · {revision.totalWeightKg} kg
-                      </div>
-                    </div>
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      onClick={() => onOpenRevision(revision.revisionNo)}
-                    >
-                      查看
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-            <p className="mt-3 text-wb-meta text-muted-foreground">
-              发布入口在顶栏中；未保存时不可发布。
-            </p>
           </>
         ) : null}
       </div>

@@ -3,9 +3,11 @@
 import * as React from 'react';
 import {
   BoxesIcon,
+  FileSpreadsheetIcon,
   FileTextIcon,
-  HistoryIcon,
+  ScissorsIcon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -19,9 +21,11 @@ interface ToolRailProps {
 
 const TOOLS: Array<{ value: InspectorTab; label: string; icon: LucideIcon }> = [
   { value: 'project', label: '方案', icon: FileTextIcon },
+  { value: 'params', label: '参数', icon: SlidersHorizontalIcon },
   { value: 'part', label: '构件', icon: BoxesIcon },
+  { value: 'bom', label: '料单', icon: FileSpreadsheetIcon },
+  { value: 'cutting', label: '开料', icon: ScissorsIcon },
   { value: 'validation', label: '校验', icon: ShieldCheckIcon },
-  { value: 'revisions', label: '版本', icon: HistoryIcon },
 ];
 
 // 右侧关闭态工具条（design/包装设计.md §9.2）：绝对定位在画布内容内的竖向图标卡

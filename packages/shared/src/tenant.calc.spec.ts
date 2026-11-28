@@ -13,15 +13,12 @@ describe('resolveEffectiveFeatures', () => {
     expect(resolveEffectiveFeatures([])).toEqual([...BASE_FEATURES]);
   });
 
-  it('并入套餐功能并保持稳定顺序', () => {
-    expect(resolveEffectiveFeatures(['finance', 'order'])).toEqual([
-      ...BASE_FEATURES,
-      'order',
-      'finance',
-    ]);
+  // 可售功能清单已清空（ADR-017）：业务模块由租户扩展启用，功能只保留基础功能。
+  it('套餐里的业务功能标识被忽略', () => {
+    expect(resolveEffectiveFeatures(['finance', 'order'])).toEqual([...BASE_FEATURES]);
   });
 
-  it('租户加购与关闭只影响可售功能', () => {
+  it('租户覆盖只作用于可售功能（当前为空，全部忽略）', () => {
     const effective = resolveEffectiveFeatures(
       ['order', 'finance'],
       [
@@ -29,7 +26,7 @@ describe('resolveEffectiveFeatures', () => {
         { featureCode: 'finance', enabled: false },
       ],
     );
-    expect(effective).toEqual([...BASE_FEATURES, 'order', 'production']);
+    expect(effective).toEqual([...BASE_FEATURES]);
   });
 
   it('基础功能不能被覆盖关闭', () => {
@@ -45,12 +42,12 @@ describe('resolveEffectiveFeatures', () => {
       ['unknown', 'order'],
       [{ featureCode: 'also-unknown', enabled: true }],
     );
-    expect(effective).toEqual([...BASE_FEATURES, 'order']);
+    expect(effective).toEqual([...BASE_FEATURES]);
   });
 });
 
 describe('normalizeOverrides', () => {
-  it('丢弃与套餐默认值一致的覆盖项', () => {
+  it('可售清单为空：业务功能覆盖项全部丢弃', () => {
     expect(
       normalizeOverrides(
         ['order', 'finance'],
@@ -60,10 +57,10 @@ describe('normalizeOverrides', () => {
           { featureCode: 'production', enabled: false },
         ],
       ),
-    ).toEqual([{ featureCode: 'finance', enabled: false }]);
+    ).toEqual([]);
   });
 
-  it('同一功能多次覆盖以最后一次为准', () => {
+  it('同一功能多次覆盖仍按可售清单过滤（当前为空）', () => {
     expect(
       normalizeOverrides(
         [],
@@ -96,10 +93,10 @@ describe('isOverQuota', () => {
 });
 
 describe('diffFeatures', () => {
-  it('输出新增与移除的功能', () => {
+  it('可售清单为空：业务功能差异不进入结果', () => {
     expect(diffFeatures([...BASE_FEATURES, 'order'], [...BASE_FEATURES, 'finance'])).toEqual({
-      added: ['finance'],
-      removed: ['order'],
+      added: [],
+      removed: [],
     });
   });
 });

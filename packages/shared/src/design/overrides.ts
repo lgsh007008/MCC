@@ -27,6 +27,35 @@ export interface PartSourceInfo {
   reason: PartSourceReason;
 }
 
+export const PART_OVERRIDE_FIELD_LABELS: Record<PartOverrideField, string> = {
+  role: '类型',
+  name: '名称',
+  materialCode: '材料',
+  orientation: '方向',
+  lengthMm: '长度',
+  widthMm: '宽度',
+  heightMm: '厚度',
+  quantity: '数量',
+  wastePct: '损耗',
+  processCost: '加工费',
+  priceOverride: '单价',
+};
+
+/** BOM / CSV 使用的来源与覆盖依据文案，与构件表同源。 */
+export function describePartSource(info?: PartSourceInfo): { sourceText: string; basisText: string } {
+  if (!info) return { sourceText: '—', basisText: '—' };
+  if (info.source === 'auto') return { sourceText: '自动', basisText: '由参数派生' };
+  if (info.reason === 'config') return { sourceText: '手动', basisText: '手动铺板配置' };
+  if (info.reason === 'unmatched') return { sourceText: '手动', basisText: '无匹配派生行' };
+  return {
+    sourceText: '手动',
+    basisText:
+      info.changedFields.length > 0
+        ? `覆盖：${info.changedFields.map((field) => PART_OVERRIDE_FIELD_LABELS[field]).join('、')}`
+        : '手动覆盖',
+  };
+}
+
 const COMPARE_FIELDS: PartOverrideField[] = [
   'role',
   'name',

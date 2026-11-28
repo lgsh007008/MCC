@@ -1,4 +1,4 @@
-﻿import { expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 // 多标签页（product/平台布局.md「多标签页」；design/平台布局.md §1.6）：
 // 打开页面生成标签、同路径去重、关闭当前跳左邻、刷新会话内保留、退出登录清空。
@@ -39,14 +39,14 @@ test('多标签页：生成 / 切换 / 关闭 / 刷新保留 / 登出清空', as
   await page.getByRole('link', { name: '销售单', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/sale-orders$/);
   await expect(tablist.getByRole('tab', { name: '销售单', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(tablist.getByRole('tab')).toHaveCount(2);
+  await expect(tablist.getByRole('tab')).toHaveCount(3);
 
   // 重复进入同一路径只激活，不新增
   await page.getByRole('tab', { name: '包装设计', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/packaging-design$/);
   await page.getByRole('tab', { name: '销售单', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/sale-orders$/);
-  await expect(tablist.getByRole('tab')).toHaveCount(2);
+  await expect(tablist.getByRole('tab')).toHaveCount(3);
 
   // 新建页生成独立标签（标题 = 菜单名 + 页面标识）
   await page.getByRole('link', { name: '新建', exact: true }).click();
@@ -54,7 +54,7 @@ test('多标签页：生成 / 切换 / 关闭 / 刷新保留 / 登出清空', as
   await expect(
     tablist.getByRole('tab', { name: '销售单 / 新建', exact: true }),
   ).toHaveAttribute('aria-selected', 'true');
-  await expect(tablist.getByRole('tab')).toHaveCount(3);
+  await expect(tablist.getByRole('tab')).toHaveCount(4);
 
   // 切回列表标签
   await tablist.getByRole('tab', { name: '销售单', exact: true }).click();
@@ -63,18 +63,18 @@ test('多标签页：生成 / 切换 / 关闭 / 刷新保留 / 登出清空', as
   // 关闭当前标签（销售单）→ 跳右邻（新建）
   await page.getByRole('button', { name: '关闭 销售单', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/sale-orders\/new$/);
-  await expect(tablist.getByRole('tab')).toHaveCount(2);
+  await expect(tablist.getByRole('tab')).toHaveCount(3);
 
   // 关闭最右标签（销售单 / 新建）→ 跳左邻（包装设计）
   await page.getByRole('button', { name: '关闭 销售单 / 新建', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/packaging-design$/);
-  await expect(tablist.getByRole('tab')).toHaveCount(1);
+  await expect(tablist.getByRole('tab')).toHaveCount(2);
 
   // 刷新后标签在会话内保留
   await page.getByRole('link', { name: '销售单', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/sale-orders$/);
   await page.reload();
-  await expect(tablist.getByRole('tab')).toHaveCount(2);
+  await expect(tablist.getByRole('tab')).toHaveCount(3);
   await expect(tablist.getByRole('tab', { name: '销售单', exact: true })).toHaveAttribute(
     'aria-selected',
     'true',
@@ -82,11 +82,11 @@ test('多标签页：生成 / 切换 / 关闭 / 刷新保留 / 登出清空', as
 
   // 多标签 + 窄视口：溢出只能发生在标签栏内部，不得出现页面级横向滚动
   await page.goto('/admin/customers');
-  await expect(tablist.getByRole('tab')).toHaveCount(3);
-  await page.goto('/admin/customers/new');
   await expect(tablist.getByRole('tab')).toHaveCount(4);
-  await page.goto('/admin/sale-orders/new');
+  await page.goto('/admin/customers/new');
   await expect(tablist.getByRole('tab')).toHaveCount(5);
+  await page.goto('/admin/sale-orders/new');
+  await expect(tablist.getByRole('tab')).toHaveCount(6);
   await page.setViewportSize({ width: 420, height: 900 });
   await expect.poll(() => tablist.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   // 溢出时出现左右切换按钮：左侧到边界禁用，点击右移后标签栏自身滚动

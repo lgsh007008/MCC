@@ -23,7 +23,7 @@ import { TenantService } from '../src/modules/tenant/tenant.service.js';
 import { scopedClient, TEST_TENANT_ID, testPhone, testRoleId } from './helpers.js';
 
 // 包装设计接口关键路径（契约/集成层，技术方案 §10）：
-// 守卫 401 / 新建（PD 编号、合计重算）/ 列表 / 详情 / 更新 / 复制 / 发布 / 版本 / 软删除。
+// 守卫 401 / 新建（PD 编号、合计重算）/ 列表 / 详情 / 更新 / 复制 / 打印与导出审计 / 软删除。
 // 使用一次性测试账号与方案名前缀，测试结束清理。
 
 const projectName = `it-packaging-${Date.now()}`;
@@ -378,17 +378,23 @@ describe('包装设计接口（契约/集成）', () => {
     await db.user.deleteMany({ where: { username: workerName } });
   });
 
-  it('功能关闭：包装设计接口返回 FEATURE_DISABLED', async () => {
+  it('扩展停用：包装设计接口返回 FEATURE_DISABLED', async () => {
     const tenantService = app.get(TenantService);
-    await tenantService.setFeatures(TEST_TENANT_ID, {
-      overrides: [{ featureCode: 'packaging_design', enabled: false }],
+    const extension = await prisma.client.tenantFeatureDefinition.findFirst({
+      where: { tenantId: TEST_TENANT_ID, moduleKey: 'packaging', status: 'ACTIVE' },
     });
+    expect(extension).not.toBeNull();
     try {
+      await tenantService.setExtensionStatus(TEST_TENANT_ID, extension!.id, {
+        status: 'disabled',
+      });
       const res = await auth(http().get(`/${API_PREFIX}/packaging/projects`));
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('FEATURE_DISABLED');
     } finally {
-      await tenantService.setFeatures(TEST_TENANT_ID, { overrides: [] });
+      await tenantService.setExtensionStatus(TEST_TENANT_ID, extension!.id, {
+        status: 'active',
+      });
     }
   });
 
@@ -572,6 +578,12 @@ describe('包装设计接口（契约/集成）', () => {
     expect(
       res.body.units[0].parts.find((item: { role: string }) => item.role === 'topDeck').quantity,
     ).toBe(6);
+
+    // 保存后可继续编辑并再次保存，不产生锁定
+    const again = await auth(http().put(`/${API_PREFIX}/packaging/projects/${projectId}`)).send(
+      body(),
+    );
+    expect(again.status).toBe(200);
   });
 
   it('复制：生成新编号', async () => {
@@ -582,50 +594,13 @@ describe('包装设计接口（契约/集成）', () => {
     await db.packagingProject.deleteMany({ where: { id: res.body.id } });
   });
 
-  it('发布：生成不可变版本，之后更新被拒绝', async () => {
-    const issued = await auth(http().post(`/${API_PREFIX}/packaging/projects/${projectId}/issue`));
-    expect(issued.status).toBe(201);
-    expect(issued.body.revisionNo).toBe(1);
-
-    const revisions = await auth(
-      http().get(`/${API_PREFIX}/packaging/projects/${projectId}/revisions`),
-    );
-    expect(revisions.status).toBe(200);
-    expect(revisions.body.total).toBe(1);
-
-    // 已发布方案复制结果一律为草稿
-    const duplicated = await auth(
-      http().post(`/${API_PREFIX}/packaging/projects/${projectId}/duplicate`),
-    );
-    expect(duplicated.status).toBe(201);
-    expect(duplicated.body.status).toBe('DRAFT');
-    await db.packagingProject.deleteMany({ where: { id: duplicated.body.id } });
-
-    const attempt = await auth(http().put(`/${API_PREFIX}/packaging/projects/${projectId}`)).send(
-      body(),
-    );
-    expect(attempt.status).toBe(409);
-  });
-
-  it('新建下一版本：状态回到草稿，历史快照保留', async () => {
-    const res = await auth(
-      http().post(`/${API_PREFIX}/packaging/projects/${projectId}/next-revision`),
-    );
-    expect(res.status).toBe(201);
-    expect(res.body.status).toBe('DRAFT');
-    const revisions = await auth(
-      http().get(`/${API_PREFIX}/packaging/projects/${projectId}/revisions`),
-    );
-    expect(revisions.body.total).toBe(1);
-  });
-
   it('打印报告：记录审计与方案编号', async () => {
     const detail = await auth(http().get(`/${API_PREFIX}/packaging/projects/${projectId}`));
     const projectCode = detail.body.code as string;
 
     const res = await auth(
       http().post(`/${API_PREFIX}/packaging/projects/${projectId}/print-events`),
-    ).send({ revisionNo: 1 });
+    );
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ id: projectId, code: projectCode });
 
@@ -638,15 +613,13 @@ describe('包装设计接口（契约/集成）', () => {
     });
     expect(row.objectCode).toBe(projectCode);
     expect(row.actionLabel).toBe('打印包装方案报告');
-    expect(row.payload).toMatchObject({ revisionNo: 1 });
   });
 
-  it('导出：记录审计、格式与版本', async () => {
+  it('导出：记录审计与格式', async () => {
     const res = await auth(
       http().post(`/${API_PREFIX}/packaging/projects/${projectId}/export-events`),
     ).send({
       format: 'dxf',
-      revisionNo: 1,
       unitCode: 'PD-00001-U01',
       secret: 'audit-secret',
     });
@@ -662,7 +635,6 @@ describe('包装设计接口（契约/集成）', () => {
     expect(row.actionLabel).toBe('导出包装方案');
     expect(row.payload).toMatchObject({
       format: 'dxf',
-      revisionNo: 1,
       unitCode: 'PD-00001-U01',
     });
     expect(JSON.stringify(row.payload)).not.toContain('audit-secret');

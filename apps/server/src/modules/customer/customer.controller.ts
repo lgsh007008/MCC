@@ -25,7 +25,7 @@ import {
 } from '@mcc/shared';
 import { AuditAction } from '../../common/decorators/audit-action.decorator.js';
 import { CurrentUser, type AuthUser } from '../../common/decorators/current-user.decorator.js';
-import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
+import { RequireModule } from '../../common/decorators/require-module.decorator.js';
 import { RequireScopes } from '../../common/decorators/require-scopes.decorator.js';
 import { withIdempotency } from '../../common/idempotency.js';
 import { RedisService } from '../../common/redis.service.js';
@@ -46,7 +46,7 @@ import { CustomerService } from './customer.service.js';
 // 接口清单与路径（design/customer.md §5）；契约由装饰器代码生成（ADR-006）。
 @ApiTags('customers')
 @Controller('customers')
-@RequireFeature('customer')
+@RequireModule('customer')
 export class CustomerController {
   constructor(
     private readonly customerService: CustomerService,

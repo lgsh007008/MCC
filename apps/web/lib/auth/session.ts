@@ -1,9 +1,11 @@
+import { useSyncExternalStore } from 'react';
 import {
   isFeatureCode,
   normalizeScopes,
   type FeatureCode,
   type RoleSummary,
   type Scope,
+  type TenantExtensionSummary,
 } from '@mcc/shared';
 
 // 访问令牌的网页端存储（design/账号与权限.md §4、§7）：
@@ -12,12 +14,40 @@ import {
 // 有效功能与权限随登录 / 刷新响应下发，用于菜单 feature ∩ permissions 裁剪；不在 JWT 中冗余。
 let accessToken: string | null = null;
 let features: FeatureCode[] | null = null;
+let extensions: TenantExtensionSummary[] | null = null;
 let permissions: Scope[] | null = null;
 let role: RoleSummary | null = null;
 let mustChangePassword = false;
 
+// 会话变更订阅（design/平台布局.md §1.3）：菜单与标签标题依赖登录 / 刷新后下发的权限、
+// 功能与扩展清单；用版本号让壳层之外的组件（如 TabsProvider）也能在会话恢复后重算。
+let sessionVersion = 0;
+const sessionListeners = new Set<() => void>();
+const emitSessionChange = (): void => {
+  sessionVersion += 1;
+  for (const listener of sessionListeners) {
+    listener();
+  }
+};
+
+export function subscribeAuthSession(listener: () => void): () => void {
+  sessionListeners.add(listener);
+  return () => {
+    sessionListeners.delete(listener);
+  };
+}
+
+export function currentSessionVersion(): number {
+  return sessionVersion;
+}
+
+export function useAuthSessionVersion(): number {
+  return useSyncExternalStore(subscribeAuthSession, currentSessionVersion, () => 0);
+}
+
 export interface AuthSessionPayload {
   features?: readonly string[];
+  extensions?: readonly TenantExtensionSummary[];
   permissions?: readonly string[];
   role?: RoleSummary | null;
   mustChangePassword?: boolean;
@@ -49,6 +79,9 @@ export const authSession = {
     if (payload.features) {
       features = toFeatures(payload.features);
     }
+    if (payload.extensions) {
+      extensions = [...payload.extensions];
+    }
     if (payload.permissions) {
       permissions = normalizeScopes(payload.permissions);
     }
@@ -58,9 +91,13 @@ export const authSession = {
     if (payload.mustChangePassword !== undefined) {
       mustChangePassword = payload.mustChangePassword;
     }
+    emitSessionChange();
   },
   features(): FeatureCode[] | null {
     return features;
+  },
+  extensions(): TenantExtensionSummary[] | null {
+    return extensions;
   },
   permissions(): Scope[] | null {
     return permissions;
@@ -74,9 +111,11 @@ export const authSession = {
   clear(): void {
     accessToken = null;
     features = null;
+    extensions = null;
     permissions = null;
     role = null;
     mustChangePassword = false;
+    emitSessionChange();
   },
 };
 
@@ -104,4 +143,9 @@ export function currentPermissions(): Scope[] | null {
 // 当前租户有效功能（design/账号与权限.md §7：菜单按 feature ∩ permissions 裁剪）。
 export function currentFeatures(): FeatureCode[] | null {
   return features;
+}
+
+// 当前租户启用的扩展（design/租户.md §6.5）：菜单按扩展定义追加。
+export function currentExtensions(): TenantExtensionSummary[] | null {
+  return extensions;
 }

@@ -8,6 +8,7 @@ import {
   isReservedRoleCode,
   normalizeScopes,
 } from './auth.permissions';
+import { packageKeySchema } from './tenant.schemas';
 
 // 账号与权限领域的边界校验 schema（design/账号与权限.md §3）：
 // 前后端共用同一份（技术方案 §8.4），服务层以 ZodValidationPipe 落地。
@@ -34,6 +35,8 @@ export const registerSchema = z.object({
   username: z.string().trim().min(1, '请输入姓名').max(64),
   phone: phoneSchema,
   password: z.string().min(8, '密码至少 8 位').max(128),
+  // 可选行业包（design/行业包.md）：注册成功后安装；缺省只开通内核，等平台运营装包。
+  packageKey: packageKeySchema.optional(),
   rememberMe: z.boolean().default(true),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;

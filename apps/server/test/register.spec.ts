@@ -102,6 +102,8 @@ describe('自助注册（契约/集成）', () => {
     expect(res.body.accessToken).toBeTypeOf('string');
     expect(res.body.role.code).toBe('ADMIN');
     expect(res.body.mustChangePassword).toBe(false);
+    // 未选行业包：只开通内核，不登记任何扩展（ADR-017）
+    expect(res.body.extensions).toEqual([]);
     // 注册默认「记住登录」：刷新令牌 Cookie 带 Max-Age
     const cookie = String(res.headers['set-cookie'] ?? '');
     expect(cookie).toContain('mcc_refresh=');
@@ -135,6 +137,55 @@ describe('自助注册（契约/集成）', () => {
       rememberMe: false,
     });
     expect(login.status).toBe(200);
+  });
+
+  it('注册选行业包：公开包列表只下发标识与名称，注册后自动安装并下发扩展', async () => {
+    const packages = await http().get(`/${API_PREFIX}/auth/registration-packages`);
+    expect(packages.status).toBe(200);
+    expect(packages.body.items).toContainEqual({
+      packageKey: 'wood_packaging',
+      name: '木包装全链路包',
+    });
+    // 公开接口只暴露标识与名称
+    for (const item of packages.body.items as Array<Record<string, unknown>>) {
+      expect(Object.keys(item).sort()).toEqual(['name', 'packageKey']);
+    }
+
+    const packageCompanyName = `it-注册包企业-${stamp}`;
+    const res = await register({
+      companyName: packageCompanyName,
+      phone: testPhone(`register-${stamp}-pkg`),
+      packageKey: 'wood_packaging',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.extensions).toEqual([
+      expect.objectContaining({ moduleKey: 'packaging', status: 'active', name: '包装设计' }),
+    ]);
+
+    const tenant = await prisma.client.tenant.findFirst({
+      where: { name: packageCompanyName },
+    });
+    expect(tenant).not.toBeNull();
+    tenantIds.push(tenant!.id);
+    const definitions = await prisma.client.tenantFeatureDefinition.findMany({
+      where: { tenantId: tenant!.id },
+    });
+    expect(definitions.map((item) => item.moduleKey)).toEqual(['packaging']);
+  });
+
+  it('注册时行业包不可用不阻断注册（尽力安装，扩展为空）', async () => {
+    const failCompanyName = `it-注册包失败-${stamp}`;
+    const res = await register({
+      companyName: failCompanyName,
+      phone: testPhone(`register-${stamp}-pkgfail`),
+      packageKey: 'unknown_package',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.extensions).toEqual([]);
+
+    const tenant = await prisma.client.tenant.findFirst({ where: { name: failCompanyName } });
+    expect(tenant).not.toBeNull();
+    tenantIds.push(tenant!.id);
   });
 
   it('手机号已注册返回 409 且不暴露所属租户', async () => {

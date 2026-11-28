@@ -20,14 +20,25 @@ import {
 } from '@nestjs/swagger';
 import {
   tenantCreateSchema,
+  tenantExtensionCreateSchema,
+  tenantExtensionStatusInputSchema,
+  tenantExtensionUpdateSchema,
   tenantFeaturesInputSchema,
   tenantListQuerySchema,
+  tenantNavSettingsInputSchema,
+  tenantPackageInstallSchema,
   tenantPlanInputSchema,
   tenantStatusInputSchema,
   tenantUpdateSchema,
   type TenantCreateInput,
+  type TenantExtensionCreateInput,
+  type TenantExtensionStatusInput,
+  type TenantExtensionSummary,
+  type TenantExtensionUpdateInput,
   type TenantFeaturesInput,
   type TenantListQuery,
+  type TenantNavSettingsInput,
+  type TenantPackageInstallInput,
   type TenantPlanInput,
   type TenantStatusInput,
   type TenantUpdateInput,
@@ -51,6 +62,20 @@ import {
   TenantStatusBodyDto,
   TenantUpdateBodyDto,
 } from './dto/tenant.dto.js';
+import {
+  TenantExtensionCreateBodyDto,
+  TenantExtensionDto,
+  TenantExtensionListDto,
+  TenantExtensionModuleListDto,
+  TenantExtensionStatusBodyDto,
+  TenantExtensionUpdateBodyDto,
+  TenantNavSettingsBodyDto,
+  TenantNavSettingsDto,
+} from './dto/extension.dto.js';
+import {
+  TenantPackageInstallBodyDto,
+  TenantPackageInstallResultDto,
+} from './dto/package.dto.js';
 import { TenantService } from './tenant.service.js';
 
 // 租户管理接口（design/租户.md §5）：全部在 /ops 下，要求平台 scope。
@@ -89,6 +114,124 @@ export class TenantController {
   @ApiOkResponse({ type: TenantDetailDto })
   detail(@Param('id') id: string): Promise<TenantDetailDto> {
     return this.tenantService.detail(id);
+  }
+
+  // ── 租户扩展试点（design/租户.md §6.5）────────────────────────────
+  @Get(':tenantId/extensions')
+  @RequirePlatformScopes('platform:tenant:view')
+  @ApiOperation({ summary: '租户扩展列表（含停用 / 归档）' })
+  @ApiOkResponse({ type: TenantExtensionListDto })
+  async extensions(@Param('tenantId') tenantId: string): Promise<TenantExtensionListDto> {
+    return { items: await this.tenantService.listExtensions(tenantId) };
+  }
+
+  @Get(':tenantId/extension-modules')
+  @RequirePlatformScopes('platform:tenant:view')
+  @ApiOperation({ summary: '当前租户可登记的模块（按可用性过滤，供登记弹窗）' })
+  @ApiOkResponse({ type: TenantExtensionModuleListDto })
+  async extensionModules(
+    @Param('tenantId') tenantId: string,
+  ): Promise<TenantExtensionModuleListDto> {
+    return { items: await this.tenantService.listRegisterableModules(tenantId) };
+  }
+
+  @Post(':tenantId/extensions')
+  @RequirePlatformScopes('platform:tenant:manage')
+  @PlatformAuditAction({
+    domain: 'tenant',
+    action: 'create-extension',
+    label: '登记租户扩展',
+    objectType: 'tenant_extension',
+  })
+  @HttpCode(201)
+  @ApiOperation({ summary: '登记租户扩展（模块需在代码注册表中）' })
+  @ApiBody({ type: TenantExtensionCreateBodyDto })
+  @ApiCreatedResponse({ type: TenantExtensionDto })
+  createExtension(
+    @Param('tenantId') tenantId: string,
+    @Body(new ZodValidationPipe(tenantExtensionCreateSchema)) body: TenantExtensionCreateInput,
+  ): Promise<TenantExtensionSummary> {
+    return this.tenantService.createExtension(tenantId, body);
+  }
+
+  @Put(':tenantId/extensions/:extensionId')
+  @RequirePlatformScopes('platform:tenant:manage')
+  @PlatformAuditAction({
+    domain: 'tenant',
+    action: 'update-extension',
+    label: '编辑租户扩展',
+    objectType: 'tenant_extension',
+  })
+  @ApiBody({ type: TenantExtensionUpdateBodyDto })
+  @ApiOkResponse({ type: TenantExtensionDto })
+  updateExtension(
+    @Param('tenantId') tenantId: string,
+    @Param('extensionId') extensionId: string,
+    @Body(new ZodValidationPipe(tenantExtensionUpdateSchema)) body: TenantExtensionUpdateInput,
+  ) {
+    return this.tenantService.updateExtension(tenantId, extensionId, body);
+  }
+
+  @Patch(':tenantId/extensions/:extensionId/status')
+  @RequirePlatformScopes('platform:tenant:manage')
+  @PlatformAuditAction({
+    domain: 'tenant',
+    action: 'extension-status',
+    label: '启停租户扩展',
+    objectType: 'tenant_extension',
+  })
+  @ApiBody({ type: TenantExtensionStatusBodyDto })
+  @ApiOkResponse({ type: TenantExtensionDto })
+  setExtensionStatus(
+    @Param('tenantId') tenantId: string,
+    @Param('extensionId') extensionId: string,
+    @Body(new ZodValidationPipe(tenantExtensionStatusInputSchema)) body: TenantExtensionStatusInput,
+  ) {
+    return this.tenantService.setExtensionStatus(tenantId, extensionId, body);
+  }
+
+  @Get(':tenantId/nav-settings')
+  @RequirePlatformScopes('platform:tenant:view')
+  @ApiOperation({ summary: '租户菜单设置（只含扩展项覆盖）' })
+  @ApiOkResponse({ type: TenantNavSettingsDto })
+  async navSettings(@Param('tenantId') tenantId: string): Promise<TenantNavSettingsDto> {
+    return { items: await this.tenantService.getNavSettings(tenantId) };
+  }
+
+  @Put(':tenantId/nav-settings')
+  @RequirePlatformScopes('platform:tenant:manage')
+  @PlatformAuditAction({
+    domain: 'tenant',
+    action: 'update-nav-settings',
+    label: '配置租户菜单',
+    objectType: 'tenant_nav',
+  })
+  @ApiBody({ type: TenantNavSettingsBodyDto })
+  @ApiOkResponse({ type: TenantNavSettingsDto })
+  putNavSettings(
+    @Param('tenantId') tenantId: string,
+    @Body(new ZodValidationPipe(tenantNavSettingsInputSchema)) body: TenantNavSettingsInput,
+  ): Promise<TenantNavSettingsDto> {
+    return this.tenantService.putNavSettings(tenantId, body).then((items) => ({ items }));
+  }
+
+  @Post(':tenantId/packages')
+  @RequirePlatformScopes('platform:tenant:manage')
+  @PlatformAuditAction({
+    domain: 'package',
+    action: 'install-package',
+    label: '安装行业包',
+    objectType: 'tenant',
+  })
+  @HttpCode(201)
+  @ApiOperation({ summary: '为租户安装行业包：按包内模块登记扩展，已有启用中的同模块跳过' })
+  @ApiBody({ type: TenantPackageInstallBodyDto })
+  @ApiCreatedResponse({ type: TenantPackageInstallResultDto })
+  installPackage(
+    @Param('tenantId') tenantId: string,
+    @Body(new ZodValidationPipe(tenantPackageInstallSchema)) body: TenantPackageInstallInput,
+  ): Promise<TenantPackageInstallResultDto> {
+    return this.tenantService.installPackage(tenantId, body);
   }
 
   @Post()

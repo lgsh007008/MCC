@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   packagingExportEventSchema,
-  packagingPrintEventSchema,
   packagingProjectInputSchema,
 } from './packaging.schemas';
 import { PACKAGING_DEFAULT_TEMPLATES } from './packaging.templates';
@@ -65,15 +64,14 @@ describe('packagingProjectInputSchema', () => {
   });
 });
 
-describe('packagingExportEventSchema / packagingPrintEventSchema', () => {
-  it('接受已登记导出格式与可选版本', () => {
+describe('packagingExportEventSchema', () => {
+  it('接受已登记导出格式与单元图号', () => {
     const parsed = packagingExportEventSchema.parse({
       format: 'dxf',
-      revisionNo: 2,
       unitCode: 'PD-00001-U01',
     });
     expect(parsed.format).toBe('dxf');
-    expect(parsed.revisionNo).toBe(2);
+    expect(parsed.unitCode).toBe('PD-00001-U01');
   });
 
   it('SVG 视图导出必须指定视图，其他格式不得带视图', () => {
@@ -88,12 +86,6 @@ describe('packagingExportEventSchema / packagingPrintEventSchema', () => {
 
   it('拒绝未登记格式', () => {
     expect(packagingExportEventSchema.safeParse({ format: 'pdf' }).success).toBe(false);
-  });
-
-  it('打印事件允许空 body 或版本号', () => {
-    expect(packagingPrintEventSchema.safeParse({}).success).toBe(true);
-    expect(packagingPrintEventSchema.safeParse({ revisionNo: 1 }).success).toBe(true);
-    expect(packagingPrintEventSchema.safeParse({ revisionNo: 0 }).success).toBe(false);
   });
 });
 

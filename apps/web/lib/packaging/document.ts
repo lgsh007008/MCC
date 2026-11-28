@@ -2,6 +2,7 @@ import {
   applyPalletDeckCounts,
   clampPalletDeckCount,
   CRATE_DEFAULT_PARAMS,
+  normalizeCuttingSettings,
   deriveCrateOuter,
   deriveCrateParts,
   deriveDividerOuter,
@@ -22,6 +23,7 @@ import {
   validateFrameStructure,
   validatePalletStructure,
   type ApiSchemas,
+  type CuttingSettings,
   type DunnageArrangement,
   type FramePanelCoverage,
   type PackagingDestination,
@@ -56,6 +58,18 @@ export interface UnitDraft {
   widthMm: number;
   targetLoadKg: number | null;
   loadType: PackagingLoadType;
+  /** 制作数量：只放大 BOM / 报告 / 项目合计，不改单件几何 */
+  productionQuantity?: number;
+  /** 木箱尺寸口径：内尺寸（默认）/ 产品净尺寸 */
+  sizeBasis?: 'inner' | 'product';
+  productLengthMm?: number;
+  productWidthMm?: number;
+  productHeightMm?: number;
+  /** 产品四周间隙 / 底部缓冲 */
+  clearanceMm?: number;
+  bottomBufferMm?: number;
+  /** 开料参数 */
+  cutting?: CuttingSettings;
   entryDirection: PalletEntryDirection;
   innerLengthMm: number;
   innerWidthMm: number;
@@ -115,6 +129,35 @@ export interface PackagingDocument {
   project: ProjectState;
   units: UnitDraft[];
 }
+
+export const productionQuantityOf = (unit: UnitDraft): number =>
+  Math.max(1, Math.round(unit.productionQuantity ?? 1));
+
+export const sizeBasisOf = (unit: UnitDraft): 'inner' | 'product' =>
+  unit.sizeBasis === 'product' ? 'product' : 'inner';
+
+/** 产品净尺寸口径下先推导内尺寸；内尺寸口径直接返回现有值。 */
+export const resolveInnerDimensions = (
+  unit: UnitDraft,
+): { innerLengthMm: number; innerWidthMm: number; innerHeightMm: number } => {
+  if (sizeBasisOf(unit) !== 'product') {
+    return {
+      innerLengthMm: unit.innerLengthMm,
+      innerWidthMm: unit.innerWidthMm,
+      innerHeightMm: unit.innerHeightMm,
+    };
+  }
+  const clearance = Math.max(0, unit.clearanceMm ?? 0);
+  const bottomBuffer = Math.max(0, unit.bottomBufferMm ?? 0);
+  return {
+    innerLengthMm: Math.max(1, Math.round((unit.productLengthMm ?? unit.innerLengthMm) + 2 * clearance)),
+    innerWidthMm: Math.max(1, Math.round((unit.productWidthMm ?? unit.innerWidthMm) + 2 * clearance)),
+    innerHeightMm: Math.max(
+      1,
+      Math.round((unit.productHeightMm ?? unit.innerHeightMm) + clearance + bottomBuffer),
+    ),
+  };
+};
 
 export const defaultProject: ProjectState = {
   name: '',
@@ -189,20 +232,23 @@ export const crateParamsOf = (unit: UnitDraft): {
   runnerWidthMm: number;
   strapWidthMm: number;
   strapDirection: 'horizontal' | 'both';
-} => ({
-  innerLengthMm: unit.innerLengthMm,
-  innerWidthMm: unit.innerWidthMm,
-  innerHeightMm: unit.innerHeightMm,
-  thicknessMm: unit.thicknessMm,
-  bottomThicknessMm: unit.bottomThicknessMm,
-  baseHeightMm: unit.baseHeightMm,
-  frameThicknessMm: unit.frameThicknessMm,
-  steelStrapCount: unit.steelStrapCount,
-  runnerCount: unit.runnerCount,
-  runnerWidthMm: unit.runnerWidthMm,
-  strapWidthMm: unit.strapWidthMm,
-  strapDirection: unit.strapDirection,
-});
+} => {
+  const inner = resolveInnerDimensions(unit);
+  return {
+    innerLengthMm: inner.innerLengthMm,
+    innerWidthMm: inner.innerWidthMm,
+    innerHeightMm: inner.innerHeightMm,
+    thicknessMm: unit.thicknessMm,
+    bottomThicknessMm: unit.bottomThicknessMm,
+    baseHeightMm: unit.baseHeightMm,
+    frameThicknessMm: unit.frameThicknessMm,
+    steelStrapCount: unit.steelStrapCount,
+    runnerCount: unit.runnerCount,
+    runnerWidthMm: unit.runnerWidthMm,
+    strapWidthMm: unit.strapWidthMm,
+    strapDirection: unit.strapDirection,
+  };
+};
 
 const applyCrateParamsToUnit = (
   unit: UnitDraft,
@@ -221,6 +267,12 @@ const applyCrateParamsToUnit = (
       | 'runnerWidthMm'
       | 'strapWidthMm'
       | 'strapDirection'
+      | 'sizeBasis'
+      | 'productLengthMm'
+      | 'productWidthMm'
+      | 'productHeightMm'
+      | 'clearanceMm'
+      | 'bottomBufferMm'
     >
   >,
 ): UnitDraft => {
@@ -254,19 +306,22 @@ export const frameParamsOf = (unit: UnitDraft): {
   panelCoverage: FramePanelCoverage;
   hasLid: boolean;
   steelStrapCount: number;
-} => ({
-  innerLengthMm: unit.innerLengthMm,
-  innerWidthMm: unit.innerWidthMm,
-  innerHeightMm: unit.innerHeightMm,
-  frameThicknessMm: unit.frameThicknessMm,
-  bottomThicknessMm: unit.bottomThicknessMm,
-  baseHeightMm: unit.baseHeightMm,
-  runnerWidthMm: unit.runnerWidthMm,
-  panelThicknessMm: unit.panelThicknessMm,
-  panelCoverage: unit.panelCoverage,
-  hasLid: unit.hasLid,
-  steelStrapCount: unit.steelStrapCount,
-});
+} => {
+  const inner = resolveInnerDimensions(unit);
+  return {
+    innerLengthMm: inner.innerLengthMm,
+    innerWidthMm: inner.innerWidthMm,
+    innerHeightMm: inner.innerHeightMm,
+    frameThicknessMm: unit.frameThicknessMm,
+    bottomThicknessMm: unit.bottomThicknessMm,
+    baseHeightMm: unit.baseHeightMm,
+    runnerWidthMm: unit.runnerWidthMm,
+    panelThicknessMm: unit.panelThicknessMm,
+    panelCoverage: unit.panelCoverage,
+    hasLid: unit.hasLid,
+    steelStrapCount: unit.steelStrapCount,
+  };
+};
 
 const applyFrameParamsToUnit = (
   unit: UnitDraft,
@@ -284,6 +339,12 @@ const applyFrameParamsToUnit = (
       | 'panelCoverage'
       | 'hasLid'
       | 'steelStrapCount'
+      | 'sizeBasis'
+      | 'productLengthMm'
+      | 'productWidthMm'
+      | 'productHeightMm'
+      | 'clearanceMm'
+      | 'bottomBufferMm'
     >
   >,
 ): UnitDraft => {
@@ -872,6 +933,27 @@ export const toUnitDraft = (
     widthMm: unitType === 'PALLET' ? item.widthMm : outer.widthMm,
     targetLoadKg: item.targetLoadKg,
     loadType: item.loadType as PackagingLoadType,
+    productionQuantity: Math.max(1, Math.round(numberOrZero(params.productionQuantity, 1))),
+    sizeBasis: params.sizeBasis === 'product' ? 'product' : 'inner',
+    productLengthMm: numberOr(
+      params.productLengthMm,
+      dividerLike ? dividerParams.innerLengthMm : frameLike ? frameParams.innerLengthMm : crateParams.innerLengthMm,
+    ),
+    productWidthMm: numberOr(
+      params.productWidthMm,
+      dividerLike ? dividerParams.innerWidthMm : frameLike ? frameParams.innerWidthMm : crateParams.innerWidthMm,
+    ),
+    productHeightMm: numberOr(
+      params.productHeightMm,
+      dividerLike ? dividerParams.layerHeightMm : frameLike ? frameParams.innerHeightMm : crateParams.innerHeightMm,
+    ),
+    clearanceMm: numberOrZero(params.clearanceMm, 0),
+    bottomBufferMm: numberOrZero(params.bottomBufferMm, 0),
+    cutting: normalizeCuttingSettings(
+      typeof params.cutting === 'object' && params.cutting !== null
+        ? (params.cutting as Partial<CuttingSettings>)
+        : undefined,
+    ),
     entryDirection: params.entryDirection === '2' ? '2' : '4',
     innerLengthMm: dividerLike
       ? dividerParams.innerLengthMm
@@ -946,8 +1028,7 @@ export const fromProjectDto = (item: PackagingProjectDto): PackagingDocument => 
   units: item.units.length > 0 ? [toUnitDraft(item.units[0]!, 0)] : [createPalletDraft()],
 });
 
-export const isProjectEditable = (canManage: boolean, status: string): boolean =>
-  canManage && status !== 'ISSUED' && status !== 'ARCHIVED';
+export const isProjectEditable = (canManage: boolean): boolean => canManage;
 
 export type UnitIssues = ReturnType<typeof validateUnit>;
 
@@ -1318,6 +1399,8 @@ export const projectPayload = (
       item.unitType === 'PALLET'
         ? {
             entryDirection: item.entryDirection,
+            productionQuantity: productionQuantityOf(item),
+            cutting: normalizeCuttingSettings(item.cutting),
             deck: {
               top: {
                 mode: item.topDeckMode,
@@ -1337,6 +1420,8 @@ export const projectPayload = (
               quantity: item.dunnageQuantity,
               arrangement: item.dunnageArrangement,
               entryDirection: item.entryDirection,
+              productionQuantity: productionQuantityOf(item),
+              cutting: normalizeCuttingSettings(item.cutting),
             }
           : item.unitType === 'DIVIDER'
           ? {
@@ -1348,6 +1433,8 @@ export const projectPayload = (
               lapWidthMm: item.lapWidthMm,
               hingeCount: item.hingeCount,
               entryDirection: item.entryDirection,
+              productionQuantity: productionQuantityOf(item),
+              cutting: normalizeCuttingSettings(item.cutting),
             }
           : item.unitType === 'FRAME'
             ? {
@@ -1363,6 +1450,14 @@ export const projectPayload = (
               hasLid: item.hasLid,
               steelStrapCount: item.steelStrapCount,
               entryDirection: item.entryDirection,
+              productionQuantity: productionQuantityOf(item),
+              cutting: normalizeCuttingSettings(item.cutting),
+              sizeBasis: item.sizeBasis ?? 'inner',
+              productLengthMm: item.productLengthMm,
+              productWidthMm: item.productWidthMm,
+              productHeightMm: item.productHeightMm,
+              clearanceMm: item.clearanceMm ?? 0,
+              bottomBufferMm: item.bottomBufferMm ?? 0,
             }
           : {
               innerLengthMm: item.innerLengthMm,
@@ -1378,6 +1473,14 @@ export const projectPayload = (
               strapWidthMm: item.strapWidthMm,
               strapDirection: item.strapDirection,
               entryDirection: item.entryDirection,
+              productionQuantity: productionQuantityOf(item),
+              cutting: normalizeCuttingSettings(item.cutting),
+              sizeBasis: item.sizeBasis ?? 'inner',
+              productLengthMm: item.productLengthMm,
+              productWidthMm: item.productWidthMm,
+              productHeightMm: item.productHeightMm,
+              clearanceMm: item.clearanceMm ?? 0,
+              bottomBufferMm: item.bottomBufferMm ?? 0,
             },
     parts: item.parts.map((part) => ({
       ...part,

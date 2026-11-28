@@ -2,6 +2,9 @@
 
 > 定位：订单领域的**实现设计**（How）。需求见 `product/order.md`（R-订单-001）。
 > 全局约定见技术方案 §4（模块边界）/ §5（数据模型）/ §6（API 契约），本文件只写本领域落点，不重述约定。
+> 模块标识：`order`（订单，业务变体名，不带租户代号；ADR-017）
+> 适用范围：租户（TN-00001）；扩展注册表可用性 = `{ scope: 'tenant', tenantCode: 'TN-00001' }`（design/租户.md §6.5）
+> 启用方式：租户扩展登记（product/租户.md R-租户-004）；接口 = module + scope 双闸门，无 feature 门
 
 ---
 
@@ -20,6 +23,7 @@ modules/order/
 
 - 计算纯函数（方量、金额、舍入）放 `packages/shared`，服务端落账与 web 实时预览调用同一套函数。
 - `sale_order`、`sale_order_item` 两表归本模块（数据所有权，技术方案 §4.2）。
+- **租户扩展**（`design/租户.md` §6.5）：控制器只声明 `@RequireModule('order')`（无 `@RequireFeature`），由 `ModuleGuard` 校验当前租户是否有启用中的 `order` 扩展；scope（`order:view` / `order:manage`）不变。移动端与打印随模块一并包含，finance / production 的跨域只读仍按技术方案 §4.4 执行。
 
 ## 2. 数据模型概览
 
@@ -85,7 +89,7 @@ modules/order/
 
 - **多端变更清单**：修改销售单的字段、校验、计算或交互时，按序核对——`packages/shared`（schema / 计算纯函数）→ `apps/server`（DTO / service）→ 重建契约（`gen:openapi` / `gen:client`）→ PC 表单 / 列表 / 详情（`components/order/sale-order-form.tsx`、`app/admin/sale-orders/**`）→ 移动端表单 / 列表 / 详情（`components/mobile/sale-order-form.tsx`、`app/m/sale-orders/**`）→ PC 与移动 E2E；移动端不展示编号等差异按 `product/order.md` 移动页口径处理，不可直接照搬 PC。
 - **PC 页面骨架**：新建 / 编辑 / 详情统一用 `components/admin/page-frame.tsx`——标题区与底部操作区固定、中间内容区滚动；表单的 `<form>` 包裹 `PageFrame`，保存按钮 `type="submit"` 放操作区；详情标题含单号 + 客户括注，编辑 / 打印 / 返回列表放操作区；详情明细表 `containerClassName="max-h-[420px] overflow-y-auto"` + 表头 sticky。
-- 列表页（`/admin/sale-orders`）：筛选 / 多选 / 排序 / 分页按列表页模式（组件拼装见 `design/平台布局.md` §1.5）；客户筛选项为下拉（数据源 customer 列表接口，含停用客户，按 `customerId` 下发），列显示 `customerName` 快照；排序参数随请求下发（sortBy / sortOrder），批量删除调 batch-delete；路由与菜单随菜单表（`design/平台布局.md` §1.3 静态配置）登记更新
+- 列表页（`/admin/sale-orders`）：筛选 / 多选 / 排序 / 分页按列表页模式（组件拼装见 `design/平台布局.md` §1.5）；客户筛选项为下拉（数据源 customer 列表接口，含停用客户，按 `customerId` 下发），列显示 `customerName` 快照；排序参数随请求下发（sortBy / sortOrder），批量删除调 batch-delete；菜单入口随租户扩展动态挂载（`design/平台布局.md` §1.3、`product/平台布局.md` R-平台布局-003），不在静态菜单重复登记
 - 表单页：客户为下拉选择（数据源 customer 列表接口，只列启用客户；编辑历史单且其客户已停用或已删除时，用单据自带的 `customerId + customerName` 快照补一个选项并保持选中，不再请求客户档案，否则单据无法保存）；新增结算区 = 结算方式（赊销 / 现结，默认赊销）+ 现结时的收款账户（只列启用账户）与实收金额（默认合计、可改，显示差额）；明细行动态增删（行操作 = 复制 / 删除，图标按钮）；复制为深拷贝当前行（去行 id，追加末尾，达 200 行禁用，新增行滚动到可见）；尺寸列顺序为长度、宽度、高度，均用文本输入 + `inputMode="numeric"`（整数毫米、不显示步进器），根数同样文本输入，计价方式下拉（按方量 / 按根数，最小宽度 `w-24`），单价标签随计价方式切换为「元/m³」或「元/根」；小计金额两种方式下均只读；输入时实时调用 `packages/shared` 计算纯函数显示方量 / 小计 / 合计（与服务端落账同源）；面包屑标识经 `usePageCrumb` 注入壳（新建 =「新建」；编辑 =「单号 / 编辑」，单号链接回详情）
 - 保存前成本提示：`apps/web/lib/timber-cost.ts` 的 `hasNoValidTimberCost()`（库存汇总未设期初或方木单位成本为 0）与 `isMaterialCostPending(orderId)`（材料毛利状态待补）；新建单直接检查，编辑单仅在待补时检查；命中后 `useConfirm` 二次确认（标题「当前无有效方木成本」、确认按钮「仍然保存」），取消中止保存；PC 与移动表单共用，不改后端接口
 - 保存：整单提交（主表 + 明细，明细不含 `productType`），服务端固定写入方木、重算校验后落账并回传；服务端经 customer 公开接口校验客户启用态，客户未变更的更新不校验
@@ -191,6 +195,13 @@ modules/order/
 | 位置 | 类型 | 原本 | 现在 | 原因 |
 | --- | --- | --- | --- | --- |
 | 2 数据模型概览 · 本次迁移 | 删除 | v20261110 破坏性迁移的 8 步执行细节 | 整段删除；迁移文件与 v20261110 changelog 已承载，正文只留指针 | 正文只放当前真相；已执行迁移步骤属历史，避免与当前表结构混淆 |
+
+### v20261127
+
+| 位置 | 类型 | 原本 | 现在 | 原因 |
+| --- | --- | --- | --- | --- |
+| 1 模块结构与职责 / 7 前端实现节 | 修改 | 控制器只按 `@RequireFeature('order')` 启用；菜单随静态菜单表登记 | 控制器保留 feature 闸门并叠加 `@RequireModule('order')`，由 `ModuleGuard` 校验租户扩展；菜单随扩展动态挂载；平台 `order` 功能保留兼容，数据、页面、移动端、打印与 scope 不变 | 落地 TN-00001 订单扩展试点（R-租户-004） |
+| 头部声明 / 1 模块结构与职责 | 新增 / 修改 | 头部无模块标识、适用范围与启用方式声明；正文称「租户扩展试点 + feature 兼容层」，控制器 `@RequireFeature` + `@RequireModule` 双门 | 头部增补三项声明；正文改为控制器只声明 `@RequireModule('order')`（无 `@RequireFeature`），去掉 feature 兼容层表述 | ADR-017 采纳：扩展成为业务模块唯一启用源 |
 
 ---
 

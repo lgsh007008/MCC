@@ -6,7 +6,6 @@ import {
   Headers,
   HttpCode,
   Param,
-  ParseIntPipe,
   ParseUUIDPipe,
   Post,
   Put,
@@ -24,16 +23,14 @@ import {
 import {
   packagingExportEventSchema,
   packagingListQuerySchema,
-  packagingPrintEventSchema,
   packagingProjectInputSchema,
   type PackagingExportEventInput,
   type PackagingListQuery,
-  type PackagingPrintEventInput,
   type PackagingProjectInput,
 } from '@mcc/shared';
 import { AuditAction } from '../../common/decorators/audit-action.decorator.js';
 import { CurrentUser, type AuthUser } from '../../common/decorators/current-user.decorator.js';
-import { RequireFeature } from '../../common/decorators/require-feature.decorator.js';
+import { RequireModule } from '../../common/decorators/require-module.decorator.js';
 import { RequireScopes } from '../../common/decorators/require-scopes.decorator.js';
 import { withIdempotency } from '../../common/idempotency.js';
 import { RedisService } from '../../common/redis.service.js';
@@ -42,13 +39,9 @@ import {
   PackagingExportEventBodyDto,
   PackagingMaterialDto,
   PackagingOutputEventDto,
-  PackagingPrintEventBodyDto,
   PackagingProjectBodyDto,
   PackagingProjectDto,
   PackagingProjectListDto,
-  PackagingRevisionDetailDto,
-  PackagingRevisionDto,
-  PackagingRevisionListDto,
   PackagingTemplateDto,
 } from './dto/packaging.dto.js';
 import { PackagingService } from './packaging.service.js';
@@ -56,7 +49,7 @@ import { PackagingService } from './packaging.service.js';
 // 接口清单与路径见 design/包装设计.md §7；契约由装饰器代码生成（ADR-006）。
 @ApiTags('packaging')
 @Controller('packaging')
-@RequireFeature('packaging_design')
+@RequireModule('packaging')
 export class PackagingController {
   constructor(
     private readonly packagingService: PackagingService,
@@ -65,7 +58,7 @@ export class PackagingController {
 
   @Get('projects')
   @RequireScopes('packaging:view')
-  @ApiOperation({ summary: '包装方案列表：关键字 / 单元类型 / 状态筛选 + 分页' })
+  @ApiOperation({ summary: '包装方案列表：关键字 / 单元类型筛选 + 分页' })
   @ApiQuery({ name: 'keyword', required: false, type: String, description: '方案名称 / 编号 / 客户名称模糊' })
   @ApiQuery({
     name: 'unitType',
@@ -74,7 +67,6 @@ export class PackagingController {
     type: String,
     description: '单元类型',
   })
-  @ApiQuery({ name: 'status', required: false, enum: ['DRAFT', 'ISSUED', 'ARCHIVED'], type: String, description: '状态' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: '页码，默认 1' })
   @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页条数，默认 20（最大 100）' })
   @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'], type: String, description: '更新时间排序，默认 desc' })
@@ -131,29 +123,6 @@ export class PackagingController {
     return this.packagingService.duplicate(id);
   }
 
-  @Post('projects/:id/issue')
-  @RequireScopes('packaging:manage')
-  @AuditAction({ domain: 'packaging', action: 'issue', label: '发布包装方案', objectType: 'packaging-project' })
-  @HttpCode(201)
-  @ApiOperation({ summary: '发布包装方案（生成不可变版本，锁定设计数据）' })
-  @ApiCreatedResponse({ type: PackagingRevisionDto })
-  issue(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: AuthUser,
-  ): Promise<PackagingRevisionDto> {
-    return this.packagingService.issue(id, user.userId);
-  }
-
-  @Post('projects/:id/next-revision')
-  @RequireScopes('packaging:manage')
-  @AuditAction({ domain: 'packaging', action: 'next-revision', label: '新建包装方案下一版本', objectType: 'packaging-project' })
-  @HttpCode(201)
-  @ApiOperation({ summary: '已发布方案新建下一版本（回到草稿，保留历史快照）' })
-  @ApiCreatedResponse({ type: PackagingProjectDto })
-  nextRevision(@Param('id', ParseUUIDPipe) id: string): Promise<PackagingProjectDto> {
-    return this.packagingService.nextRevision(id);
-  }
-
   @Post('projects/:id/print-events')
   @RequireScopes('packaging:view')
   @AuditAction({
@@ -161,16 +130,11 @@ export class PackagingController {
     action: 'print',
     label: '打印包装方案报告',
     objectType: 'packaging-project',
-    payloadKeys: ['revisionNo'],
   })
   @HttpCode(200)
   @ApiOperation({ summary: '记录包装方案报告打印审计（无业务副作用）' })
-  @ApiBody({ type: PackagingPrintEventBodyDto })
   @ApiOkResponse({ type: PackagingOutputEventDto })
-  async recordPrint(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(packagingPrintEventSchema)) _body: PackagingPrintEventInput,
-  ): Promise<PackagingOutputEventDto> {
+  async recordPrint(@Param('id', ParseUUIDPipe) id: string): Promise<PackagingOutputEventDto> {
     const code = await this.packagingService.codeOf(id);
     return { id, code };
   }
@@ -182,7 +146,7 @@ export class PackagingController {
     action: 'export',
     label: '导出包装方案',
     objectType: 'packaging-project',
-    payloadKeys: ['format', 'view', 'revisionNo', 'unitCode'],
+    payloadKeys: ['format', 'view', 'unitCode'],
   })
   @HttpCode(200)
   @ApiOperation({ summary: '记录包装方案导出审计（无业务副作用）' })
@@ -194,25 +158,6 @@ export class PackagingController {
   ): Promise<PackagingOutputEventDto> {
     const code = await this.packagingService.codeOf(id);
     return { id, code };
-  }
-
-  @Get('projects/:id/revisions')
-  @RequireScopes('packaging:view')
-  @ApiOperation({ summary: '包装方案版本列表' })
-  @ApiOkResponse({ type: PackagingRevisionListDto })
-  revisions(@Param('id', ParseUUIDPipe) id: string): Promise<PackagingRevisionListDto> {
-    return this.packagingService.listRevisions(id);
-  }
-
-  @Get('projects/:id/revisions/:revisionNo')
-  @RequireScopes('packaging:view')
-  @ApiOperation({ summary: '包装方案版本快照' })
-  @ApiOkResponse({ type: PackagingRevisionDetailDto })
-  revision(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('revisionNo', ParseIntPipe) revisionNo: number,
-  ): Promise<PackagingRevisionDetailDto> {
-    return this.packagingService.revisionDetail(id, revisionNo);
   }
 
   @Delete('projects/:id')

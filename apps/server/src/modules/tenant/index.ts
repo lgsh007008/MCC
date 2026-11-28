@@ -3,3 +3,4 @@ export { TenantModule } from './tenant.module.js';
 export { TenantService } from './tenant.service.js';
 export type { TenantSummary } from './tenant.service.js';
 export { runWithTenant, DEFAULT_TENANT_ID } from './tenant-context.js';
+export { TenantExtensionDto } from './dto/extension.dto.js';

@@ -1,5 +1,6 @@
-import { Boxes, ClipboardList, FileText, History, type LucideIcon } from 'lucide-react';
+import { Boxes, ClipboardList, Copy, FileText, type LucideIcon } from 'lucide-react';
 import { Reveal } from './reveal';
+import { landingCardInteractive } from './surfaces';
 
 const FEATURES: Array<{
   no: string;
@@ -27,16 +28,16 @@ const FEATURES: Array<{
   },
   {
     no: '04',
-    title: '方案版本',
-    description: '保存、复制、发布与版本管理，修改有迹可循。',
-    icon: History,
+    title: '方案保存与复制',
+    description: '保存当前方案，复制成新方案继续改，修改随时可追溯。',
+    icon: Copy,
   },
 ];
 
 // 能力区（product/落地页.md R-落地页-001 / 004）：只讲当前真实能力，沿用平台浅色基线。
 export function FeatureGrid(): React.ReactElement {
   return (
-    <section id="features" className="scroll-mt-20 border-b border-border bg-muted/30">
+    <section id="features" className="scroll-mt-20 bg-landing-section">
       <div className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8 md:py-24">
         <Reveal>
           <div className="max-w-2xl">
@@ -57,12 +58,12 @@ export function FeatureGrid(): React.ReactElement {
             const Icon = item.icon;
             return (
               <Reveal key={item.no} delay={index * 70}>
-                <div className="h-full rounded-lg border border-border bg-card p-5 transition-colors hover:border-primary/40">
+                <div className={`${landingCardInteractive} h-full p-5`}>
                   <div className="flex items-center justify-between">
                     <span className="grid size-9 place-items-center rounded-md bg-primary/10 text-primary">
                       <Icon className="size-4" aria-hidden="true" />
                     </span>
-                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                    <span className="font-mono text-landing-meta tabular-nums text-muted-foreground">
                       {item.no}
                     </span>
                   </div>

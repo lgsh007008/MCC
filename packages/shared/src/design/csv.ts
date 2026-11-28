@@ -1,4 +1,5 @@
 import type { PalletBom } from './pallet/bom';
+import { MATERIAL_KIND_LABELS } from './pallet/bom';
 import type { PalletComponentInput } from './pallet/schemas';
 
 // CSV 导出（design/包装设计.md §5）：BOM 与开料清单。
@@ -7,6 +8,7 @@ import type { PalletComponentInput } from './pallet/schemas';
 export interface BomCsvUnit {
   unitName: string;
   unitType: string;
+  productionQuantity?: number;
   bom: PalletBom;
 }
 
@@ -26,15 +28,21 @@ const csvLine = (cells: Array<string | number>): string => cells.map(escapeCell)
 const BOM_HEADERS = [
   '单元',
   '单元类型',
+  '制作数量',
   '构件',
   '材料',
   '规格',
   '数量',
+  '净用量',
+  '单位',
+  '材料类型',
   '净体积(m³)',
   '采购体积(m³)',
   '重量(kg)',
   '材料费(元)',
   '加工费(元)',
+  '来源',
+  '依据',
 ];
 
 export function bomToCsv(units: BomCsvUnit[]): string {
@@ -45,23 +53,34 @@ export function bomToCsv(units: BomCsvUnit[]): string {
         csvLine([
           unit.unitName,
           unit.unitType,
+          Math.max(1, Math.round(unit.productionQuantity ?? 1)),
           item.name,
           item.materialName,
           item.spec,
           item.quantity,
+          item.usageNet,
+          item.usageUnit,
+          MATERIAL_KIND_LABELS[item.materialKind],
           item.netVolumeM3.toFixed(5),
           item.grossVolumeM3.toFixed(5),
           item.weightKg.toFixed(1),
           item.materialCost.toFixed(2),
           item.processCost.toFixed(2),
+          item.sourceText,
+          item.basisText,
         ]),
       );
     }
+    const quantity = Math.max(1, Math.round(unit.productionQuantity ?? 1));
     lines.push(
       csvLine([
         unit.unitName,
         unit.unitType,
+        quantity,
         '本单元合计',
+        '',
+        '',
+        '',
         '',
         '',
         '',
@@ -70,24 +89,56 @@ export function bomToCsv(units: BomCsvUnit[]): string {
         unit.bom.weightKg.toFixed(1),
         unit.bom.materialCost.toFixed(2),
         unit.bom.processCost.toFixed(2),
+        '',
+        '',
       ]),
     );
+    if (quantity > 1) {
+      lines.push(
+        csvLine([
+          unit.unitName,
+          unit.unitType,
+          quantity,
+          '制作合计',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          (unit.bom.netVolumeM3 * quantity).toFixed(5),
+          (unit.bom.grossVolumeM3 * quantity).toFixed(5),
+          (unit.bom.weightKg * quantity).toFixed(1),
+          (unit.bom.materialCost * quantity).toFixed(2),
+          (unit.bom.processCost * quantity).toFixed(2),
+          '',
+          '',
+        ]),
+      );
+    }
   }
   const totals = units.reduce(
-    (acc, unit) => ({
-      netVolumeM3: acc.netVolumeM3 + unit.bom.netVolumeM3,
-      grossVolumeM3: acc.grossVolumeM3 + unit.bom.grossVolumeM3,
-      weightKg: acc.weightKg + unit.bom.weightKg,
-      materialCost: acc.materialCost + unit.bom.materialCost,
-      processCost: acc.processCost + unit.bom.processCost,
-    }),
+    (acc, unit) => {
+      const quantity = Math.max(1, Math.round(unit.productionQuantity ?? 1));
+      return {
+        netVolumeM3: acc.netVolumeM3 + unit.bom.netVolumeM3 * quantity,
+        grossVolumeM3: acc.grossVolumeM3 + unit.bom.grossVolumeM3 * quantity,
+        weightKg: acc.weightKg + unit.bom.weightKg * quantity,
+        materialCost: acc.materialCost + unit.bom.materialCost * quantity,
+        processCost: acc.processCost + unit.bom.processCost * quantity,
+      };
+    },
     { netVolumeM3: 0, grossVolumeM3: 0, weightKg: 0, materialCost: 0, processCost: 0 },
   );
   lines.push(
     csvLine([
       '',
       '',
+      '',
       '全部单元合计',
+      '',
+      '',
+      '',
       '',
       '',
       '',
@@ -96,6 +147,8 @@ export function bomToCsv(units: BomCsvUnit[]): string {
       totals.weightKg.toFixed(1),
       totals.materialCost.toFixed(2),
       totals.processCost.toFixed(2),
+      '',
+      '',
     ]),
   );
   return `\uFEFF${lines.join('\r\n')}\r\n`;

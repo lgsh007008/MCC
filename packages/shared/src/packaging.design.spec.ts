@@ -3,6 +3,7 @@ import {
   buildCrateGeometry,
   deriveCrateOuter,
   deriveCrateParts,
+  resolveCrateInner,
   validateCrateStructure,
 } from './design/crate';
 import {
@@ -81,6 +82,28 @@ describe('木箱 G 型派生与几何', () => {
       lengthMm: 1290,
       widthMm: 890,
       heightMm: 1020,
+    });
+  });
+
+  it('产品净尺寸口径先推导内尺寸，再派生外尺寸', () => {
+    const params = {
+      ...crateParams,
+      sizeBasis: 'product' as const,
+      productLengthMm: 1000,
+      productWidthMm: 600,
+      productHeightMm: 700,
+      clearanceMm: 20,
+      bottomBufferMm: 30,
+    };
+    expect(resolveCrateInner(params)).toEqual({
+      innerLengthMm: 1040,
+      innerWidthMm: 640,
+      innerHeightMm: 750,
+    });
+    expect(deriveCrateOuter(params)).toEqual({
+      lengthMm: 1250,
+      widthMm: 850,
+      heightMm: 870,
     });
   });
 

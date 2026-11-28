@@ -31,7 +31,7 @@ export function StickyCta(): React.ReactElement {
     >
       <Link
         href="/register"
-        className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-base font-medium text-primary-foreground"
+        className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-base font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
       >
         免费注册企业
       </Link>

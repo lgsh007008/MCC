@@ -1,40 +1,41 @@
 // 租户领域计算纯函数（design/租户.md §3）：
 // 有效功能 = 基础功能 ∪ 套餐功能 + 租户加购 − 租户关闭；额度判断。
 // 前后端共用；纯函数单测为最高优先级（技术方案 §10）。
+// ADR-017：审计移入内核基础功能（始终可用）；业务模块退出可售清单，由租户扩展唯一启用。
+// 包装设计已迁入租户扩展（`packaging` 模块），可售清单清空；套餐只承载账号额度。
 
-export const BASE_FEATURES = ['account', 'platform', 'tenant'] as const;
-export const SELLABLE_FEATURES = [
-  'order',
-  'customer',
-  'purchase',
-  'supplier',
-  'production',
-  'finance',
-  'audit',
-  'packaging_design',
-] as const;
+export const BASE_FEATURES = ['account', 'platform', 'tenant', 'audit'] as const;
+export const SELLABLE_FEATURES: readonly string[] = [];
 
-export const FEATURE_CODES = [...BASE_FEATURES, ...SELLABLE_FEATURES] as const;
+export const FEATURE_CODES = [...BASE_FEATURES] as const;
 export type FeatureCode = (typeof FEATURE_CODES)[number];
-export type SellableFeatureCode = (typeof SELLABLE_FEATURES)[number];
+// 可售功能清单已清空；保留类型别名以兼容既有签名，取值退化为 string。
+export type SellableFeatureCode = string;
 
 export const FEATURE_LABELS: Record<FeatureCode, string> = {
   account: '账号与权限',
   platform: '平台布局',
   tenant: '租户自身',
-  order: '订单',
-  customer: '客户',
-  purchase: '采购',
-  supplier: '供应商',
-  production: '生产与库存',
-  finance: '财务',
   audit: '审计',
-  packaging_design: '包装设计',
 };
 
 export interface FeatureOverride {
   featureCode: string;
   enabled: boolean;
+}
+
+// 租户扩展（design/租户.md §6.5）：只描述扩展本身，不进入平台 FEATURE_CODES。
+export type TenantExtensionStatus = 'active' | 'disabled' | 'archived';
+
+export interface TenantExtensionSummary {
+  id: string;
+  extensionCode: string;
+  moduleKey: string;
+  name: string;
+  status: TenantExtensionStatus;
+  defaultGroup: string;
+  defaultSort: number;
+  note: string;
 }
 
 export function isFeatureCode(value: unknown): value is FeatureCode {

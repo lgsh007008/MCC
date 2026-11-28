@@ -200,12 +200,6 @@ export class PackagingProjectDto {
   @ApiProperty({ type: String, description: '使用范围' })
   destination!: string;
 
-  @ApiProperty({ type: String, description: '状态：DRAFT / ISSUED / ARCHIVED' })
-  status!: string;
-
-  @ApiProperty({ type: Number, description: '当前版本号' })
-  currentRevision!: number;
-
   @ApiProperty({ type: String, description: '净体积（m³，5 位小数）' })
   totalVolumeM3!: string;
 
@@ -272,9 +266,6 @@ export class PackagingProjectListItemDto {
   @ApiProperty({ type: String, description: '估算重量（kg）' })
   totalWeightKg!: string;
 
-  @ApiProperty({ type: String, description: '状态' })
-  status!: string;
-
   @ApiProperty({ type: String, description: '更新时间（ISO）' })
   updatedAt!: string;
 }
@@ -327,50 +318,6 @@ export class PackagingTemplateDto {
   definition!: Record<string, unknown>;
 }
 
-export class PackagingRevisionDto {
-  @ApiProperty({ type: Number, description: '版本号' })
-  revisionNo!: number;
-
-  @ApiProperty({ type: String, description: '发布时间（ISO）' })
-  issuedAt!: string;
-
-  @ApiProperty({ type: String, description: '发布人' })
-  issuedBy!: string;
-
-  @ApiProperty({ type: String, description: '备注' })
-  note!: string;
-
-  @ApiProperty({ type: String, description: '净体积（m³）' })
-  totalVolumeM3!: string;
-
-  @ApiProperty({ type: String, description: '估算重量（kg）' })
-  totalWeightKg!: string;
-
-  @ApiProperty({ type: String, description: '材料费（元）' })
-  materialCost!: string;
-
-  @ApiProperty({ type: String, description: '加工费（元）' })
-  processingCost!: string;
-}
-
-export class PackagingRevisionListDto {
-  @ApiProperty({ type: Number, description: '总数' })
-  total!: number;
-
-  @ApiProperty({ type: () => [PackagingRevisionDto] })
-  items!: PackagingRevisionDto[];
-}
-
-export class PackagingRevisionDetailDto extends PackagingRevisionDto {
-  @ApiProperty({ type: Object, additionalProperties: true, description: '版本快照' })
-  snapshot!: Record<string, unknown>;
-}
-
-export class PackagingPrintEventBodyDto {
-  @ApiPropertyOptional({ type: Number, nullable: true, description: '打印的版本号；当前版本不传' })
-  revisionNo?: number | null;
-}
-
 export class PackagingExportEventBodyDto {
   @ApiProperty({
     type: String,
@@ -385,9 +332,6 @@ export class PackagingExportEventBodyDto {
     description: 'SVG 视图；仅 format = svg_view 时必填',
   })
   view?: string;
-
-  @ApiPropertyOptional({ type: Number, nullable: true, description: '导出的版本号；当前版本不传' })
-  revisionNo?: number | null;
 
   @ApiPropertyOptional({ type: String, description: '单元图号，如 PD-00001-U01' })
   unitCode?: string;
