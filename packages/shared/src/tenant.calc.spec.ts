@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   BASE_FEATURES,
+  FEATURE_CODES,
+  SELLABLE_FEATURES,
   diffFeatures,
   isOverQuota,
   normalizeOverrides,
@@ -98,5 +100,62 @@ describe('diffFeatures', () => {
       added: [],
       removed: [],
     });
+  });
+});
+
+// 可售清单当前为空（ADR-017），相关分支处于休眠状态；这里临时扩充清单，
+// 覆盖「将来重新引入可售功能」时的计算逻辑，避免覆盖率门槛因休眠代码失败。
+describe('可售功能休眠分支（临时扩充清单）', () => {
+  const featureCodes = FEATURE_CODES as unknown as string[];
+  const sellable = SELLABLE_FEATURES as unknown as string[];
+
+  beforeEach(() => {
+    if (!featureCodes.includes('order')) featureCodes.push('order');
+    if (!sellable.includes('order')) sellable.push('order');
+  });
+
+  afterEach(() => {
+    for (let i = featureCodes.length - 1; i >= 0; i -= 1) {
+      if (!(BASE_FEATURES as readonly string[]).includes(featureCodes[i]!)) {
+        featureCodes.splice(i, 1);
+      }
+    }
+    sellable.length = 0;
+  });
+
+  it('套餐与覆盖项按可售清单生效', () => {
+    expect(resolveEffectiveFeatures(['order']) as string[]).toEqual([...BASE_FEATURES, 'order']);
+    expect(
+      resolveEffectiveFeatures([], [{ featureCode: 'order', enabled: true }]) as string[],
+    ).toEqual([...BASE_FEATURES, 'order']);
+    expect(
+      resolveEffectiveFeatures(['order'], [{ featureCode: 'order', enabled: false }]) as string[],
+    ).toEqual([...BASE_FEATURES]);
+  });
+
+  it('覆盖项只保留与套餐不同的部分', () => {
+    expect(normalizeOverrides([], [{ featureCode: 'order', enabled: true }])).toEqual([
+      { featureCode: 'order', enabled: true },
+    ]);
+    expect(normalizeOverrides(['order'], [{ featureCode: 'order', enabled: true }])).toEqual([]);
+    expect(normalizeOverrides(['order'], [{ featureCode: 'order', enabled: false }])).toEqual([
+      { featureCode: 'order', enabled: false },
+    ]);
+    expect(normalizeOverrides([], [{ featureCode: 'order', enabled: false }])).toEqual([]);
+  });
+
+  it('功能差异能识别新增与移除', () => {
+    expect(
+      diffFeatures([...BASE_FEATURES], [...BASE_FEATURES, 'order']) as {
+        added: string[];
+        removed: string[];
+      },
+    ).toEqual({ added: ['order'], removed: [] });
+    expect(
+      diffFeatures([...BASE_FEATURES, 'order'], [...BASE_FEATURES]) as {
+        added: string[];
+        removed: string[];
+      },
+    ).toEqual({ added: [], removed: ['order'] });
   });
 });
