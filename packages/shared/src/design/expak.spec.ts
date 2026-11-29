@@ -4,13 +4,15 @@ import {
   deriveExpakOuter,
   deriveExpakParts,
   EXPAK_DEFAULT_PARAMS,
+  expakBoxTypeOf,
+  expakDefaultFeatures,
   resolveExpakInner,
   validateExpakStructure,
 } from './expak';
 import type { PalletComponentInput } from './pallet/schemas';
 
-const toComponents = (): PalletComponentInput[] =>
-  deriveExpakParts(EXPAK_DEFAULT_PARAMS).map((part) => ({
+const componentsOf = (params: Parameters<typeof deriveExpakParts>[0]): PalletComponentInput[] =>
+  deriveExpakParts(params).map((part) => ({
     role: part.role as PalletComponentInput['role'],
     name: part.name,
     materialCode: part.materialCode,
@@ -23,6 +25,8 @@ const toComponents = (): PalletComponentInput[] =>
     processCost: part.processCost,
     priceOverride: part.priceOverride,
   }));
+
+const toComponents = (): PalletComponentInput[] => componentsOf(EXPAK_DEFAULT_PARAMS);
 
 describe('ExPak 箱族派生与几何（R-024）', () => {
   it('外尺寸按端板 / 侧板 / 盖板 / 底板派生', () => {
@@ -134,5 +138,151 @@ describe('ExPak 箱族派生与几何（R-024）', () => {
     expect(geometry.H).toBe(930);
     expect(geometry.pieces.filter((piece) => piece.role === 'endDeck')).toHaveLength(2);
     expect(geometry.pieces.find((piece) => piece.role === 'topDeck')?.h).toBe(15);
+  });
+
+  it('模板编码映射箱型，默认增强按箱型区分', () => {
+    expect(expakBoxTypeOf('expak-p')).toBe('p');
+    expect(expakBoxTypeOf('expak-s')).toBe('s');
+    expect(expakBoxTypeOf('expak-ps')).toBe('ps');
+    expect(expakBoxTypeOf('expak-l')).toBe('l');
+    expect(expakBoxTypeOf('expak-unknown')).toBe('p');
+
+    expect(expakDefaultFeatures('p')).toEqual({ tongueGroove: true, foldSteelEdge: true });
+    expect(expakDefaultFeatures('s')).toEqual({ tongueGroove: true, foldSteelEdge: false });
+    expect(expakDefaultFeatures('ps')).toEqual({ tongueGroove: true, foldSteelEdge: true });
+    expect(expakDefaultFeatures('l')).toEqual({ tongueGroove: false, foldSteelEdge: false });
+  });
+
+  it('缺省 / 非法尺寸与板厚回退默认值', () => {
+    expect(resolveExpakInner({ innerLengthMm: 0, innerWidthMm: -1, innerHeightMm: Number.NaN })).toEqual({
+      innerLengthMm: 1200,
+      innerWidthMm: 800,
+      innerHeightMm: 900,
+    });
+    expect(
+      resolveExpakInner({
+        innerLengthMm: 1,
+        innerWidthMm: 1,
+        innerHeightMm: 1,
+        sizeBasis: 'product',
+      }),
+    ).toEqual({ innerLengthMm: 1200, innerWidthMm: 800, innerHeightMm: 900 });
+    expect(deriveExpakOuter({ innerLengthMm: 1200, innerWidthMm: 800, innerHeightMm: 900 })).toEqual({
+      lengthMm: 1224,
+      widthMm: 824,
+      heightMm: 924,
+    });
+  });
+
+  it('纵横钢带拆组、数量上下限与 0 道不配钢带', () => {
+    const both = deriveExpakParts({
+      ...EXPAK_DEFAULT_PARAMS,
+      steelStrapCount: 5,
+      strapDirection: 'both',
+    });
+    expect(
+      both
+        .filter((part) => part.role === 'steelStrap')
+        .map((part) => [part.name, part.quantity]),
+    ).toEqual([
+      ['钢带（横向）', 3],
+      ['钢带（纵向）', 2],
+    ]);
+
+    const clamped = deriveExpakParts({ ...EXPAK_DEFAULT_PARAMS, steelStrapCount: 9 });
+    expect(clamped.find((part) => part.role === 'steelStrap')?.quantity).toBe(6);
+
+    const none = deriveExpakParts({ ...EXPAK_DEFAULT_PARAMS, steelStrapCount: 0 });
+    expect(none.some((part) => part.role === 'steelStrap')).toBe(false);
+  });
+
+  it('校验覆盖空构件、零尺寸、数量与侧端板不足', () => {
+    expect(validateExpakStructure([])).toHaveLength(1);
+
+    const base = toComponents();
+    const unnamed = { ...base[0]!, name: '', lengthMm: 0, quantity: 0 };
+    const issues = validateExpakStructure([unnamed]);
+    expect(issues.some((issue) => issue.message.includes('未命名构件存在零尺寸'))).toBe(true);
+    expect(issues.some((issue) => issue.message.includes('未命名构件数量必须大于 0'))).toBe(true);
+
+    const noBottom = base.filter((part) => part.role !== 'bottomDeck');
+    expect(validateExpakStructure(noBottom).some((issue) => issue.message.includes('缺少底板'))).toBe(
+      true,
+    );
+
+    const decksOnly = base.filter(
+      (part) => part.role === 'topDeck' || part.role === 'bottomDeck',
+    );
+    expect(
+      validateExpakStructure(decksOnly).some((issue) => issue.message.includes('至少需要 4 块')),
+    ).toBe(true);
+  });
+
+  it('几何覆盖纵向钢带、单道钢带与自定义构件兜底', () => {
+    const bothComponents = componentsOf({
+      ...EXPAK_DEFAULT_PARAMS,
+      steelStrapCount: 5,
+      strapDirection: 'both',
+    });
+    bothComponents.push(
+      {
+        role: 'panel',
+        name: '侧板',
+        materialCode: 'plywood',
+        orientation: 'y',
+        lengthMm: 1200,
+        widthMm: 12,
+        heightMm: 900,
+        quantity: 1,
+        wastePct: 0.08,
+        processCost: 0,
+        priceOverride: 0,
+      },
+      {
+        role: 'runner',
+        name: '滑木',
+        materialCode: 'lumber',
+        orientation: 'x',
+        lengthMm: 1200,
+        widthMm: 90,
+        heightMm: 90,
+        quantity: 1,
+        wastePct: 0.05,
+        processCost: 0,
+        priceOverride: 0,
+      },
+    );
+    const geometry = buildExpakGeometry(
+      {
+        outerLengthMm: 1224,
+        outerWidthMm: 824,
+        innerHeightMm: 900,
+        lidThicknessMm: 12,
+        baseThicknessMm: 12,
+        sideThicknessMm: 12,
+        endThicknessMm: 12,
+      },
+      bothComponents,
+    );
+    expect(geometry.pieces.some((piece) => piece.label.includes('钢带（纵向）'))).toBe(true);
+    expect(geometry.pieces.some((piece) => piece.role === 'runner')).toBe(true);
+
+    const singleComponents = componentsOf({
+      ...EXPAK_DEFAULT_PARAMS,
+      steelStrapCount: 1,
+    });
+    const single = buildExpakGeometry(
+      {
+        outerLengthMm: 1224,
+        outerWidthMm: 824,
+        innerHeightMm: 900,
+        lidThicknessMm: 12,
+        baseThicknessMm: 12,
+        sideThicknessMm: 12,
+        endThicknessMm: 12,
+      },
+      singleComponents,
+    );
+    expect(single.pieces.some((piece) => piece.label === '钢带 前竖带')).toBe(true);
   });
 });

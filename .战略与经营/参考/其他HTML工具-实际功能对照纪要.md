@@ -211,7 +211,7 @@
 - 数据：`PackagingUnitType` 增加 `EXPAK`（Prisma 迁移 + OpenAPI / client 重生成）；模板 `expak-p` / `expak-s` / `expak-ps` / `expak-l`；参数含四向板厚与钢带五金字段，钢带复用 `steel-hardware.ts`。
 - 页面：欢迎态 8 张结构卡；左栏「ExPak 箱」4 个模板；P / S / PS 为盖板 / 底板 / 侧板 / 端板，L 为顶板 / 底板 / 侧板 / 端盖；图纸、报告、BOM、开料复用现有管线，钢带箱详图规则同步适用于 ExPak。
 - 增强（2026-11-28）：舌槽 / 折叠钢边落地。`ExpakParams` 增加 `tongueGroove` / `foldSteelEdge`，默认由 `expakDefaultFeatures` 给出（P / S / PS 舌槽、P / PS 折叠钢边）；`calcSteelHardwareBom` 增加 `foldSteel`，开启时追加「铰链（折叠钢带）」4 件并按 0 重量计入（含在钢带内）；`DrawingSteelDetail` 增加两项，钢带详图增加舌槽均布标记、折叠钢边文字与说明；工作台参数页增加两个下拉，报告同样回读。
-- 验证：shared 209 个测试通过（新增 ExPak 7 个用例）；server packaging 21 个通过；packaging e2e 6 个通过；web / server / shared typecheck 与 lint 通过；浏览器实测 ExPak 4 个模板、L 料单顶板 / 底板 / 侧板 / 端盖与五金行均正常；e2e 增补 ExPak-P 舌槽 / 折叠钢边默认值、铰链 BOM 与详图说明断言并通过；`pnpm docs:check` 通过。
+- 验证：shared 219 个测试通过（ExPak 12 个、钢带五金 4 个；包装覆盖率门槛 branches 84.53% 通过）；server packaging 21 个通过；packaging e2e 6 个通过；web / server / shared typecheck 与 lint 通过；浏览器实测 ExPak 4 个模板、L 料单顶板 / 底板 / 侧板 / 端盖与五金行均正常；e2e 增补 ExPak-P 舌槽 / 折叠钢边默认值、铰链 BOM 与详图说明断言并通过；`pnpm docs:check` 通过。
 
 ## 八、待拍板与已关闭（2026-11-28 对账）
 
@@ -254,3 +254,4 @@
 - 2026-11-28：R-024 第一批 ExPak P / S 落地并验证；新增 EXPAK 枚举、模板、页面与服务端分支。
 - 2026-11-28：R-024 第二批 PS / L 箱型落地并验证；ExPak 四种箱型全部完成。
 - 2026-11-28：R-024 舌槽 / 折叠钢边增强落地并验证；新增参数默认值、折叠铰链 BOM 与钢带详图标记。
+- 2026-11-29：提交并发布 v0.3.0，生产健康检查 200；补钢带五金与 ExPak 分支测试，包装覆盖率门槛通过。

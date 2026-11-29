@@ -109,6 +109,40 @@ describe('钢带详图', () => {
     expect(drawingToSvg(detail)).toContain('护角 8 件');
     expect(drawingToDxf(detail)).toContain('PD-00001-U01-01-02');
   });
+
+  it('ExPak 详图表达舌槽与折叠钢边，关闭护角 / 吊铁时说明为无', () => {
+    const expakSheets = buildUnitDrawingSheets({
+      projectCode: 'PD-00002',
+      projectName: 'ExPak 方案',
+      customerName: '测试客户',
+      unitName: 'ExPak-P 套筒箱',
+      unitType: 'EXPAK',
+      drawingNo: 'PD-00002-U01-01',
+      geometry,
+      date: '2026-11-29',
+      steelDetail: {
+        bandWidthMm: 42,
+        bandPitchMm: 150,
+        tongueCount: 99,
+        bandCount: 4,
+        direction: 'horizontal',
+        cornerGuard: false,
+        liftIron: false,
+        tongueGroove: true,
+        foldSteelEdge: true,
+      },
+    });
+    expect(expakSheets).toHaveLength(2);
+    const detail = expakSheets[1]!;
+    const hasText = (value: string): boolean =>
+      detail.entities.some((entity) => entity.kind === 'text' && entity.text.includes(value));
+    expect(hasText('折叠钢边：钢带兼铰链 4 处（45° 切边）')).toBe(true);
+    expect(hasText('舌槽：板边舌头均布')).toBe(true);
+    expect(hasText('舌槽：有（板边舌头均布）')).toBe(true);
+    expect(hasText('折叠钢边：有（4 处铰链）')).toBe(true);
+    expect(hasText('护角：无')).toBe(true);
+    expect(hasText('起吊护铁：无')).toBe(true);
+  });
 });
 
 describe('SVG 与 DXF 渲染器', () => {  it('SVG 使用 mm 图幅并包含图元', () => {
