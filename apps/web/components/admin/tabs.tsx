@@ -14,6 +14,7 @@ import {
 } from '@/lib/auth/session';
 import {
   HOME_PATH,
+  HOME_TITLE,
   clearTabsStorage,
   deriveTabTitle,
   initialTabsState,
@@ -67,7 +68,10 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
     return match?.itemTitle || match?.groupLabel || '';
   }, [pathname, navGroups]);
   const title = useMemo(
-    () => deriveTabTitle(menuTitle, crumbs.map((crumb) => crumb.title), pathname),
+    () =>
+      pathname === HOME_PATH
+        ? HOME_TITLE
+        : deriveTabTitle(menuTitle, crumbs.map((crumb) => crumb.title), pathname),
     [menuTitle, crumbs, pathname],
   );
 

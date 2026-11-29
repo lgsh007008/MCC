@@ -10,6 +10,7 @@ import {
   createCrateDraft,
   createDividerDraft,
   createDunnageDraft,
+  createExpakDraft,
   createFrameDraft,
   createPalletDraft,
   createSkidDraft,
@@ -27,6 +28,7 @@ const SHOWCASE: Array<{ unitType: PackagingUnitType; create: () => UnitDraft }> 
   { unitType: 'DIVIDER', create: createDividerDraft },
   { unitType: 'DUNNAGE', create: createDunnageDraft },
   { unitType: 'STEEL_STRAP', create: createSteelStrapDraft },
+  { unitType: 'EXPAK', create: () => createExpakDraft() },
 ];
 
 interface StartShowcaseProps {
@@ -34,7 +36,7 @@ interface StartShowcaseProps {
 }
 
 // 新建欢迎态（product/包装设计.md R-包装设计-006 · 新建工作台 / design §9.2）：
-// 整屏展示七类结构卡，卡片可点；点击即选中该类型当前模板并进入两列编辑态。
+// 整屏展示八类结构卡，卡片可点；点击即选中该类型当前模板并进入两列编辑态。
 export function StartShowcase({ onSelect }: StartShowcaseProps): React.ReactElement {
   // 客户端挂载后才置 ready，供 E2E 等待 hydration 完成后再点卡片。
   const [ready, setReady] = React.useState(false);

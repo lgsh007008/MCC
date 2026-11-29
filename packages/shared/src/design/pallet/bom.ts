@@ -73,6 +73,17 @@ export interface PalletBomKindSummary {
   items: number;
 }
 
+/** 非几何件（钢带五金等）的 BOM 追加行：按件计量、重量显式给出。 */
+export interface PalletBomExtraInput {
+  name: string;
+  spec: string;
+  quantity: number;
+  weightKg: number;
+  basisText: string;
+  materialCode?: string;
+  materialName?: string;
+}
+
 export interface PalletBom {
   items: PalletBomItem[];
   netVolumeM3: number;
@@ -104,6 +115,7 @@ export function calcPalletBom(
   components: PalletComponentInput[],
   materials: PalletMaterialLike[],
   sources?: PartSourceInfo[],
+  extras?: PalletBomExtraInput[],
 ): PalletBom {
   const fallback: PalletMaterialLike = {
     code: 'unknown',
@@ -144,9 +156,33 @@ export function calcPalletBom(
     };
   });
 
+  const extraItems: PalletBomItem[] = (extras ?? []).map((extra) => {
+    const quantity = Math.max(1, Math.round(extra.quantity));
+    return {
+      componentIndex: -1,
+      name: extra.name,
+      materialCode: extra.materialCode ?? 'steel-strap',
+      materialName: extra.materialName ?? '钢带五金',
+      spec: extra.spec,
+      quantity,
+      materialKind: 'other',
+      usageNet: quantity,
+      usageUnit: '件',
+      netVolumeM3: 0,
+      grossVolumeM3: 0,
+      weightKg: round(extra.weightKg, 1),
+      pricePerM3: 0,
+      materialCost: 0,
+      processCost: 0,
+      sourceText: '派生',
+      basisText: extra.basisText,
+    };
+  });
+  const allItems = [...items, ...extraItems];
+
   const byMaterialKind = (['solid', 'engineered', 'panel', 'other'] as BomMaterialKind[])
     .map((kind) => {
-      const group = items.filter((item) => item.materialKind === kind);
+      const group = allItems.filter((item) => item.materialKind === kind);
       return {
         kind,
         label: MATERIAL_KIND_LABELS[kind],
@@ -160,12 +196,12 @@ export function calcPalletBom(
     .filter((group) => group.items > 0);
 
   return {
-    items,
-    netVolumeM3: round(items.reduce((sum, item) => sum + item.netVolumeM3, 0), 5),
-    grossVolumeM3: round(items.reduce((sum, item) => sum + item.grossVolumeM3, 0), 5),
-    weightKg: round(items.reduce((sum, item) => sum + item.weightKg, 0), 1),
-    materialCost: round(items.reduce((sum, item) => sum + item.materialCost, 0), 2),
-    processCost: round(items.reduce((sum, item) => sum + item.processCost, 0), 2),
+    items: allItems,
+    netVolumeM3: round(allItems.reduce((sum, item) => sum + item.netVolumeM3, 0), 5),
+    grossVolumeM3: round(allItems.reduce((sum, item) => sum + item.grossVolumeM3, 0), 5),
+    weightKg: round(allItems.reduce((sum, item) => sum + item.weightKg, 0), 1),
+    materialCost: round(allItems.reduce((sum, item) => sum + item.materialCost, 0), 2),
+    processCost: round(allItems.reduce((sum, item) => sum + item.processCost, 0), 2),
     byMaterialKind,
   };
 }

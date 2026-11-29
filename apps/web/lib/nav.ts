@@ -197,20 +197,24 @@ export function visibleNavGroups(
   return groups.filter((group) => group.items.length > 0);
 }
 
-/** 登录后的落地路径：可见菜单的第一项；没有任何可见项时返回 null（壳层显示空态）。
- *  ADR-017：落地不再硬编码某个模块，由扩展清单与 scope 共同推导。 */
-export function landingPath(
-  permissions: readonly Scope[] | null,
-  features: readonly FeatureCode[] | null,
+/** 租户配置的默认落地（R-租户-005）：模块标识 → 该模块第一个有权限的菜单。
+ *  模块未启用、被运营隐藏或当前账号无权限时返回 null，由调用方回首页。 */
+export function defaultLandingPath(
+  defaultModuleKey: string | null,
+  permissions: readonly string[] | null,
   extensions: readonly TenantExtensionSummary[] | null,
 ): string | null {
-  for (const group of visibleNavGroups(permissions, features, extensions)) {
-    const first = group.items[0];
-    if (first?.href) {
-      return first.href;
-    }
+  if (!defaultModuleKey) {
+    return null;
   }
-  return null;
+  if (!(extensions ?? []).some((item) => item.moduleKey === defaultModuleKey)) {
+    return null;
+  }
+  const meta = EXTENSION_NAV[defaultModuleKey];
+  const item = meta?.items.find(
+    (entry) => !entry.scope || hasPermission(permissions, entry.scope),
+  );
+  return item?.href ?? null;
 }
 
 /** 路径 → 所需可售功能（前端路由裁剪；服务端 FeatureGuard 仍是最终边界）。

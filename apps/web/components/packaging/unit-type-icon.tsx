@@ -12,7 +12,8 @@ export type UnitTypeKey =
   | 'FRAME'
   | 'DIVIDER'
   | 'DUNNAGE'
-  | 'STEEL_STRAP';
+  | 'STEEL_STRAP'
+  | 'EXPAK';
 
 const SHAPES: Record<UnitTypeKey, React.ReactNode> = {
   PALLET: (
@@ -51,6 +52,12 @@ const SHAPES: Record<UnitTypeKey, React.ReactNode> = {
     <>
       <rect x="3" y="3.5" width="10" height="9" rx="0.5" />
       <path d="M6 1.5v13M10 1.5v13" />
+    </>
+  ),
+  EXPAK: (
+    <>
+      <rect x="2.5" y="4.5" width="11" height="7.5" rx="0.5" />
+      <path d="M2.5 7.5h11M5 4.5V2.5h6v2" />
     </>
   ),
 };

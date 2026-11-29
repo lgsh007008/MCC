@@ -4,12 +4,17 @@ import {
   buildCrateGeometry,
   buildDividerGeometry,
   buildDunnageGeometry,
+  buildExpakGeometry,
   buildFrameGeometry,
   buildPalletGeometry,
   calcPalletBom,
+  calcSteelHardwareBom,
   deriveCrateOuter,
   deriveDividerOuter,
   deriveDunnageOuter,
+  deriveExpakOuter,
+  expakBoxTypeOf,
+  expakDefaultFeatures,
   deriveFrameOuter,
   hasPalletErrors,
   PACKAGING_DEFAULT_TEMPLATES,
@@ -17,6 +22,7 @@ import {
   validateCrateStructure,
   validateDividerStructure,
   validateDunnageStructure,
+  validateExpakStructure,
   validateFrameStructure,
   validatePalletStructure,
   type PackagingListQuery,
@@ -557,12 +563,13 @@ export class PackagingService {
       unit.unitType !== 'FRAME' &&
       unit.unitType !== 'DIVIDER' &&
       unit.unitType !== 'DUNNAGE' &&
-      unit.unitType !== 'STEEL_STRAP'
+      unit.unitType !== 'STEEL_STRAP' &&
+      unit.unitType !== 'EXPAK'
     ) {
       throw problem(
         400,
         'PACKAGING_UNIT_TYPE_NOT_READY',
-        `${unit.unitType} 单元尚未开放设计，当前支持托盘、普通木箱、滑木箱、框架箱、围板、垫木与钢带箱`,
+        `${unit.unitType} 单元尚未开放设计，当前支持托盘、普通木箱、滑木箱、框架箱、围板、垫木、钢带箱与 ExPak 箱`,
       );
     }
     const components = toPalletComponents(unit.parts);
@@ -722,6 +729,97 @@ export class PackagingService {
       };
     }
 
+    if (unit.unitType === 'EXPAK') {
+      const expakBoxType = expakBoxTypeOf(unit.templateCode);
+      const expakFeatures = expakDefaultFeatures(expakBoxType);
+      const params = {
+        boxType: expakBoxType,
+        tongueGroove:
+          typeof unit.params.tongueGroove === 'boolean'
+            ? unit.params.tongueGroove
+            : expakFeatures.tongueGroove,
+        foldSteelEdge:
+          typeof unit.params.foldSteelEdge === 'boolean'
+            ? unit.params.foldSteelEdge
+            : expakFeatures.foldSteelEdge,
+        innerLengthMm: numberParam(unit.params.innerLengthMm, unit.lengthMm),
+        innerWidthMm: numberParam(unit.params.innerWidthMm, unit.widthMm),
+        innerHeightMm: numberParam(unit.params.innerHeightMm, 900),
+        lidThicknessMm: numberParam(unit.params.lidThicknessMm, 12),
+        baseThicknessMm: numberParam(unit.params.baseThicknessMm, 12),
+        sideThicknessMm: numberParam(unit.params.sideThicknessMm, 12),
+        endThicknessMm: numberParam(unit.params.endThicknessMm, 12),
+        steelStrapCount: numberParamZero(unit.params.steelStrapCount, 4),
+        strapWidthMode:
+          unit.params.strapWidthMode === 'manual' ? ('manual' as const) : ('auto' as const),
+        strapWidthMm: numberParamZero(unit.params.strapWidthMm, 30),
+        strapDirection:
+          unit.params.strapDirection === 'both' ? ('both' as const) : ('horizontal' as const),
+        strapTonguePitchMm: numberParamZero(unit.params.strapTonguePitchMm, 150),
+        steelCornerGuard: unit.params.steelCornerGuard !== false,
+        steelLiftIron: unit.params.steelLiftIron !== false,
+        sizeBasis: unit.params.sizeBasis === 'product' ? ('product' as const) : ('inner' as const),
+        productLengthMm: numberParam(unit.params.productLengthMm, unit.lengthMm),
+        productWidthMm: numberParam(unit.params.productWidthMm, unit.widthMm),
+        productHeightMm: numberParam(unit.params.productHeightMm, 900),
+        clearanceMm: numberParamZero(unit.params.clearanceMm, 0),
+        bottomBufferMm: numberParamZero(unit.params.bottomBufferMm, 0),
+      };
+      const issues = validateExpakStructure(components);
+      const errors = issues.filter((issue) => issue.level === 'error');
+      if (errors.length > 0) {
+        throw problem(400, 'PACKAGING_COMPONENT_INVALID', errors.map((issue) => issue.message).join('；'));
+      }
+      const expected = deriveExpakOuter(params);
+      if (unit.lengthMm < expected.lengthMm || unit.widthMm < expected.widthMm) {
+        throw problem(
+          400,
+          'PACKAGING_COMPONENT_INVALID',
+          'ExPak 外尺寸不得小于内尺寸加两侧端板厚与侧板厚',
+        );
+      }
+      const geometry = buildExpakGeometry(
+        {
+          boxType: params.boxType,
+          outerLengthMm: unit.lengthMm,
+          outerWidthMm: unit.widthMm,
+          innerHeightMm: params.innerHeightMm,
+          lidThicknessMm: params.lidThicknessMm,
+          baseThicknessMm: params.baseThicknessMm,
+          sideThicknessMm: params.sideThicknessMm,
+          endThicknessMm: params.endThicknessMm,
+        },
+        components,
+      );
+      const steelExtras = calcSteelHardwareBom({
+        outerLengthMm: unit.lengthMm,
+        outerWidthMm: unit.widthMm,
+        outerHeightMm: expected.heightMm,
+        innerLengthMm: params.innerLengthMm,
+        innerWidthMm: params.innerWidthMm,
+        innerHeightMm: params.innerHeightMm,
+        strapCount: params.steelStrapCount,
+        strapDirection: params.strapDirection,
+        tonguePitchMm: params.strapTonguePitchMm,
+        cornerGuard: params.steelCornerGuard,
+        liftIron: params.steelLiftIron,
+        foldSteel: params.foldSteelEdge,
+      });
+      const bom = calcPalletBom(
+        components,
+        materials.map(toMaterialLike),
+        undefined,
+        steelExtras,
+      );
+      return {
+        totalHeightMm: geometry.H,
+        netVolumeM3: bom.netVolumeM3,
+        weightKg: bom.weightKg,
+        materialCost: bom.materialCost,
+        processCost: bom.processCost,
+      };
+    }
+
     if (unit.unitType !== 'PALLET') {
       const issues = validateCrateStructure(components);
       const errors = issues.filter((issue) => issue.level === 'error');
@@ -761,7 +859,29 @@ export class PackagingService {
         },
         components,
       );
-      const bom = calcPalletBom(components, materials.map(toMaterialLike));
+      const steelExtras =
+        unit.unitType === 'STEEL_STRAP'
+          ? calcSteelHardwareBom({
+              outerLengthMm: unit.lengthMm,
+              outerWidthMm: unit.widthMm,
+              outerHeightMm: expected.heightMm,
+              innerLengthMm,
+              innerWidthMm,
+              innerHeightMm,
+              strapCount: numberParamZero(unit.params.steelStrapCount, 4),
+              strapDirection:
+                unit.params.strapDirection === 'both' ? 'both' : 'horizontal',
+              tonguePitchMm: numberParamZero(unit.params.strapTonguePitchMm, 150),
+              cornerGuard: unit.params.steelCornerGuard !== false,
+              liftIron: unit.params.steelLiftIron !== false,
+            })
+          : undefined;
+      const bom = calcPalletBom(
+        components,
+        materials.map(toMaterialLike),
+        undefined,
+        steelExtras,
+      );
       return {
         totalHeightMm: geometry.H,
         netVolumeM3: bom.netVolumeM3,

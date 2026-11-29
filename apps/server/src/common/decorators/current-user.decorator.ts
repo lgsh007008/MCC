@@ -17,7 +17,7 @@ export interface AuthUser {
   mustChangePassword: boolean;
 }
 
-// 平台运营身份平面（design/账号与权限.md §6）：与租户四角色互不授予。
+// 平台运营身份平面（design/账号与权限.md §6）：与租户角色互不授予。
 export interface PlatformAuthUser {
   userId: string;
   username: string;

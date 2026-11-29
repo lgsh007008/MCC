@@ -1,5 +1,5 @@
 import {
-  applyPalletDeckCounts,
+  applyPalletDeckMode,
   clampPalletDeckCount,
   CRATE_DEFAULT_PARAMS,
   normalizeCuttingSettings,
@@ -9,10 +9,16 @@ import {
   deriveDividerParts,
   deriveDunnageOuter,
   deriveDunnageParts,
+  deriveExpakOuter,
+  deriveExpakParts,
   deriveFrameOuter,
   deriveFrameParts,
   DIVIDER_DEFAULT_PARAMS,
   DUNNAGE_DEFAULT_PARAMS,
+  EXPAK_DEFAULT_PARAMS,
+  EXPAK_TEMPLATE_CODES,
+  expakBoxTypeOf,
+  expakDefaultFeatures,
   FRAME_DEFAULT_PARAMS,
   palletDeckDefaults,
   palletTemplateComponents,
@@ -20,11 +26,13 @@ import {
   validateCrateStructure,
   validateDividerStructure,
   validateDunnageStructure,
+  validateExpakStructure,
   validateFrameStructure,
   validatePalletStructure,
   type ApiSchemas,
   type CuttingSettings,
   type DunnageArrangement,
+  type ExpakParams,
   type FramePanelCoverage,
   type PackagingDestination,
   type PackagingLoadType,
@@ -51,7 +59,7 @@ export interface ProjectState {
 
 export interface UnitDraft {
   key: string;
-  unitType: 'PALLET' | 'CRATE' | 'SKID' | 'FRAME' | 'DIVIDER' | 'DUNNAGE' | 'STEEL_STRAP';
+  unitType: 'PALLET' | 'CRATE' | 'SKID' | 'FRAME' | 'DIVIDER' | 'DUNNAGE' | 'STEEL_STRAP' | 'EXPAK';
   templateCode: string;
   name: string;
   lengthMm: number;
@@ -90,14 +98,30 @@ export interface UnitDraft {
   runnerWidthMm: number;
   /** 钢带宽度 */
   strapWidthMm: number;
+  /** 钢带宽度模式：自动 / 手动（钢带箱默认自动） */
+  strapWidthMode?: 'auto' | 'manual';
   /** 钢带方向 */
   strapDirection: 'horizontal' | 'both';
+  /** 扣舌间距（钢带箱） */
+  strapTonguePitchMm?: number;
+  /** 护角开关（钢带箱） */
+  steelCornerGuard?: boolean;
+  /** 起吊护铁开关（钢带箱） */
+  steelLiftIron?: boolean;
   /** 框架箱面板厚；0 表示无面板 */
   panelThicknessMm: number;
   /** 框架箱面板覆盖：无 / 侧端 / 全包 */
   panelCoverage: FramePanelCoverage;
   /** 框架箱盖板开关 */
   hasLid: boolean;
+  /** ExPak 盖板厚 / 底板厚 / 侧板厚 / 端板厚 */
+  expakLidThicknessMm?: number;
+  expakBaseThicknessMm?: number;
+  expakSideThicknessMm?: number;
+  expakEndThicknessMm?: number;
+  /** ExPak 舌槽 / 折叠钢边 */
+  expakTongueGroove?: boolean;
+  expakFoldSteelEdge?: boolean;
   /** 围板单层高度 */
   layerHeightMm: number;
   /** 围板层数 1–3 */
@@ -172,9 +196,12 @@ const STEEL_STRAP_TEMPLATE_CODE = 'steel-strap-g';
 const FRAME_TEMPLATE_CODE = 'frame-g';
 const DIVIDER_TEMPLATE_CODE = 'divider-g';
 const DUNNAGE_TEMPLATE_CODE = 'dunnage-g';
+const EXPAK_TEMPLATE_CODE = EXPAK_TEMPLATE_CODES.p;
 
 const isCrateLike = (unitType: UnitDraft['unitType']): boolean =>
   unitType === 'CRATE' || unitType === 'SKID' || unitType === 'STEEL_STRAP';
+
+const isExpak = (unitType: UnitDraft['unitType']): boolean => unitType === 'EXPAK';
 
 const isFrame = (unitType: UnitDraft['unitType']): boolean => unitType === 'FRAME';
 
@@ -219,6 +246,11 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
     ? (value as Record<string, unknown>)
     : null;
 
+const deckModeOf = (value: unknown): PalletDeckMode | null =>
+  value === 'auto' || value === 'manual' || value === 'tight' || value === 'sheet'
+    ? value
+    : null;
+
 export const crateParamsOf = (unit: UnitDraft): {
   innerLengthMm: number;
   innerWidthMm: number;
@@ -231,7 +263,11 @@ export const crateParamsOf = (unit: UnitDraft): {
   runnerCount: number;
   runnerWidthMm: number;
   strapWidthMm: number;
+  strapWidthMode: 'auto' | 'manual';
   strapDirection: 'horizontal' | 'both';
+  strapTonguePitchMm: number;
+  steelCornerGuard: boolean;
+  steelLiftIron: boolean;
 } => {
   const inner = resolveInnerDimensions(unit);
   return {
@@ -246,7 +282,11 @@ export const crateParamsOf = (unit: UnitDraft): {
     runnerCount: unit.runnerCount,
     runnerWidthMm: unit.runnerWidthMm,
     strapWidthMm: unit.strapWidthMm,
+    strapWidthMode: unit.strapWidthMode === 'auto' ? 'auto' : 'manual',
     strapDirection: unit.strapDirection,
+    strapTonguePitchMm: numberInRange(unit.strapTonguePitchMm, 150, 50, 150),
+    steelCornerGuard: unit.steelCornerGuard !== false,
+    steelLiftIron: unit.steelLiftIron !== false,
   };
 };
 
@@ -266,7 +306,11 @@ const applyCrateParamsToUnit = (
       | 'runnerCount'
       | 'runnerWidthMm'
       | 'strapWidthMm'
+      | 'strapWidthMode'
       | 'strapDirection'
+      | 'strapTonguePitchMm'
+      | 'steelCornerGuard'
+      | 'steelLiftIron'
       | 'sizeBasis'
       | 'productLengthMm'
       | 'productWidthMm'
@@ -291,6 +335,87 @@ const applyCrateParamsToUnit = (
     lengthMm: outer.lengthMm,
     widthMm: outer.widthMm,
     parts: mergePartOverrides(deriveCrateParts(params), unit.parts),
+  };
+};
+
+export const expakParamsOf = (unit: UnitDraft): ExpakParams => {
+  const inner = resolveInnerDimensions(unit);
+  const boxType = expakBoxTypeOf(unit.templateCode);
+  const features = expakDefaultFeatures(boxType);
+  return {
+    boxType,
+    tongueGroove: unit.expakTongueGroove ?? features.tongueGroove,
+    foldSteelEdge: unit.expakFoldSteelEdge ?? features.foldSteelEdge,
+    innerLengthMm: inner.innerLengthMm,
+    innerWidthMm: inner.innerWidthMm,
+    innerHeightMm: inner.innerHeightMm,
+    lidThicknessMm: numberInRange(unit.expakLidThicknessMm, 12, 1, 500),
+    baseThicknessMm: numberInRange(unit.expakBaseThicknessMm, 12, 1, 500),
+    sideThicknessMm: numberInRange(unit.expakSideThicknessMm, 12, 1, 500),
+    endThicknessMm: numberInRange(unit.expakEndThicknessMm, 12, 1, 500),
+    steelStrapCount: unit.steelStrapCount,
+    strapWidthMode: unit.strapWidthMode === 'auto' ? 'auto' : 'manual',
+    strapWidthMm: unit.strapWidthMm,
+    strapDirection: unit.strapDirection,
+    strapTonguePitchMm: numberInRange(unit.strapTonguePitchMm, 150, 50, 150),
+    steelCornerGuard: unit.steelCornerGuard !== false,
+    steelLiftIron: unit.steelLiftIron !== false,
+    sizeBasis: unit.sizeBasis === 'product' ? 'product' : 'inner',
+    productLengthMm: unit.productLengthMm ?? inner.innerLengthMm,
+    productWidthMm: unit.productWidthMm ?? inner.innerWidthMm,
+    productHeightMm: unit.productHeightMm ?? inner.innerHeightMm,
+    clearanceMm: unit.clearanceMm ?? 0,
+    bottomBufferMm: unit.bottomBufferMm ?? 0,
+  };
+};
+
+const applyExpakParamsToUnit = (
+  unit: UnitDraft,
+  patch: Partial<
+    Pick<
+      UnitDraft,
+      | 'innerLengthMm'
+      | 'innerWidthMm'
+      | 'innerHeightMm'
+      | 'expakLidThicknessMm'
+      | 'expakBaseThicknessMm'
+      | 'expakSideThicknessMm'
+      | 'expakEndThicknessMm'
+      | 'expakTongueGroove'
+      | 'expakFoldSteelEdge'
+      | 'steelStrapCount'
+      | 'strapWidthMm'
+      | 'strapWidthMode'
+      | 'strapDirection'
+      | 'strapTonguePitchMm'
+      | 'steelCornerGuard'
+      | 'steelLiftIron'
+      | 'sizeBasis'
+      | 'productLengthMm'
+      | 'productWidthMm'
+      | 'productHeightMm'
+      | 'clearanceMm'
+      | 'bottomBufferMm'
+    >
+  >,
+): UnitDraft => {
+  const next = { ...unit, ...patch };
+  const params = expakParamsOf(next);
+  const outer = deriveExpakOuter(params);
+  return {
+    ...next,
+    innerLengthMm: params.innerLengthMm,
+    innerWidthMm: params.innerWidthMm,
+    innerHeightMm: params.innerHeightMm,
+    expakLidThicknessMm: params.lidThicknessMm,
+    expakBaseThicknessMm: params.baseThicknessMm,
+    expakSideThicknessMm: params.sideThicknessMm,
+    expakEndThicknessMm: params.endThicknessMm,
+    expakTongueGroove: params.tongueGroove !== false,
+    expakFoldSteelEdge: params.foldSteelEdge !== false,
+    lengthMm: outer.lengthMm,
+    widthMm: outer.widthMm,
+    parts: mergePartOverrides(deriveExpakParts(params), unit.parts),
   };
 };
 
@@ -472,16 +597,17 @@ const palletPartsWithConfig = (
   previous: PalletComponentInput[] = [],
 ): PalletComponentInput[] =>
   mergePartOverrides(
-    applyPalletDeckCounts(
+    applyPalletDeckMode(
       palletTemplateComponents(
         unit.templateCode as PalletTemplateType,
         unit.lengthMm,
         unit.widthMm,
       ),
       {
-        top: unit.topDeckMode === 'manual' ? unit.topDeckCount : undefined,
-        bottom: unit.bottomDeckMode === 'manual' ? unit.bottomDeckCount : undefined,
+        top: { mode: unit.topDeckMode, count: unit.topDeckCount },
+        bottom: { mode: unit.bottomDeckMode, count: unit.bottomDeckCount },
       },
+      { lengthMm: unit.lengthMm, widthMm: unit.widthMm },
     ),
     previous,
   );
@@ -610,9 +736,10 @@ export const createSkidDraft = (): UnitDraft => {
 export const createSteelStrapDraft = (): UnitDraft => {
   const params = {
     ...CRATE_DEFAULT_PARAMS,
-    // 钢带箱默认无木框架，由钢带承担箱体紧固。
+    // 钢带箱默认无木框架，由钢带承担箱体紧固；带宽按箱体尺寸自动选取。
     frameThicknessMm: 0,
     steelStrapCount: 4,
+    strapWidthMode: 'auto' as const,
     strapWidthMm: 30,
     strapDirection: 'horizontal' as const,
   };
@@ -645,6 +772,71 @@ export const createSteelStrapDraft = (): UnitDraft => {
     bottomDeckMode: 'auto',
     bottomDeckCount: null,
     parts: deriveCrateParts(params),
+  };
+};
+
+export const createExpakDraft = (templateCode: string = EXPAK_TEMPLATE_CODE): UnitDraft => {
+  const validCodes = Object.values(EXPAK_TEMPLATE_CODES);
+  const code = validCodes.includes(templateCode) ? templateCode : EXPAK_TEMPLATE_CODE;
+  const boxType = expakBoxTypeOf(code);
+  const features = expakDefaultFeatures(boxType);
+  const params = { ...EXPAK_DEFAULT_PARAMS, boxType, ...features };
+  const outer = deriveExpakOuter(params);
+  const names = {
+    p: 'ExPak-P 套筒箱',
+    s: 'ExPak-S 咬合箱',
+    ps: 'ExPak-PS 套筒变体',
+    l: 'ExPak-L 轻载箱',
+  } as const;
+  return {
+    key: randomUuid(),
+    unitType: 'EXPAK',
+    templateCode: code,
+    name: names[boxType],
+    lengthMm: outer.lengthMm,
+    widthMm: outer.widthMm,
+    targetLoadKg: 300,
+    loadType: 'uniform',
+    entryDirection: '4',
+    innerLengthMm: params.innerLengthMm,
+    innerWidthMm: params.innerWidthMm,
+    innerHeightMm: params.innerHeightMm,
+    expakLidThicknessMm: params.lidThicknessMm,
+    expakBaseThicknessMm: params.baseThicknessMm,
+    expakSideThicknessMm: params.sideThicknessMm,
+    expakEndThicknessMm: params.endThicknessMm,
+    expakTongueGroove: params.tongueGroove !== false,
+    expakFoldSteelEdge: params.foldSteelEdge !== false,
+    thicknessMm: 12,
+    bottomThicknessMm: 12,
+    baseHeightMm: 0,
+    frameThicknessMm: 0,
+    steelStrapCount: params.steelStrapCount,
+    strapWidthMode: params.strapWidthMode,
+    strapWidthMm: params.strapWidthMm,
+    strapDirection: params.strapDirection,
+    strapTonguePitchMm: params.strapTonguePitchMm,
+    steelCornerGuard: params.steelCornerGuard,
+    steelLiftIron: params.steelLiftIron,
+    runnerCount: 3,
+    runnerWidthMm: 90,
+    panelThicknessMm: 12,
+    panelCoverage: 'none',
+    hasLid: true,
+    layerHeightMm: 200,
+    layerCount: 1,
+    lapWidthMm: 30,
+    hingeCount: 4,
+    dunnageLengthMm: 1200,
+    dunnageWidthMm: 90,
+    dunnageThicknessMm: 90,
+    dunnageQuantity: 3,
+    dunnageArrangement: 'parallel',
+    topDeckMode: 'auto',
+    topDeckCount: null,
+    bottomDeckMode: 'auto',
+    bottomDeckCount: null,
+    parts: deriveExpakParts(params),
   };
 };
 
@@ -797,13 +989,17 @@ export const toUnitDraft = (
               ? 'DUNNAGE'
               : item.unitType === 'STEEL_STRAP'
                 ? 'STEEL_STRAP'
-                : 'PALLET';
+                : item.unitType === 'EXPAK'
+                  ? 'EXPAK'
+                  : 'PALLET';
   const crateLike = isCrateLike(unitType);
+  const expakLike = isExpak(unitType);
   const frameLike = isFrame(unitType);
   const dividerLike = isDivider(unitType);
   const dunnageLike = isDunnage(unitType);
   const parts = toComponents(item.parts);
   const hasCrateConfig = typeof params.frameThicknessMm === 'number';
+  const hasExpakConfig = typeof params.lidThicknessMm === 'number';
   const hasFrameConfig =
     typeof params.panelThicknessMm === 'number' || typeof params.panelCoverage === 'string';
   const hasDividerConfig = typeof params.layerCount === 'number';
@@ -831,13 +1027,58 @@ export const toUnitDraft = (
     runnerCount: numberOr(params.runnerCount, 3),
     runnerWidthMm: numberOr(params.runnerWidthMm, 90),
     strapWidthMm: numberInRange(params.strapWidthMm, 30, 10, 60),
+    strapWidthMode:
+      unitType === 'STEEL_STRAP'
+        ? params.strapWidthMode === 'manual'
+          ? ('manual' as const)
+          : ('auto' as const)
+        : ('manual' as const),
     strapDirection: params.strapDirection === 'both' ? ('both' as const) : ('horizontal' as const),
+    strapTonguePitchMm: numberInRange(params.strapTonguePitchMm, 150, 50, 150),
+    steelCornerGuard: params.steelCornerGuard !== false,
+    steelLiftIron: params.steelLiftIron !== false,
+  };
+  const expakParams: ExpakParams = {
+    boxType: expakBoxTypeOf(templateCode),
+    tongueGroove:
+      typeof params.tongueGroove === 'boolean'
+        ? params.tongueGroove
+        : expakDefaultFeatures(expakBoxTypeOf(templateCode)).tongueGroove,
+    foldSteelEdge:
+      typeof params.foldSteelEdge === 'boolean'
+        ? params.foldSteelEdge
+        : expakDefaultFeatures(expakBoxTypeOf(templateCode)).foldSteelEdge,
+    innerLengthMm: numberOr(
+      params.innerLengthMm,
+      Math.max(1, item.lengthMm - 2 * numberOr(params.endThicknessMm, 12)),
+    ),
+    innerWidthMm: numberOr(
+      params.innerWidthMm,
+      Math.max(1, item.widthMm - 2 * numberOr(params.sideThicknessMm, 12)),
+    ),
+    innerHeightMm: numberOr(params.innerHeightMm, 900),
+    lidThicknessMm: numberOr(params.lidThicknessMm, 12),
+    baseThicknessMm: numberOr(params.baseThicknessMm, 12),
+    sideThicknessMm: numberOr(params.sideThicknessMm, 12),
+    endThicknessMm: numberOr(params.endThicknessMm, 12),
+    steelStrapCount: numberOrZero(params.steelStrapCount, 4),
+    strapWidthMode: params.strapWidthMode === 'manual' ? 'manual' : 'auto',
+    strapWidthMm: numberInRange(params.strapWidthMm, 30, 10, 60),
+    strapDirection: params.strapDirection === 'both' ? 'both' : 'horizontal',
+    strapTonguePitchMm: numberInRange(params.strapTonguePitchMm, 150, 50, 150),
+    steelCornerGuard: params.steelCornerGuard !== false,
+    steelLiftIron: params.steelLiftIron !== false,
+    sizeBasis: params.sizeBasis === 'product' ? 'product' : 'inner',
+    productLengthMm: numberOr(params.productLengthMm, 1200),
+    productWidthMm: numberOr(params.productWidthMm, 800),
+    productHeightMm: numberOr(params.productHeightMm, 900),
+    clearanceMm: numberOrZero(params.clearanceMm, 0),
+    bottomBufferMm: numberOrZero(params.bottomBufferMm, 0),
   };
   const frameCoverage: FramePanelCoverage =
     params.panelCoverage === 'sides' || params.panelCoverage === 'full'
       ? params.panelCoverage
-      : 'none';
-  const frameParams = {
+      : 'none';  const frameParams = {
     innerLengthMm: numberOr(
       params.innerLengthMm,
       Math.max(1, item.lengthMm - 2 * numberOr(params.frameThicknessMm, 90)),
@@ -876,9 +1117,11 @@ export const toUnitDraft = (
     ? deriveDunnageOuter(dunnageParams)
     : dividerLike
       ? deriveDividerOuter(dividerParams)
-      : frameLike
-        ? deriveFrameOuter(frameParams)
-        : deriveCrateOuter(crateParams);
+      : expakLike
+        ? deriveExpakOuter(expakParams)
+        : frameLike
+          ? deriveFrameOuter(frameParams)
+          : deriveCrateOuter(crateParams);
   const defaults = palletDeckDefaults(
     templateCode as PalletTemplateType,
     item.lengthMm,
@@ -899,14 +1142,8 @@ export const toUnitDraft = (
     partBottomCount !== null && defaults.bottom !== null && partBottomCount !== defaults.bottom
       ? 'manual'
       : 'auto';
-  const topDeckMode: PalletDeckMode =
-    topConfig?.mode === 'manual' || topConfig?.mode === 'auto'
-      ? topConfig.mode
-      : inferredTopMode;
-  const bottomDeckMode: PalletDeckMode =
-    bottomConfig?.mode === 'manual' || bottomConfig?.mode === 'auto'
-      ? bottomConfig.mode
-      : inferredBottomMode;
+  const topDeckMode: PalletDeckMode = deckModeOf(topConfig?.mode) ?? inferredTopMode;
+  const bottomDeckMode: PalletDeckMode = deckModeOf(bottomConfig?.mode) ?? inferredBottomMode;
   const topDeckCount =
     topDeckMode === 'manual'
       ? clampPalletDeckCount(
@@ -937,15 +1174,33 @@ export const toUnitDraft = (
     sizeBasis: params.sizeBasis === 'product' ? 'product' : 'inner',
     productLengthMm: numberOr(
       params.productLengthMm,
-      dividerLike ? dividerParams.innerLengthMm : frameLike ? frameParams.innerLengthMm : crateParams.innerLengthMm,
+      dividerLike
+        ? dividerParams.innerLengthMm
+        : expakLike
+          ? expakParams.innerLengthMm
+          : frameLike
+            ? frameParams.innerLengthMm
+            : crateParams.innerLengthMm,
     ),
     productWidthMm: numberOr(
       params.productWidthMm,
-      dividerLike ? dividerParams.innerWidthMm : frameLike ? frameParams.innerWidthMm : crateParams.innerWidthMm,
+      dividerLike
+        ? dividerParams.innerWidthMm
+        : expakLike
+          ? expakParams.innerWidthMm
+          : frameLike
+            ? frameParams.innerWidthMm
+            : crateParams.innerWidthMm,
     ),
     productHeightMm: numberOr(
       params.productHeightMm,
-      dividerLike ? dividerParams.layerHeightMm : frameLike ? frameParams.innerHeightMm : crateParams.innerHeightMm,
+      dividerLike
+        ? dividerParams.layerHeightMm
+        : expakLike
+          ? expakParams.innerHeightMm
+          : frameLike
+            ? frameParams.innerHeightMm
+            : crateParams.innerHeightMm,
     ),
     clearanceMm: numberOrZero(params.clearanceMm, 0),
     bottomBufferMm: numberOrZero(params.bottomBufferMm, 0),
@@ -957,32 +1212,88 @@ export const toUnitDraft = (
     entryDirection: params.entryDirection === '2' ? '2' : '4',
     innerLengthMm: dividerLike
       ? dividerParams.innerLengthMm
-      : frameLike
-        ? frameParams.innerLengthMm
-        : crateParams.innerLengthMm,
+      : expakLike
+        ? expakParams.innerLengthMm
+        : frameLike
+          ? frameParams.innerLengthMm
+          : crateParams.innerLengthMm,
     innerWidthMm: dividerLike
       ? dividerParams.innerWidthMm
-      : frameLike
-        ? frameParams.innerWidthMm
-        : crateParams.innerWidthMm,
+      : expakLike
+        ? expakParams.innerWidthMm
+        : frameLike
+          ? frameParams.innerWidthMm
+          : crateParams.innerWidthMm,
     innerHeightMm: dividerLike
       ? dividerParams.layerHeightMm
-      : frameLike
-        ? frameParams.innerHeightMm
-        : crateParams.innerHeightMm,
+      : expakLike
+        ? expakParams.innerHeightMm
+        : frameLike
+          ? frameParams.innerHeightMm
+          : crateParams.innerHeightMm,
     thicknessMm: dividerLike
       ? dividerParams.thicknessMm
+      : expakLike
+        ? numberOr(expakParams.sideThicknessMm, 12)
+        : frameLike
+          ? 15
+          : crateParams.thicknessMm,
+    bottomThicknessMm: expakLike
+      ? numberOr(expakParams.baseThicknessMm, 12)
       : frameLike
-        ? 15
-        : crateParams.thicknessMm,
-    bottomThicknessMm: frameLike ? frameParams.bottomThicknessMm : crateParams.bottomThicknessMm,
-    baseHeightMm: frameLike ? frameParams.baseHeightMm : crateParams.baseHeightMm,
-    frameThicknessMm: frameLike ? frameParams.frameThicknessMm : crateParams.frameThicknessMm,
-    steelStrapCount: frameLike ? frameParams.steelStrapCount : crateParams.steelStrapCount,
+        ? frameParams.bottomThicknessMm
+        : crateParams.bottomThicknessMm,
+    baseHeightMm: expakLike ? 0 : frameLike ? frameParams.baseHeightMm : crateParams.baseHeightMm,
+    frameThicknessMm: expakLike
+      ? 0
+      : frameLike
+        ? frameParams.frameThicknessMm
+        : crateParams.frameThicknessMm,
+    steelStrapCount: expakLike
+      ? numberOrZero(expakParams.steelStrapCount, 4)
+      : frameLike
+        ? frameParams.steelStrapCount
+        : crateParams.steelStrapCount,
     runnerCount: frameLike ? 3 : crateParams.runnerCount,
     runnerWidthMm: frameLike ? frameParams.runnerWidthMm : crateParams.runnerWidthMm,
-    strapWidthMm: frameLike ? 30 : crateParams.strapWidthMm,
-    strapDirection: frameLike ? 'horizontal' : crateParams.strapDirection,
+    strapWidthMm: expakLike
+      ? numberOr(expakParams.strapWidthMm, 30)
+      : frameLike
+        ? 30
+        : crateParams.strapWidthMm,
+    strapWidthMode: expakLike
+      ? expakParams.strapWidthMode === 'manual'
+        ? 'manual'
+        : 'auto'
+      : frameLike
+        ? 'manual'
+        : crateParams.strapWidthMode,
+    strapDirection: expakLike
+      ? expakParams.strapDirection === 'both'
+        ? 'both'
+        : 'horizontal'
+      : frameLike
+        ? 'horizontal'
+        : crateParams.strapDirection,
+    strapTonguePitchMm: expakLike
+      ? numberOr(expakParams.strapTonguePitchMm, 150)
+      : frameLike
+        ? 150
+        : crateParams.strapTonguePitchMm,
+    steelCornerGuard: expakLike
+      ? expakParams.steelCornerGuard !== false
+      : frameLike
+        ? true
+        : crateParams.steelCornerGuard,
+    steelLiftIron: expakLike
+      ? expakParams.steelLiftIron !== false
+      : frameLike
+        ? true
+        : crateParams.steelLiftIron,
+    expakLidThicknessMm: numberOr(expakParams.lidThicknessMm, 12),
+    expakBaseThicknessMm: numberOr(expakParams.baseThicknessMm, 12),
+    expakSideThicknessMm: numberOr(expakParams.sideThicknessMm, 12),
+    expakEndThicknessMm: numberOr(expakParams.endThicknessMm, 12),
     panelThicknessMm: frameLike ? frameParams.panelThicknessMm : 15,
     panelCoverage: frameLike ? frameParams.panelCoverage : 'none',
     hasLid: frameLike ? frameParams.hasLid : true,
@@ -1007,13 +1318,17 @@ export const toUnitDraft = (
         ? hasDividerConfig
           ? parts
           : deriveDividerParts(dividerParams)
-        : frameLike
-          ? hasFrameConfig
+        : expakLike
+          ? hasExpakConfig
             ? parts
-            : deriveFrameParts(frameParams)
-          : crateLike && !hasCrateConfig
-            ? deriveCrateParts(crateParams)
-            : parts,
+            : deriveExpakParts(expakParams)
+          : frameLike
+            ? hasFrameConfig
+              ? parts
+              : deriveFrameParts(frameParams)
+            : crateLike && !hasCrateConfig
+              ? deriveCrateParts(crateParams)
+              : parts,
   };
 };
 
@@ -1050,12 +1365,14 @@ export const validateUnit = (unit: UnitDraft) =>
         panelCoverage: unit.panelCoverage,
         hasLid: unit.hasLid,
       })
-    : isCrateLike(unit.unitType)
-      ? validateCrateStructure(unit.parts)
-      : validatePalletStructure(
-          { widthMm: unit.widthMm, templateType: unit.templateCode as PalletTemplateType },
-          unit.parts,
-        );
+    : isExpak(unit.unitType)
+      ? validateExpakStructure(unit.parts)
+      : isCrateLike(unit.unitType)
+        ? validateCrateStructure(unit.parts)
+        : validatePalletStructure(
+            { widthMm: unit.widthMm, templateType: unit.templateCode as PalletTemplateType },
+            unit.parts,
+          );
 
 export type DocumentAction =
   | { type: 'updateProject'; patch: Partial<ProjectState> }
@@ -1077,7 +1394,8 @@ export type DocumentAction =
         | 'FRAME'
         | 'DIVIDER'
         | 'DUNNAGE'
-        | 'STEEL_STRAP';
+        | 'STEEL_STRAP'
+        | 'EXPAK';
       templateCode: string;
     }
   | { type: 'changeTemplate'; index: number; templateCode: string }
@@ -1104,6 +1422,37 @@ export type DocumentAction =
           | 'runnerWidthMm'
           | 'strapWidthMm'
           | 'strapDirection'
+        >
+      >;
+    }
+  | {
+      type: 'applyExpakParams';
+      index: number;
+      patch: Partial<
+        Pick<
+          UnitDraft,
+          | 'innerLengthMm'
+          | 'innerWidthMm'
+          | 'innerHeightMm'
+          | 'expakLidThicknessMm'
+          | 'expakBaseThicknessMm'
+          | 'expakSideThicknessMm'
+          | 'expakEndThicknessMm'
+      | 'expakTongueGroove'
+      | 'expakFoldSteelEdge'
+          | 'steelStrapCount'
+          | 'strapWidthMm'
+          | 'strapWidthMode'
+          | 'strapDirection'
+          | 'strapTonguePitchMm'
+          | 'steelCornerGuard'
+          | 'steelLiftIron'
+          | 'sizeBasis'
+          | 'productLengthMm'
+          | 'productWidthMm'
+          | 'productHeightMm'
+          | 'clearanceMm'
+          | 'bottomBufferMm'
         >
       >;
     }
@@ -1196,11 +1545,27 @@ export function documentReducer(
         ...state,
         units: replaceUnit(state.units, action.unitIndex, (unit) => {
           const target = unit.parts[action.partIndex];
-          const parts = unit.parts.map((part, current) =>
+          let parts = unit.parts.map((part, current) =>
             current === action.partIndex ? { ...part, ...action.patch } : part,
           );
           if (target && action.patch.quantity !== undefined) {
             const quantity = clampPalletDeckCount(action.patch.quantity);
+            if (target.role === 'topDeck' || target.role === 'bottomDeck') {
+              // 从模板基准件恢复铺板尺寸，避免整板模式下改数量后仍保留整板。
+              const base = palletTemplateComponents(
+                unit.templateCode as PalletTemplateType,
+                unit.lengthMm,
+                unit.widthMm,
+              ).find((part) => part.role === target.role);
+              const restored = base
+                ? mergePartOverrides([base], [{ ...target, ...action.patch }])[0]
+                : null;
+              if (restored) {
+                parts = unit.parts.map((part, current) =>
+                  current === action.partIndex ? { ...restored, quantity } : part,
+                );
+              }
+            }
             if (target.role === 'topDeck') {
               return { ...unit, parts, topDeckMode: 'manual', topDeckCount: quantity };
             }
@@ -1240,7 +1605,9 @@ export function documentReducer(
                   ? createDunnageDraft()
                   : action.unitType === 'STEEL_STRAP'
                     ? createSteelStrapDraft()
-                    : createPalletDraft(action.templateCode);
+                    : action.unitType === 'EXPAK'
+                      ? createExpakDraft(action.templateCode)
+                      : createPalletDraft(action.templateCode);
       if (action.unitType === 'PALLET' && next.templateCode !== action.templateCode) {
         return state;
       }
@@ -1270,6 +1637,16 @@ export function documentReducer(
           ...state,
           units: replaceUnit(state.units, action.index, (unit) =>
             applyFrameParamsToUnit({ ...unit, templateCode: FRAME_TEMPLATE_CODE }, {}),
+          ),
+        };
+      }
+      if (isExpak(target.unitType)) {
+        const templateCode =
+          action.templateCode === EXPAK_TEMPLATE_CODES.s ? EXPAK_TEMPLATE_CODES.s : EXPAK_TEMPLATE_CODE;
+        return {
+          ...state,
+          units: replaceUnit(state.units, action.index, (unit) =>
+            applyExpakParamsToUnit({ ...unit, templateCode }, {}),
           ),
         };
       }
@@ -1321,25 +1698,35 @@ export function documentReducer(
         ...state,
         units: replaceUnit(state.units, action.index, (unit) => {
           const role = action.deck === 'top' ? 'topDeck' : 'bottomDeck';
-          const defaults = palletDeckDefaults(
-            unit.templateCode as PalletTemplateType,
-            unit.lengthMm,
-            unit.widthMm,
-          );
-          const fallbackCount =
-            action.deck === 'top' ? defaults.top : defaults.bottom;
-          const currentPart = unit.parts.find((part) => part.role === role);
-          if (!currentPart) return unit;
           const count =
             action.mode === 'manual'
               ? clampPalletDeckCount(
-                  action.count ?? (action.deck === 'top' ? unit.topDeckCount : unit.bottomDeckCount) ?? currentPart.quantity,
+                  action.count ??
+                    (action.deck === 'top' ? unit.topDeckCount : unit.bottomDeckCount) ??
+                    1,
                 )
               : null;
-          const quantity = count ?? Math.max(1, Math.round(fallbackCount ?? currentPart.quantity));
-          const parts = unit.parts.map((part) =>
-            part.role === role ? { ...part, quantity } : part,
+          const base = palletTemplateComponents(
+            unit.templateCode as PalletTemplateType,
+            unit.lengthMm,
+            unit.widthMm,
+          ).find((part) => part.role === role);
+          const previous = unit.parts.find((part) => part.role === role);
+          if (!base || !previous) return unit;
+          // 从模板基准件重新应用模式，避免「整板 → 手动」时保留整板尺寸。
+          const [nextDeck] = mergePartOverrides(
+            applyPalletDeckMode(
+              [base],
+              {
+                top: { mode: action.mode, count },
+                bottom: { mode: action.mode, count },
+              },
+              { lengthMm: unit.lengthMm, widthMm: unit.widthMm },
+            ),
+            [previous],
           );
+          if (!nextDeck) return unit;
+          const parts = unit.parts.map((part) => (part.role === role ? nextDeck : part));
           return action.deck === 'top'
             ? { ...unit, parts, topDeckMode: action.mode, topDeckCount: count }
             : { ...unit, parts, bottomDeckMode: action.mode, bottomDeckCount: count };
@@ -1350,6 +1737,13 @@ export function documentReducer(
         ...state,
         units: replaceUnit(state.units, action.index, (unit) =>
           applyCrateParamsToUnit(unit, action.patch),
+        ),
+      };
+    case 'applyExpakParams':
+      return {
+        ...state,
+        units: replaceUnit(state.units, action.index, (unit) =>
+          applyExpakParamsToUnit(unit, action.patch),
         ),
       };
     case 'applyFrameParams':
@@ -1459,6 +1853,34 @@ export const projectPayload = (
               clearanceMm: item.clearanceMm ?? 0,
               bottomBufferMm: item.bottomBufferMm ?? 0,
             }
+          : item.unitType === 'EXPAK'
+            ? {
+                innerLengthMm: item.innerLengthMm,
+                innerWidthMm: item.innerWidthMm,
+                innerHeightMm: item.innerHeightMm,
+                lidThicknessMm: item.expakLidThicknessMm ?? 12,
+                baseThicknessMm: item.expakBaseThicknessMm ?? 12,
+                sideThicknessMm: item.expakSideThicknessMm ?? 12,
+                endThicknessMm: item.expakEndThicknessMm ?? 12,
+                tongueGroove: item.expakTongueGroove !== false,
+                foldSteelEdge: item.expakFoldSteelEdge !== false,
+                steelStrapCount: item.steelStrapCount,
+                strapWidthMm: item.strapWidthMm,
+                strapWidthMode: item.strapWidthMode === 'auto' ? 'auto' : 'manual',
+                strapDirection: item.strapDirection,
+                strapTonguePitchMm: item.strapTonguePitchMm ?? 150,
+                steelCornerGuard: item.steelCornerGuard !== false,
+                steelLiftIron: item.steelLiftIron !== false,
+                entryDirection: item.entryDirection,
+                productionQuantity: productionQuantityOf(item),
+                cutting: normalizeCuttingSettings(item.cutting),
+                sizeBasis: item.sizeBasis ?? 'inner',
+                productLengthMm: item.productLengthMm,
+                productWidthMm: item.productWidthMm,
+                productHeightMm: item.productHeightMm,
+                clearanceMm: item.clearanceMm ?? 0,
+                bottomBufferMm: item.bottomBufferMm ?? 0,
+              }
           : {
               innerLengthMm: item.innerLengthMm,
               innerWidthMm: item.innerWidthMm,
@@ -1471,7 +1893,11 @@ export const projectPayload = (
               runnerCount: item.runnerCount,
               runnerWidthMm: item.runnerWidthMm,
               strapWidthMm: item.strapWidthMm,
+              strapWidthMode: item.strapWidthMode === 'auto' ? 'auto' : 'manual',
               strapDirection: item.strapDirection,
+              strapTonguePitchMm: item.strapTonguePitchMm ?? 150,
+              steelCornerGuard: item.steelCornerGuard !== false,
+              steelLiftIron: item.steelLiftIron !== false,
               entryDirection: item.entryDirection,
               productionQuantity: productionQuantityOf(item),
               cutting: normalizeCuttingSettings(item.cutting),
@@ -1526,9 +1952,9 @@ const normalizeUnitDraft = (unit: UnitDraft): UnitDraft => {
       dunnageThicknessMm: params.thicknessMm,
       dunnageQuantity: params.quantity,
       dunnageArrangement: params.arrangement,
-      topDeckMode: unit.topDeckMode === 'manual' ? 'manual' : 'auto',
+      topDeckMode: deckModeOf(unit.topDeckMode) ?? 'auto',
       topDeckCount: unit.topDeckCount ?? null,
-      bottomDeckMode: unit.bottomDeckMode === 'manual' ? 'manual' : 'auto',
+      bottomDeckMode: deckModeOf(unit.bottomDeckMode) ?? 'auto',
       bottomDeckCount: unit.bottomDeckCount ?? null,
       parts: unit.parts?.length ? unit.parts : deriveDunnageParts(params),
     };
@@ -1549,9 +1975,9 @@ const normalizeUnitDraft = (unit: UnitDraft): UnitDraft => {
       ...params,
       lengthMm: outer.lengthMm,
       widthMm: outer.widthMm,
-      topDeckMode: unit.topDeckMode === 'manual' ? 'manual' : 'auto',
+      topDeckMode: deckModeOf(unit.topDeckMode) ?? 'auto',
       topDeckCount: unit.topDeckCount ?? null,
-      bottomDeckMode: unit.bottomDeckMode === 'manual' ? 'manual' : 'auto',
+      bottomDeckMode: deckModeOf(unit.bottomDeckMode) ?? 'auto',
       bottomDeckCount: unit.bottomDeckCount ?? null,
       parts: unit.parts?.length ? unit.parts : deriveDividerParts(params),
     };
@@ -1580,11 +2006,45 @@ const normalizeUnitDraft = (unit: UnitDraft): UnitDraft => {
       ...params,
       lengthMm: outer.lengthMm,
       widthMm: outer.widthMm,
-      topDeckMode: unit.topDeckMode === 'manual' ? 'manual' : 'auto',
+      topDeckMode: deckModeOf(unit.topDeckMode) ?? 'auto',
       topDeckCount: unit.topDeckCount ?? null,
-      bottomDeckMode: unit.bottomDeckMode === 'manual' ? 'manual' : 'auto',
+      bottomDeckMode: deckModeOf(unit.bottomDeckMode) ?? 'auto',
       bottomDeckCount: unit.bottomDeckCount ?? null,
       parts: unit.parts?.length ? unit.parts : deriveFrameParts(params),
+    };
+  }
+  if (isExpak(unit.unitType)) {
+    const params = expakParamsOf(unit);
+    const outer = deriveExpakOuter(params);
+    return {
+      ...unit,
+      innerLengthMm: params.innerLengthMm,
+      innerWidthMm: params.innerWidthMm,
+      innerHeightMm: params.innerHeightMm,
+      expakLidThicknessMm: params.lidThicknessMm,
+      expakBaseThicknessMm: params.baseThicknessMm,
+      expakSideThicknessMm: params.sideThicknessMm,
+      expakEndThicknessMm: params.endThicknessMm,
+      steelStrapCount: params.steelStrapCount ?? 4,
+      strapWidthMode: params.strapWidthMode === 'manual' ? 'manual' : 'auto',
+      strapWidthMm: params.strapWidthMm ?? 30,
+      strapDirection: params.strapDirection === 'both' ? 'both' : 'horizontal',
+      strapTonguePitchMm: params.strapTonguePitchMm ?? 150,
+      steelCornerGuard: params.steelCornerGuard !== false,
+      steelLiftIron: params.steelLiftIron !== false,
+      sizeBasis: params.sizeBasis === 'product' ? 'product' : 'inner',
+      productLengthMm: params.productLengthMm ?? params.innerLengthMm,
+      productWidthMm: params.productWidthMm ?? params.innerWidthMm,
+      productHeightMm: params.productHeightMm ?? params.innerHeightMm,
+      clearanceMm: params.clearanceMm ?? 0,
+      bottomBufferMm: params.bottomBufferMm ?? 0,
+      lengthMm: outer.lengthMm,
+      widthMm: outer.widthMm,
+      topDeckMode: deckModeOf(unit.topDeckMode) ?? 'auto',
+      topDeckCount: unit.topDeckCount ?? null,
+      bottomDeckMode: deckModeOf(unit.bottomDeckMode) ?? 'auto',
+      bottomDeckCount: unit.bottomDeckCount ?? null,
+      parts: unit.parts?.length ? unit.parts : deriveExpakParts(params),
     };
   }
   if (isCrateLike(unit.unitType)) {
@@ -1602,7 +2062,18 @@ const normalizeUnitDraft = (unit: UnitDraft): UnitDraft => {
       runnerCount: numberOr(unit.runnerCount, 3),
       runnerWidthMm: numberOr(unit.runnerWidthMm, 90),
       strapWidthMm: numberInRange(unit.strapWidthMm, 30, 10, 60),
+      strapWidthMode:
+        unit.strapWidthMode === 'manual'
+          ? ('manual' as const)
+          : unit.strapWidthMode === 'auto'
+            ? ('auto' as const)
+            : unit.unitType === 'STEEL_STRAP'
+              ? ('auto' as const)
+              : ('manual' as const),
       strapDirection: unit.strapDirection === 'both' ? ('both' as const) : ('horizontal' as const),
+      strapTonguePitchMm: numberInRange(unit.strapTonguePitchMm, 150, 50, 150),
+      steelCornerGuard: unit.steelCornerGuard !== false,
+      steelLiftIron: unit.steelLiftIron !== false,
       panelThicknessMm: 15,
       panelCoverage: 'none' as const,
       hasLid: true,
@@ -1613,9 +2084,9 @@ const normalizeUnitDraft = (unit: UnitDraft): UnitDraft => {
       ...params,
       lengthMm: outer.lengthMm,
       widthMm: outer.widthMm,
-      topDeckMode: unit.topDeckMode === 'manual' ? 'manual' : 'auto',
+      topDeckMode: deckModeOf(unit.topDeckMode) ?? 'auto',
       topDeckCount: unit.topDeckCount ?? null,
-      bottomDeckMode: unit.bottomDeckMode === 'manual' ? 'manual' : 'auto',
+      bottomDeckMode: deckModeOf(unit.bottomDeckMode) ?? 'auto',
       bottomDeckCount: unit.bottomDeckCount ?? null,
       parts: !legacyCrate && unit.parts?.length ? unit.parts : deriveCrateParts(params),
     };
@@ -1633,15 +2104,23 @@ const normalizeUnitDraft = (unit: UnitDraft): UnitDraft => {
     runnerCount: numberOr(unit.runnerCount, 3),
     runnerWidthMm: numberOr(unit.runnerWidthMm, 90),
     strapWidthMm: numberInRange(unit.strapWidthMm, 30, 10, 60),
+    strapWidthMode: unit.strapWidthMode === 'auto' ? 'auto' : 'manual',
     strapDirection: unit.strapDirection === 'both' ? 'both' : 'horizontal',
+    strapTonguePitchMm: numberInRange(unit.strapTonguePitchMm, 150, 50, 150),
+    steelCornerGuard: unit.steelCornerGuard !== false,
+    steelLiftIron: unit.steelLiftIron !== false,
     panelThicknessMm: numberOrZero(unit.panelThicknessMm, 15),
     panelCoverage:
       unit.panelCoverage === 'sides' || unit.panelCoverage === 'full' ? unit.panelCoverage : 'none',
     hasLid: unit.hasLid !== false,
-    topDeckMode: unit.topDeckMode === 'manual' ? 'manual' : 'auto',
-    topDeckCount: unit.topDeckMode === 'manual' ? (unit.topDeckCount ?? null) : null,
-    bottomDeckMode: unit.bottomDeckMode === 'manual' ? 'manual' : 'auto',
-    bottomDeckCount: unit.bottomDeckMode === 'manual' ? (unit.bottomDeckCount ?? null) : null,
+    topDeckMode: deckModeOf(unit.topDeckMode) ?? 'auto',
+    topDeckCount:
+      (deckModeOf(unit.topDeckMode) ?? 'auto') === 'manual' ? (unit.topDeckCount ?? null) : null,
+    bottomDeckMode: deckModeOf(unit.bottomDeckMode) ?? 'auto',
+    bottomDeckCount:
+      (deckModeOf(unit.bottomDeckMode) ?? 'auto') === 'manual'
+        ? (unit.bottomDeckCount ?? null)
+        : null,
     parts: unit.parts?.length
       ? unit.parts
       : palletTemplateComponents(

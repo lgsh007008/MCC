@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { TenantExtensionDto } from './extension.dto.js';
 
-// 行业包契约（design/租户.md §6.6）：只列形状，运行时校验由 @mcc/shared 的 zod schema 承担。
+// 行业包契约（design/租户.md §6.5）：只列形状，运行时校验由 @mcc/shared 的 zod schema 承担。
 // 包成员由代码注册表 EXTENSION_MODULES.availability.packageKey 反推，接口只读下发。
 export class PackageDto {
   @ApiProperty({ type: String })

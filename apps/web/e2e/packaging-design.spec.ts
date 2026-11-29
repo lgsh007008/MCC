@@ -117,13 +117,13 @@ test('包装设计：单元目录、顶栏内联方案名、单单元保存、�
     await page.getByRole('button', { name: '展开侧边栏' }).click();
     await expect(sidebar).toHaveAttribute('data-state', 'expanded');
 
-    // 新建欢迎态：无左右栏 / 视图栏 / 工具条，七类结构卡可点；未选结构前保存禁用
+    // 新建欢迎态：无左右栏 / 视图栏 / 工具条，八类结构卡可点；未选结构前保存禁用
     await expect(page.getByText('可用包装结构')).toBeVisible();
     await expect(page.getByRole('button', { name: '保存', exact: true })).toBeDisabled();
     await expect(page.getByRole('complementary', { name: '单元面板' })).toHaveCount(0);
     await expect(page.getByRole('complementary', { name: '工具条' })).toHaveCount(0);
     await expect(page.getByTestId('packaging-viewbar')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /开始设计：/ })).toHaveCount(7);
+    await expect(page.getByRole('button', { name: /开始设计：/ })).toHaveCount(8);
     await expect(page.locator('[data-welcome-ready="true"]')).toBeVisible();
     await page.getByRole('button', { name: /开始设计：托盘/ }).click();
     const unitPanel = page.getByRole('complementary', { name: '单元面板' });
@@ -235,10 +235,11 @@ test('包装设计：单元目录、顶栏内联方案名、单单元保存、�
     await expect(unitPanel.getByText('围板', { exact: true })).toBeVisible();
     await expect(unitPanel.getByText('垫木', { exact: true })).toBeVisible();
     await expect(unitPanel.getByText('钢带箱', { exact: true })).toBeVisible();
-    // 11 行模板项（托盘 5 + 其余 6 类各 1），每行都带轴测缩略图；类型小节不可折叠
-    await expect(unitPanel.locator('button[aria-pressed]')).toHaveCount(11);
+    await expect(unitPanel.getByText('ExPak 箱', { exact: true })).toBeVisible();
+    // 19 行模板项（托盘 9 + 其余 6 类各 1 + ExPak 4），每行都带轴测缩略图；类型小节不可折叠
+    await expect(unitPanel.locator('button[aria-pressed]')).toHaveCount(19);
     await expect(unitPanel.locator('button[aria-pressed] svg[aria-label="包装工程图"]')).toHaveCount(
-      11,
+      19,
     );
     await expect(unitPanel.locator('[aria-expanded]')).toHaveCount(0);
     await expect(unitPanel.getByRole('button', { name: '添加托盘' })).toHaveCount(0);
@@ -587,7 +588,8 @@ test('包装设计：铺板自动 / 手动、上限提示与木箱参数联动',
   await unitPanel.getByRole('button', { name: '钢带箱 · 钢带箱 G 型' }).click();
   await expect(toolPanel.getByLabel('框架厚度（mm）')).toHaveValue('0');
   await expect(toolPanel.getByLabel('钢带数量（道）')).toHaveValue('4');
-  await expect(toolPanel.getByLabel('钢带宽度（mm）')).toHaveValue('30');
+  await expect(toolPanel.getByLabel('钢带宽度模式')).toContainText('自动');
+  await expect(toolPanel.getByLabel('钢带宽度（手动，mm）')).toHaveValue('30');
   await expect(toolPanel.getByLabel('钢带方向')).toContainText('横向');
   await expect(toolPanel.getByText('1230 × 830 × 1020 mm')).toBeVisible();
   await toolPanel.getByLabel('钢带方向').click();
@@ -624,6 +626,20 @@ test('包装设计：铺板自动 / 手动、上限提示与木箱参数联动',
   await expect(toolPanel.getByText('1200 × 270 × 90 mm')).toBeVisible();
   await toolPanel.getByLabel('数量', { exact: true }).fill('4');
   await expect(toolPanel.getByText('1200 × 360 × 90 mm')).toBeVisible();
+
+  // ExPak：舌槽 / 折叠钢边默认值、折叠铰链 BOM 与钢带详图说明
+  await unitPanel.getByRole('button', { name: 'ExPak 箱 · ExPak-P 套筒箱' }).click();
+  await expect(toolPanel.getByLabel('舌槽')).toContainText('有');
+  await expect(toolPanel.getByLabel('折叠钢边')).toContainText('有');
+  await toolPanel.getByRole('tab', { name: '料单', exact: true }).click();
+  await expect(toolPanel.getByText('铰链（折叠钢带）')).toBeVisible();
+  await page
+    .getByTestId('packaging-viewbar')
+    .getByRole('button', { name: '图纸', exact: true })
+    .click();
+  await page.getByRole('button', { name: '钢带详图', exact: true }).click();
+  await expect(page.getByText('舌槽：有（板边舌头均布）')).toBeVisible();
+  await expect(page.getByText('折叠钢边：有（4 处铰链）')).toBeVisible();
 });
 
 test('包装设计：方案库、右栏统一面板、自动宽屏、撤销重做、草稿恢复与分屏', async ({

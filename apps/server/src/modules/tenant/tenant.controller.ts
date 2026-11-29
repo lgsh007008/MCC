@@ -20,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import {
   tenantCreateSchema,
+  tenantDefaultModuleInputSchema,
   tenantExtensionCreateSchema,
   tenantExtensionStatusInputSchema,
   tenantExtensionUpdateSchema,
@@ -31,6 +32,7 @@ import {
   tenantStatusInputSchema,
   tenantUpdateSchema,
   type TenantCreateInput,
+  type TenantDefaultModuleInput,
   type TenantExtensionCreateInput,
   type TenantExtensionStatusInput,
   type TenantExtensionSummary,
@@ -54,6 +56,7 @@ import { RedisService } from '../../common/redis.service.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import {
   TenantCreateBodyDto,
+  TenantDefaultModuleBodyDto,
   TenantDetailDto,
   TenantFeaturesBodyDto,
   TenantListDto,
@@ -275,6 +278,24 @@ export class TenantController {
     @Body(new ZodValidationPipe(tenantStatusInputSchema)) body: TenantStatusInput,
   ): Promise<TenantDetailDto> {
     return this.tenantService.setStatus(id, body);
+  }
+
+  @Put(':id/default-module')
+  @RequirePlatformScopes('platform:tenant:manage')
+  @PlatformAuditAction({
+    domain: 'tenant',
+    action: 'update-tenant-default-module',
+    label: '设置默认落地模块',
+    objectType: 'tenant',
+  })
+  @ApiOperation({ summary: '设置 / 清除登录默认落地模块（只接受该租户启用中的模块）' })
+  @ApiBody({ type: TenantDefaultModuleBodyDto })
+  @ApiOkResponse({ type: TenantDetailDto })
+  setDefaultModule(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(tenantDefaultModuleInputSchema)) body: TenantDefaultModuleInput,
+  ): Promise<TenantDetailDto> {
+    return this.tenantService.setDefaultModule(id, body.moduleKey);
   }
 
   @Put(':id/plan')

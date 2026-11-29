@@ -92,8 +92,13 @@ describe('packagingExportEventSchema', () => {
 describe('PACKAGING_DEFAULT_TEMPLATES', () => {
   it('预置托盘模板与木箱 G 型模板', () => {
     const pallet = PACKAGING_DEFAULT_TEMPLATES.filter((template) => template.unitType === 'PALLET');
-    expect(pallet).toHaveLength(6);
-    expect(pallet.map((template) => template.code)).toContain('block');
+    expect(pallet).toHaveLength(10);
+    const palletCodes = pallet.map((template) => template.code);
+    expect(palletCodes).toContain('block');
+    expect(palletCodes).toContain('stringer-reversible');
+    expect(palletCodes).toContain('wing');
+    expect(palletCodes).toContain('wing-double');
+    expect(palletCodes).toContain('wing-reversible');
     const crate = PACKAGING_DEFAULT_TEMPLATES.find((template) => template.code === 'crate-g');
     expect(crate?.unitType).toBe('CRATE');
     expect(crate?.definition.schemaVersion).toBe(1);

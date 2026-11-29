@@ -6,6 +6,7 @@ import {
 } from '@mcc/shared';
 import {
   EXTENSION_NAV,
+  defaultLandingPath,
   findNavByPath,
   navGroups,
   platformNavItems,
@@ -62,6 +63,27 @@ describe('导航图标', () => {
       ...platformNavItems.map((item) => item.icon),
     ];
     expect(new Set(icons).size).toBe(icons.length);
+  });
+});
+
+// 登录默认落地（R-租户-005）：只认启用中的扩展 + 当前账号权限，任一不满足即回首页。
+describe('登录默认落地', () => {
+  it('未配置或模块未启用时回首页', () => {
+    expect(defaultLandingPath(null, SYSTEM_ROLE_SCOPES, allExtensions)).toBeNull();
+    expect(defaultLandingPath('packaging', SYSTEM_ROLE_SCOPES, [])).toBeNull();
+  });
+
+  it('命中启用模块时取该模块第一个有权限的菜单', () => {
+    expect(defaultLandingPath('packaging', SYSTEM_ROLE_SCOPES, allExtensions)).toBe(
+      '/admin/packaging-design',
+    );
+    expect(defaultLandingPath('production', SYSTEM_ROLE_SCOPES, [productionExtension])).toBe(
+      '/admin/production/batches',
+    );
+  });
+
+  it('账号缺该模块权限时回首页', () => {
+    expect(defaultLandingPath('order', ['customer:view'], [orderExtension])).toBeNull();
   });
 });
 

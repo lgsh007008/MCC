@@ -72,7 +72,61 @@ export const PALLET_TEMPLATE_OPTIONS: PalletTemplateOption[] = [
   { value: 'notched', label: '开槽纵梁四向进叉', defaultLengthMm: 1100, defaultWidthMm: 1100 },
   { value: 'skid', label: '滑木', defaultLengthMm: 1200, defaultWidthMm: 800 },
   { value: 'plywood', label: '胶合板', defaultLengthMm: 1200, defaultWidthMm: 800 },
+  { value: 'stringer-reversible', label: '双面可逆纵梁', defaultLengthMm: 1100, defaultWidthMm: 1100 },
+  { value: 'wing', label: '单面翼式', defaultLengthMm: 1200, defaultWidthMm: 800 },
+  { value: 'wing-double', label: '双面不可逆翼式', defaultLengthMm: 1200, defaultWidthMm: 800 },
+  { value: 'wing-reversible', label: '双面可逆翼式', defaultLengthMm: 1100, defaultWidthMm: 1100 },
 ];
+
+/** 翼式托盘的纵梁两端内缩量（product/包装设计.md R-012）。 */
+export const PALLET_WING_INSET_MM = 100;
+
+const palletDeckParts = (
+  lengthMm: number,
+  widthMm: number,
+  topCount: number,
+  bottomCount: number,
+  stringerLengthMm = lengthMm,
+) => {
+  const base = { wastePct: 0.08, processCost: 1.2, priceOverride: 0 };
+  return [
+    {
+      role: 'topDeck' as const,
+      name: '面板',
+      materialCode: 'pine',
+      orientation: 'y' as const,
+      lengthMm: widthMm,
+      widthMm: 90,
+      heightMm: 20,
+      quantity: topCount,
+      ...base,
+    },
+    {
+      role: 'stringer' as const,
+      name: '纵梁',
+      materialCode: 'pine',
+      orientation: 'x' as const,
+      lengthMm: stringerLengthMm,
+      widthMm: 38,
+      heightMm: 90,
+      quantity: 3,
+      wastePct: 0.1,
+      processCost: 3,
+      priceOverride: 0,
+    },
+    {
+      role: 'bottomDeck' as const,
+      name: '底板',
+      materialCode: 'pine',
+      orientation: 'y' as const,
+      lengthMm: widthMm,
+      widthMm: 90,
+      heightMm: 20,
+      quantity: bottomCount,
+      ...base,
+    },
+  ];
+};
 
 export function palletTemplateComponents(
   templateType: PalletTemplateType,
@@ -122,6 +176,23 @@ export function palletTemplateComponents(
         priceOverride: 0,
       },
     ];
+  }
+  if (templateType === 'stringer-reversible') {
+    return palletDeckParts(lengthMm, widthMm, 7, 7);
+  }
+  if (
+    templateType === 'wing' ||
+    templateType === 'wing-double' ||
+    templateType === 'wing-reversible'
+  ) {
+    const bottomCount = templateType === 'wing' ? 3 : templateType === 'wing-double' ? 5 : 7;
+    return palletDeckParts(
+      lengthMm,
+      widthMm,
+      7,
+      bottomCount,
+      Math.max(1, lengthMm - 2 * PALLET_WING_INSET_MM),
+    );
   }
   if (templateType === 'stringer' || templateType === 'notched') {
     return [
@@ -246,7 +317,30 @@ export function palletTemplateComponents(
 /** 铺板数量手动上限（product/包装设计.md R-包装设计-015）：超出按上限计算并在左栏显式提示。 */
 export const PALLET_DECK_MAX = 10;
 
-export type PalletDeckMode = 'auto' | 'manual';
+export type PalletDeckMode = 'auto' | 'manual' | 'tight' | 'sheet';
+
+export interface PalletDeckSetting {
+  mode: PalletDeckMode;
+  count?: number | null;
+}
+
+export interface PalletDeckDims {
+  lengthMm: number;
+  widthMm: number;
+}
+
+/** 密排上限：防御异常尺寸导致构件数量超出契约上限。 */
+const PALLET_DECK_TIGHT_MAX = 200;
+
+const deckPartOf = (
+  templateType: PalletTemplateType,
+  lengthMm: number,
+  widthMm: number,
+  role: 'topDeck' | 'bottomDeck',
+): PalletComponentInput | undefined =>
+  palletTemplateComponents(templateType, lengthMm, widthMm).find(
+    (component) => component.role === role,
+  );
 
 export interface PalletDeckCounts {
   /** 上铺板（面板）数量；模板无面板时为 null */
@@ -294,6 +388,72 @@ export function applyPalletDeckCounts(
     }
     if (component.role === 'bottomDeck' && counts.bottom != null) {
       return { ...component, quantity: clampPalletDeckCount(counts.bottom) };
+    }
+    return component;
+  });
+}
+
+/** 当前模板与尺寸下某个铺板模式的实际数量；模板无该铺板时返回 null。 */
+export function palletDeckResolvedCount(
+  templateType: PalletTemplateType,
+  lengthMm: number,
+  widthMm: number,
+  deck: 'top' | 'bottom',
+  mode: PalletDeckMode,
+  count?: number | null,
+): number | null {
+  const role = deck === 'top' ? 'topDeck' : 'bottomDeck';
+  const part = deckPartOf(templateType, lengthMm, widthMm, role);
+  if (!part) return null;
+  if (mode === 'sheet') return 1;
+  if (mode === 'tight') {
+    const span = part.orientation === 'y' ? lengthMm : widthMm;
+    return Math.min(
+      PALLET_DECK_TIGHT_MAX,
+      Math.max(1, Math.floor(Math.max(0, span) / Math.max(1, part.widthMm))),
+    );
+  }
+  if (mode === 'manual') {
+    return clampPalletDeckCount(count ?? part.quantity);
+  }
+  return Math.max(1, Math.round(part.quantity));
+}
+
+/**
+ * 把铺板模式写回构件：
+ * auto 保持模板数量；tight 按板宽取整；manual 使用用户数量；sheet 转为 1 块满铺整板。
+ */
+export function applyPalletDeckMode(
+  components: PalletComponentInput[],
+  settings: { top: PalletDeckSetting; bottom: PalletDeckSetting },
+  dims: PalletDeckDims,
+): PalletComponentInput[] {
+  return components.map((component) => {
+    if (component.role !== 'topDeck' && component.role !== 'bottomDeck') {
+      return component;
+    }
+    const setting = component.role === 'topDeck' ? settings.top : settings.bottom;
+    if (setting.mode === 'sheet') {
+      return {
+        ...component,
+        orientation: 'x',
+        lengthMm: Math.max(1, Math.round(dims.lengthMm)),
+        widthMm: Math.max(1, Math.round(dims.widthMm)),
+        quantity: 1,
+      };
+    }
+    if (setting.mode === 'tight') {
+      const span = component.orientation === 'y' ? dims.lengthMm : dims.widthMm;
+      return {
+        ...component,
+        quantity: Math.min(
+          PALLET_DECK_TIGHT_MAX,
+          Math.max(1, Math.floor(Math.max(0, span) / Math.max(1, component.widthMm))),
+        ),
+      };
+    }
+    if (setting.mode === 'manual' && setting.count != null) {
+      return { ...component, quantity: clampPalletDeckCount(setting.count) };
     }
     return component;
   });

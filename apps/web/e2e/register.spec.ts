@@ -56,7 +56,7 @@ test('注册企业 → 自动进入后台 → 退出 → 新手机号登录', as
   await expect(page.getByText('尚未开通业务模块')).toBeVisible();
 });
 
-test('注册选行业包：自动安装并直接进入包装设计', async ({ page }) => {
+test('注册选行业包：自动安装并进入首页，包装设计快捷入口可见', async ({ page }) => {
   const stamp = Date.now();
   const companyName = `e2e-行业包-${stamp}`;
   const adminName = `e2e-行业管理员-${stamp}`;
@@ -74,12 +74,14 @@ test('注册选行业包：自动安装并直接进入包装设计', async ({ pa
   await page.getByLabel('确认密码', { exact: true }).fill(password);
   await page.getByRole('button', { name: '注册并进入' }).click();
 
-  // 包装设计是该租户唯一可见菜单：落地页直达，空态不再出现
-  await expect(page).toHaveURL(/\/admin\/packaging-design$/);
-  await expect(page.getByRole('link', { name: '包装设计', exact: true })).toBeVisible();
+  // 新租户未配置默认落地 → 进首页；包装设计作为快捷入口出现，空态不出现
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(
+    page.getByRole('main').getByRole('link', { name: '包装设计', exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole('tablist', { name: '页面标签' }).getByRole('tab', {
-      name: '包装设计',
+      name: '首页',
       exact: true,
     }),
   ).toHaveAttribute('aria-selected', 'true');

@@ -9,16 +9,22 @@ import {
   buildCrateGeometry,
   buildDividerGeometry,
   buildDunnageGeometry,
+  buildExpakGeometry,
   buildFrameGeometry,
   buildPalletGeometry,
   buildUnitDrawingSheets,
   calcPalletBom,
+  calcSteelHardwareBom,
   evaluatePackagingConclusion,
+  expakBoxTypeOf,
+  expakDefaultFeatures,
   PACKAGING_CONCLUSION_LABELS,
   PACKAGING_UNIT_TYPE_LABELS,
+  resolveSteelBandWidth,
   validateCrateStructure,
   validateDividerStructure,
   validateDunnageStructure,
+  validateExpakStructure,
   validateFrameStructure,
   validatePalletStructure,
   type ApiSchemas,
@@ -71,7 +77,15 @@ const numberParamZero = (value: unknown, fallback: number): number =>
 
 const toDrawingUnitType = (
   value: string,
-): 'PALLET' | 'CRATE' | 'SKID' | 'FRAME' | 'DIVIDER' | 'DUNNAGE' | 'STEEL_STRAP' =>
+):
+  | 'PALLET'
+  | 'CRATE'
+  | 'SKID'
+  | 'FRAME'
+  | 'DIVIDER'
+  | 'DUNNAGE'
+  | 'STEEL_STRAP'
+  | 'EXPAK' =>
   value === 'PALLET'
     ? 'PALLET'
     : value === 'SKID'
@@ -84,7 +98,9 @@ const toDrawingUnitType = (
             ? 'DUNNAGE'
             : value === 'STEEL_STRAP'
               ? 'STEEL_STRAP'
-              : 'CRATE';
+              : value === 'EXPAK'
+                ? 'EXPAK'
+                : 'CRATE';
 
 const unitTypeLabel = (value: string): string =>
   PACKAGING_UNIT_TYPE_LABELS[value as PackagingUnitType] ?? value;
@@ -176,6 +192,20 @@ export default function PackagingReportPage(): React.ReactElement {
               },
               components,
             )
+          : unit.unitType === 'EXPAK'
+          ? buildExpakGeometry(
+              {
+                boxType: expakBoxTypeOf(unit.templateCode),
+                outerLengthMm: unit.lengthMm,
+                outerWidthMm: unit.widthMm,
+                innerHeightMm,
+                lidThicknessMm: numberParam(unit.params?.lidThicknessMm, 12),
+                baseThicknessMm: numberParam(unit.params?.baseThicknessMm, 12),
+                sideThicknessMm: numberParam(unit.params?.sideThicknessMm, 12),
+                endThicknessMm: numberParam(unit.params?.endThicknessMm, 12),
+              },
+              components,
+            )
           : unit.unitType !== 'PALLET'
             ? buildCrateGeometry(
                 {
@@ -197,7 +227,41 @@ export default function PackagingReportPage(): React.ReactElement {
                 },
                 components,
               );
-      const bom = calcPalletBom(components, materials);
+      const expakFeatures =
+        unit.unitType === 'EXPAK'
+          ? expakDefaultFeatures(expakBoxTypeOf(unit.templateCode))
+          : undefined;
+      const tongueGroove =
+        unit.unitType === 'EXPAK'
+          ? typeof unit.params?.tongueGroove === 'boolean'
+            ? unit.params.tongueGroove
+            : (expakFeatures?.tongueGroove ?? false)
+          : false;
+      const foldSteelEdge =
+        unit.unitType === 'EXPAK'
+          ? typeof unit.params?.foldSteelEdge === 'boolean'
+            ? unit.params.foldSteelEdge
+            : (expakFeatures?.foldSteelEdge ?? false)
+          : false;
+      const steelExtras =
+        unit.unitType === 'STEEL_STRAP' || unit.unitType === 'EXPAK'
+          ? calcSteelHardwareBom({
+              outerLengthMm: unit.lengthMm,
+              outerWidthMm: unit.widthMm,
+              outerHeightMm: geometry.H,
+              innerLengthMm: numberParam(unit.params?.innerLengthMm, unit.lengthMm),
+              innerWidthMm: numberParam(unit.params?.innerWidthMm, unit.widthMm),
+              innerHeightMm,
+              strapCount: numberParamZero(unit.params?.steelStrapCount, 4),
+              strapDirection:
+                unit.params?.strapDirection === 'both' ? 'both' : 'horizontal',
+              tonguePitchMm: numberParamZero(unit.params?.strapTonguePitchMm, 150),
+              cornerGuard: unit.params?.steelCornerGuard !== false,
+              liftIron: unit.params?.steelLiftIron !== false,
+              foldSteel: foldSteelEdge,
+            })
+          : undefined;
+      const bom = calcPalletBom(components, materials, undefined, steelExtras);
       const productionQuantity = Math.max(
         1,
         Math.round(numberParam(unit.params?.productionQuantity, 1)),
@@ -217,13 +281,40 @@ export default function PackagingReportPage(): React.ReactElement {
             })
           : unit.unitType === 'FRAME'
           ? validateFrameStructure(components, { panelCoverage, hasLid })
-          : unit.unitType !== 'PALLET'
-            ? validateCrateStructure(components)
-            : validatePalletStructure(
-                { widthMm: unit.widthMm, templateType: unit.templateCode as PalletTemplateType },
-                components,
-              );
-      const sheet = buildUnitDrawingSheets({
+          : unit.unitType === 'EXPAK'
+            ? validateExpakStructure(components)
+            : unit.unitType !== 'PALLET'
+              ? validateCrateStructure(components)
+              : validatePalletStructure(
+                  { widthMm: unit.widthMm, templateType: unit.templateCode as PalletTemplateType },
+                  components,
+                );
+      const steelDetail =
+        unit.unitType === 'STEEL_STRAP' || unit.unitType === 'EXPAK'
+          ? {
+              bandWidthMm: resolveSteelBandWidth({
+                outerLengthMm: unit.lengthMm,
+                outerWidthMm: unit.widthMm,
+                outerHeightMm: geometry.H,
+                strapWidthMode:
+                  unit.params?.strapWidthMode === 'manual' ? 'manual' : 'auto',
+                strapWidthMm: numberParamZero(unit.params?.strapWidthMm, 30),
+              }),
+              bandPitchMm: numberParamZero(unit.params?.strapTonguePitchMm, 150),
+              tongueCount:
+                steelExtras?.find((item) => item.name === '扣舌')?.quantity ?? 0,
+              bandCount: numberParamZero(unit.params?.steelStrapCount, 4),
+              direction:
+                unit.params?.strapDirection === 'both' ? ('both' as const) : ('horizontal' as const),
+              cornerGuard: unit.params?.steelCornerGuard !== false,
+              liftIron: unit.params?.steelLiftIron !== false,
+              tongueGroove,
+              foldSteelEdge,
+              cornerSpecText: steelExtras?.find((item) => item.name.startsWith('护角'))?.spec,
+              liftSpecText: steelExtras?.find((item) => item.name === '起吊护铁')?.spec,
+            }
+          : undefined;
+      const sheets = buildUnitDrawingSheets({
         projectCode: project.code,
         projectName: project.name,
         customerName: project.customerName,
@@ -231,7 +322,8 @@ export default function PackagingReportPage(): React.ReactElement {
         unitType: toDrawingUnitType(unit.unitType),
         drawingNo: `${project.code}-U${String(index + 1).padStart(2, '0')}-01`,
         geometry,
-      })[0]!;
+        steelDetail,
+      });
       const conclusion = evaluatePackagingConclusion({
         unitType: toDrawingUnitType(unit.unitType),
         targetLoadKg: unit.targetLoadKg,
@@ -242,7 +334,7 @@ export default function PackagingReportPage(): React.ReactElement {
         innerWidthMm: numberParam(unit.params?.innerWidthMm, unit.widthMm),
         issues,
       });
-      return { unit, components, geometry, bom, issues, conclusion, sheet, index, productionQuantity };
+      return { unit, components, geometry, bom, issues, conclusion, sheets, index, productionQuantity };
     });
     return { project, units, materials };
   }, [projectQuery.data, materialsQuery.data]);
@@ -348,7 +440,7 @@ export default function PackagingReportPage(): React.ReactElement {
                 <div>
                   外形 {item.geometry.L}×{item.geometry.W}×{item.geometry.H} mm
                 </div>
-                <div>图号 {item.sheet.drawingNo}</div>
+                <div>图号 {item.sheets[0]!.drawingNo}</div>
                 <div>制作数量 {item.productionQuantity} 件</div>
               </div>
             </header>
@@ -408,8 +500,17 @@ export default function PackagingReportPage(): React.ReactElement {
               </p>
             </section>
 
-            <section className="mt-4">
-              <SheetView sheet={item.sheet} />
+            <section className="mt-4 space-y-3">
+              {item.sheets.map((sheet, sheetIndex) => (
+                <div key={sheet.drawingNo} className="break-inside-avoid">
+                  {item.sheets.length > 1 ? (
+                    <div className="mb-1 text-xs text-neutral-500">
+                      图纸 {sheetIndex + 1} / {item.sheets.length} · {sheet.sheetName ?? '总装图'}
+                    </div>
+                  ) : null}
+                  <SheetView sheet={sheet} />
+                </div>
+              ))}
             </section>
 
             <section className="mt-5 break-inside-avoid">

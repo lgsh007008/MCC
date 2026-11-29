@@ -2,6 +2,7 @@ import {
   buildCrateGeometry,
   buildDividerGeometry,
   buildDunnageGeometry,
+  buildExpakGeometry,
   buildFrameGeometry,
   buildPalletGeometry,
   deriveDividerOuter,
@@ -9,7 +10,7 @@ import {
   type PalletGeometry,
   type PalletTemplateType,
 } from '@mcc/shared';
-import { dividerParamsOf, frameParamsOf, type UnitDraft } from './document';
+import { dividerParamsOf, expakParamsOf, frameParamsOf, type UnitDraft } from './document';
 
 // 单元几何分发（design/包装设计.md §4.1）：工作台与方案库缩略图共用，
 // 保证缩略图、2D / 3D、BOM 消费同一份派生结果。
@@ -64,6 +65,22 @@ function buildRawGeometryForUnit(unit: UnitDraft): PalletGeometry {
         bottomThicknessMm: unit.bottomThicknessMm,
         baseHeightMm: unit.baseHeightMm,
         outerHeightMm: deriveFrameOuter(params).heightMm,
+      },
+      components,
+    );
+  }
+  if (unit.unitType === 'EXPAK') {
+    const params = expakParamsOf(unit);
+    return buildExpakGeometry(
+      {
+        boxType: params.boxType,
+        outerLengthMm: unit.lengthMm,
+        outerWidthMm: unit.widthMm,
+        innerHeightMm: params.innerHeightMm,
+        lidThicknessMm: params.lidThicknessMm ?? 12,
+        baseThicknessMm: params.baseThicknessMm ?? 12,
+        sideThicknessMm: params.sideThicknessMm ?? 12,
+        endThicknessMm: params.endThicknessMm ?? 12,
       },
       components,
     );

@@ -758,6 +758,47 @@
         ]
       }
     },
+    "/api/v1/ops/tenants/{id}/default-module": {
+      "put": {
+        "operationId": "TenantController_setDefaultModule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantDefaultModuleBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "设置 / 清除登录默认落地模块（只接受该租户启用中的模块）",
+        "tags": [
+          "ops-tenants"
+        ]
+      }
+    },
     "/api/v1/ops/tenants/{id}/plan": {
       "put": {
         "operationId": "TenantController_changePlan",
@@ -4943,7 +4984,8 @@
                 "FRAME",
                 "DIVIDER",
                 "DUNNAGE",
-                "STEEL_STRAP"
+                "STEEL_STRAP",
+                "EXPAK"
               ],
               "type": "string"
             }
@@ -5218,7 +5260,8 @@
                 "FRAME",
                 "DIVIDER",
                 "DUNNAGE",
-                "STEEL_STRAP"
+                "STEEL_STRAP",
+                "EXPAK"
               ],
               "type": "string"
             }
@@ -5654,6 +5697,11 @@
             "items": {
               "$ref": "#/components/schemas/TenantFeatureOverrideDto"
             }
+          },
+          "defaultModuleKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "登录默认落地模块（R-租户-005）；空表示登录后进首页"
           }
         },
         "required": [
@@ -5996,6 +6044,19 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "TenantDefaultModuleBodyDto": {
+        "type": "object",
+        "properties": {
+          "moduleKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "模块标识；null 表示清除，登录后进首页"
+          }
+        },
+        "required": [
+          "moduleKey"
         ]
       },
       "TenantPlanBodyDto": {
@@ -6389,6 +6450,11 @@
               "$ref": "#/components/schemas/TenantExtensionDto"
             }
           },
+          "defaultModuleKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "登录默认落地模块（R-租户-005）；空表示进首页"
+          },
           "mustChangePassword": {
             "type": "boolean",
             "description": "首次登录 / 重置密码后为 true，必须先改密"
@@ -6401,6 +6467,7 @@
           "permissions",
           "features",
           "extensions",
+          "defaultModuleKey",
           "mustChangePassword"
         ]
       },
@@ -6520,6 +6587,11 @@
               "$ref": "#/components/schemas/TenantExtensionDto"
             }
           },
+          "defaultModuleKey": {
+            "type": "string",
+            "nullable": true,
+            "description": "登录默认落地模块（刷新后重新下发）；空表示进首页"
+          },
           "mustChangePassword": {
             "type": "boolean",
             "description": "待改密标志：为 true 时前端进入强制改密"
@@ -6531,6 +6603,7 @@
           "permissions",
           "features",
           "extensions",
+          "defaultModuleKey",
           "mustChangePassword"
         ]
       },
@@ -11068,7 +11141,8 @@
               "FRAME",
               "DIVIDER",
               "DUNNAGE",
-              "STEEL_STRAP"
+              "STEEL_STRAP",
+              "EXPAK"
             ],
             "description": "单元类型",
             "default": "PALLET"

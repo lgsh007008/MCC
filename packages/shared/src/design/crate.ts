@@ -2,6 +2,7 @@ import type { PackagingPartInput } from '../packaging.schemas';
 import type { PalletComponentInput } from './pallet/schemas';
 import type { PalletGeometry, PalletPiece } from './pallet/geometry';
 import type { PalletIssue } from './pallet/validation';
+import { resolveSteelBandWidth } from './steel-hardware';
 
 // 木箱 G 型（product/包装设计.md R-包装设计-007 / R-包装设计-016）：
 // 结构（几何）与配置（参数）分离；外尺寸与构件都由参数派生，手工修改只作为覆盖。
@@ -30,8 +31,16 @@ export interface CrateParams {
   runnerWidthMm?: number;
   /** 钢带宽度，默认 30 */
   strapWidthMm?: number;
+  /** 钢带宽度模式：自动（按箱体最大外形取 36 / 42）/ 手动 */
+  strapWidthMode?: 'auto' | 'manual';
   /** 钢带方向：横向 / 纵横 */
   strapDirection?: 'horizontal' | 'both';
+  /** 扣舌间距（钢带箱），50–150，默认 150 */
+  strapTonguePitchMm?: number;
+  /** 护角开关（钢带箱），默认有 */
+  steelCornerGuard?: boolean;
+  /** 起吊护铁开关（钢带箱），默认有 */
+  steelLiftIron?: boolean;
   /** 尺寸口径：内尺寸（默认）/ 产品净尺寸 */
   sizeBasis?: 'inner' | 'product';
   productLengthMm?: number;
@@ -78,7 +87,11 @@ export const CRATE_DEFAULT_PARAMS: Required<CrateParams> = {
   runnerCount: 3,
   runnerWidthMm: 90,
   strapWidthMm: 30,
+  strapWidthMode: 'manual',
   strapDirection: 'horizontal',
+  strapTonguePitchMm: 150,
+  steelCornerGuard: true,
+  steelLiftIron: true,
   sizeBasis: 'inner',
   productLengthMm: 1200,
   productWidthMm: 800,
@@ -131,10 +144,13 @@ export function deriveCrateParts(params: CrateParams): PackagingPartInput[] {
     0,
     Math.min(6, Math.round(params.steelStrapCount ?? CRATE_DEFAULT_PARAMS.steelStrapCount ?? 2)),
   );
-  const strapWidthMm = Math.max(
-    10,
-    Math.min(60, Math.round(params.strapWidthMm ?? CRATE_DEFAULT_PARAMS.strapWidthMm ?? 30)),
-  );
+  const strapWidthMm = resolveSteelBandWidth({
+    outerLengthMm: outer.lengthMm,
+    outerWidthMm: outer.widthMm,
+    outerHeightMm: outer.heightMm,
+    strapWidthMode: params.strapWidthMode,
+    strapWidthMm: params.strapWidthMm,
+  });
   const strapBoth = params.strapDirection === 'both';
   const horizontalStrapCount = strapBoth ? Math.ceil(steelStrapCount / 2) : steelStrapCount;
   const longitudinalStrapCount = strapBoth ? Math.floor(steelStrapCount / 2) : 0;

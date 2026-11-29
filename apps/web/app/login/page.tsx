@@ -10,6 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authSession } from '@/lib/auth/session';
+import { defaultLandingPath } from '@/lib/nav';
 import { api } from '@/lib/api';
 
 // 登录页（product/账号与权限.md R-账号与权限-001 / design/账号与权限.md §7）：
@@ -45,10 +46,16 @@ export default function LoginPage(): React.ReactElement {
           permissions: data.permissions,
           role: data.role,
           mustChangePassword: data.mustChangePassword,
+          defaultModuleKey: data.defaultModuleKey,
         });
-        // 两端共用登录页：窄屏进移动 Web 入口，宽屏进通用首页（按扩展落到第一个模块，无扩展则空态）
+        // 两端共用登录页：窄屏进移动 Web 入口；宽屏按租户默认落地模块进入，未配置则进首页。
+        const target = defaultLandingPath(
+          authSession.defaultModuleKey(),
+          authSession.permissions(),
+          authSession.extensions(),
+        );
         const narrow = window.matchMedia('(max-width: 767px)').matches;
-        window.location.assign(narrow ? '/m' : '/admin');
+        window.location.assign(narrow ? '/m' : (target ?? '/admin'));
         return;
       }
       // openapi-fetch 已消费错误响应体，必须读 error；再调 response.json() 会因 body 已用而丢失服务端提示

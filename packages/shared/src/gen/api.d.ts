@@ -212,6 +212,23 @@ export interface paths {
         patch: operations["TenantController_setStatus"];
         trace?: never;
     };
+    "/api/v1/ops/tenants/{id}/default-module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 设置 / 清除登录默认落地模块（只接受该租户启用中的模块） */
+        put: operations["TenantController_setDefaultModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ops/tenants/{id}/plan": {
         parameters: {
             query?: never;
@@ -1846,6 +1863,8 @@ export interface components {
             effectiveFeatures: string[];
             /** @description 只含与套餐不同的覆盖项 */
             overrides: components["schemas"]["TenantFeatureOverrideDto"][];
+            /** @description 登录默认落地模块（R-租户-005）；空表示登录后进首页 */
+            defaultModuleKey?: string | null;
         };
         TenantExtensionDto: {
             id: string;
@@ -1951,6 +1970,10 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "suspended";
+        };
+        TenantDefaultModuleBodyDto: {
+            /** @description 模块标识；null 表示清除，登录后进首页 */
+            moduleKey: string | null;
         };
         TenantPlanBodyDto: {
             /** @description 目标套餐 id（须为启用态） */
@@ -2089,6 +2112,8 @@ export interface components {
             features: string[];
             /** @description 当前租户启用的扩展模块（租户扩展试点，菜单据此追加入口） */
             extensions: components["schemas"]["TenantExtensionDto"][];
+            /** @description 登录默认落地模块（R-租户-005）；空表示进首页 */
+            defaultModuleKey: string | null;
             /** @description 首次登录 / 重置密码后为 true，必须先改密 */
             mustChangePassword: boolean;
         };
@@ -2146,6 +2171,8 @@ export interface components {
             features: string[];
             /** @description 当前租户启用的扩展模块（刷新后重新下发，菜单据此追加入口） */
             extensions: components["schemas"]["TenantExtensionDto"][];
+            /** @description 登录默认落地模块（刷新后重新下发）；空表示进首页 */
+            defaultModuleKey: string | null;
             /** @description 待改密标志：为 true 时前端进入强制改密 */
             mustChangePassword: boolean;
         };
@@ -3887,7 +3914,7 @@ export interface components {
              * @default PALLET
              * @enum {string}
              */
-            unitType: "PALLET" | "CRATE" | "SKID" | "FRAME" | "DIVIDER" | "DUNNAGE" | "STEEL_STRAP";
+            unitType: "PALLET" | "CRATE" | "SKID" | "FRAME" | "DIVIDER" | "DUNNAGE" | "STEEL_STRAP" | "EXPAK";
             /**
              * @description 模板 code
              * @example block
@@ -4399,6 +4426,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TenantStatusBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantDetailDto"];
+                };
+            };
+        };
+    };
+    TenantController_setDefaultModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantDefaultModuleBodyDto"];
             };
         };
         responses: {
@@ -7045,7 +7097,7 @@ export interface operations {
                 /** @description 页码，默认 1 */
                 page?: number;
                 /** @description 单元类型 */
-                unitType?: "PALLET" | "CRATE" | "SKID" | "FRAME" | "DIVIDER" | "DUNNAGE" | "STEEL_STRAP";
+                unitType?: "PALLET" | "CRATE" | "SKID" | "FRAME" | "DIVIDER" | "DUNNAGE" | "STEEL_STRAP" | "EXPAK";
                 /** @description 方案名称 / 编号 / 客户名称模糊 */
                 keyword?: string;
             };
@@ -7225,7 +7277,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description 按单元类型筛选 */
-                unitType?: "PALLET" | "CRATE" | "SKID" | "FRAME" | "DIVIDER" | "DUNNAGE" | "STEEL_STRAP";
+                unitType?: "PALLET" | "CRATE" | "SKID" | "FRAME" | "DIVIDER" | "DUNNAGE" | "STEEL_STRAP" | "EXPAK";
             };
             header?: never;
             path?: never;

@@ -13,6 +13,7 @@ export const packagingUnitTypeSchema = z.enum([
   'DIVIDER',
   'DUNNAGE',
   'STEEL_STRAP',
+  'EXPAK',
 ]);
 export type PackagingUnitType = z.infer<typeof packagingUnitTypeSchema>;
 

@@ -47,6 +47,22 @@ export class TenantDetailDto {
   effectiveFeatures!: string[];
   @ApiProperty({ type: () => [TenantFeatureOverrideDto], description: '只含与套餐不同的覆盖项' })
   overrides!: TenantFeatureOverrideDto[];
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: '登录默认落地模块（R-租户-005）；空表示登录后进首页',
+  })
+  defaultModuleKey?: string | null;
+}
+
+export class TenantDefaultModuleBodyDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '模块标识；null 表示清除，登录后进首页',
+  })
+  moduleKey!: string | null;
 }
 
 export class TenantPlanChangeDto {

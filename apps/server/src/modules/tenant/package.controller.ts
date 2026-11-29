@@ -26,7 +26,7 @@ import {
 } from './dto/package.dto.js';
 import { TenantService } from './tenant.service.js';
 
-// 行业包管理接口（design/租户.md §6.6）：包不可删除，只可停用；
+// 行业包管理接口（design/租户.md §6.5）：包不可删除，只可停用；
 // 成员由代码注册表反推，接口只读下发，不接收成员编辑。
 @ApiTags('ops-packages')
 @Controller('ops/packages')

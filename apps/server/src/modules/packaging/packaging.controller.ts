@@ -63,7 +63,7 @@ export class PackagingController {
   @ApiQuery({
     name: 'unitType',
     required: false,
-    enum: ['PALLET', 'CRATE', 'SKID', 'FRAME', 'DIVIDER', 'DUNNAGE', 'STEEL_STRAP'],
+    enum: ['PALLET', 'CRATE', 'SKID', 'FRAME', 'DIVIDER', 'DUNNAGE', 'STEEL_STRAP', 'EXPAK'],
     type: String,
     description: '单元类型',
   })
@@ -176,7 +176,7 @@ export class PackagingController {
   @ApiQuery({
     name: 'unitType',
     required: false,
-    enum: ['PALLET', 'CRATE', 'SKID', 'FRAME', 'DIVIDER', 'DUNNAGE', 'STEEL_STRAP'],
+    enum: ['PALLET', 'CRATE', 'SKID', 'FRAME', 'DIVIDER', 'DUNNAGE', 'STEEL_STRAP', 'EXPAK'],
     type: String,
     description: '按单元类型筛选',
   })

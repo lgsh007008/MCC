@@ -3,11 +3,13 @@
 import * as React from 'react';
 import {
   PACKAGING_DEFAULT_TEMPLATES,
+  PACKAGING_GB_PALLET_PRESETS,
   PACKAGING_UNIT_TYPE_LABELS,
   PALLET_DECK_MAX,
   PALLET_ROLE_LABELS,
   PALLET_TEMPLATE_OPTIONS,
   palletDeckDefaults,
+  palletDeckResolvedCount,
   type PackagingLoadType,
   type PalletComponentRole,
   type PalletDeckMode,
@@ -162,7 +164,11 @@ interface UnitParamsProps {
         | 'runnerCount'
         | 'runnerWidthMm'
         | 'strapWidthMm'
+        | 'strapWidthMode'
         | 'strapDirection'
+        | 'strapTonguePitchMm'
+        | 'steelCornerGuard'
+        | 'steelLiftIron'
         | 'sizeBasis'
         | 'productLengthMm'
         | 'productWidthMm'
@@ -173,6 +179,35 @@ interface UnitParamsProps {
     >,
   ) => void;
   onConfigureDeck: (deck: 'top' | 'bottom', mode: PalletDeckMode, count?: number | null) => void;
+  onApplyExpakParams: (
+    patch: Partial<
+      Pick<
+        UnitDraft,
+        | 'innerLengthMm'
+        | 'innerWidthMm'
+        | 'innerHeightMm'
+        | 'expakLidThicknessMm'
+        | 'expakBaseThicknessMm'
+        | 'expakSideThicknessMm'
+        | 'expakEndThicknessMm'
+        | 'expakTongueGroove'
+        | 'expakFoldSteelEdge'
+        | 'steelStrapCount'
+        | 'strapWidthMm'
+        | 'strapWidthMode'
+        | 'strapDirection'
+        | 'strapTonguePitchMm'
+        | 'steelCornerGuard'
+        | 'steelLiftIron'
+        | 'sizeBasis'
+        | 'productLengthMm'
+        | 'productWidthMm'
+        | 'productHeightMm'
+        | 'clearanceMm'
+        | 'bottomBufferMm'
+      >
+    >,
+  ) => void;
   onApplyFrameParams: (
     patch: Partial<
       Pick<
@@ -237,6 +272,7 @@ export function UnitParams({
   onUpdateUnit,
   onApplyPalletDims,
   onApplyCrateParams,
+  onApplyExpakParams,
   onConfigureDeck,
   onApplyFrameParams,
   onApplyDividerParams,
@@ -257,7 +293,11 @@ export function UnitParams({
               ? [{ value: DUNNAGE_TEMPLATE_CODE, label: '垫木 G 型' }]
               : unit.unitType === 'STEEL_STRAP'
                 ? [{ value: STEEL_STRAP_TEMPLATE_CODE, label: '钢带箱 G 型' }]
-                : PALLET_TEMPLATE_OPTIONS.map((option) => ({ value: option.value, label: option.label }));
+                : unit.unitType === 'EXPAK'
+                  ? PACKAGING_DEFAULT_TEMPLATES.filter(
+                      (template) => template.unitType === 'EXPAK',
+                    ).map((template) => ({ value: template.code, label: template.name }))
+                  : PALLET_TEMPLATE_OPTIONS.map((option) => ({ value: option.value, label: option.label }));
 
   const deckDefaults = React.useMemo(
     () =>
@@ -302,7 +342,8 @@ export function UnitParams({
     unit.unitType === 'CRATE' ||
     unit.unitType === 'SKID' ||
     unit.unitType === 'STEEL_STRAP' ||
-    unit.unitType === 'FRAME';
+    unit.unitType === 'FRAME' ||
+    unit.unitType === 'EXPAK';
   const sizeBasis = unit.sizeBasis === 'product' ? 'product' : 'inner';
   const innerDims = resolveInnerDimensions(unit);
   const applySizeBasis = (
@@ -322,6 +363,7 @@ export function UnitParams({
     >,
   ): void => {
     if (unit.unitType === 'FRAME') onApplyFrameParams(patch);
+    else if (unit.unitType === 'EXPAK') onApplyExpakParams(patch);
     else onApplyCrateParams(patch);
   };
   const switchBasis = (next: 'inner' | 'product'): void => {
@@ -369,6 +411,7 @@ export function UnitParams({
     'runnerCount',
     'runnerWidthMm',
     'strapWidthMm',
+    'strapTonguePitchMm',
   ] as const;
   type CrateNumericKey = (typeof crateNumericKeys)[number];
 
@@ -384,6 +427,31 @@ export function UnitParams({
     'steelStrapCount',
   ] as const;
   type FrameNumericKey = (typeof frameNumericKeys)[number];
+
+  type ExpakNumericKey =
+    | 'innerLengthMm'
+    | 'innerWidthMm'
+    | 'innerHeightMm'
+    | 'expakLidThicknessMm'
+    | 'expakBaseThicknessMm'
+    | 'expakSideThicknessMm'
+    | 'expakEndThicknessMm'
+    | 'steelStrapCount'
+    | 'strapWidthMm'
+    | 'strapTonguePitchMm';
+
+  type SteelParamPatch = {
+    strapWidthMm?: number;
+    strapWidthMode?: 'auto' | 'manual';
+    strapDirection?: 'horizontal' | 'both';
+    strapTonguePitchMm?: number;
+    steelCornerGuard?: boolean;
+    steelLiftIron?: boolean;
+  };
+  const applySteelPatch = (patch: SteelParamPatch): void => {
+    if (unit.unitType === 'EXPAK') onApplyExpakParams(patch);
+    else onApplyCrateParams(patch);
+  };
 
   const dividerNumericKeys = [
     'innerLengthMm',
@@ -403,6 +471,13 @@ export function UnitParams({
     const mode = deck === 'top' ? unit.topDeckMode : unit.bottomDeckMode;
     const count = deck === 'top' ? unit.topDeckCount : unit.bottomDeckCount;
     const defaultCount = deck === 'top' ? deckDefaults.top : deckDefaults.bottom;
+    const tightCount = palletDeckResolvedCount(
+      unit.templateCode as Parameters<typeof palletDeckResolvedCount>[0],
+      unit.lengthMm,
+      unit.widthMm,
+      deck,
+      'tight',
+    );
     const label = deck === 'top' ? '上铺板' : '下铺板';
     return (
       <React.Fragment key={field.key}>
@@ -413,8 +488,10 @@ export function UnitParams({
               onConfigureDeck(deck, value as PalletDeckMode, count ?? defaultCount)
             }
             options={[
-              { value: 'auto', label: `自动 · 模板默认 ${defaultCount ?? 1} 块` },
-              { value: 'manual', label: '手动' },
+              { value: 'auto', label: `自动 · 均分 ${defaultCount ?? 1} 块` },
+              { value: 'tight', label: `密排 · ${tightCount ?? 1} 块` },
+              { value: 'manual', label: '手动数量' },
+              { value: 'sheet', label: '整板 · 1 块' },
             ]}
             disabled={!editable}
             ariaLabel={`${label}模式`}
@@ -485,6 +562,29 @@ export function UnitParams({
         );
       }
     }
+    if (field.key === 'gbSize') {
+      const currentPreset =
+        PACKAGING_GB_PALLET_PRESETS.find(
+          (preset) => preset.lengthMm === unit.lengthMm && preset.widthMm === unit.widthMm,
+        )?.value ?? '';
+      return (
+        <Field key={field.key} label={field.label}>
+          <Select
+            value={currentPreset}
+            onChange={(value) => {
+              const preset = PACKAGING_GB_PALLET_PRESETS.find((item) => item.value === value);
+              if (preset) {
+                onApplyPalletDims({ lengthMm: preset.lengthMm, widthMm: preset.widthMm });
+              }
+            }}
+            options={field.options ?? [{ value: '', label: '自定义' }]}
+            disabled={!editable}
+            ariaLabel={field.label}
+            className="h-8 text-wb-body"
+          />
+        </Field>
+      );
+    }
     if (field.key === 'lengthMm' || field.key === 'widthMm') {
       return (
         <NumberField
@@ -519,13 +619,110 @@ export function UnitParams({
         </Field>
       );
     }
+    if (field.key === 'strapWidthMode') {
+      return (
+        <Field key={field.key} label={field.label}>
+          <Select
+            value={unit.strapWidthMode === 'auto' ? 'auto' : 'manual'}
+            onChange={(value) =>
+              applySteelPatch({ strapWidthMode: value === 'auto' ? 'auto' : 'manual' })
+            }
+            options={
+              field.options ?? [
+                { value: 'auto', label: '自动（≥1200 取 42，否则 36）' },
+                { value: 'manual', label: '手动' },
+              ]
+            }
+            disabled={!editable}
+            ariaLabel={field.label}
+            className="h-8 text-wb-body"
+          />
+        </Field>
+      );
+    }
+    if (field.key === 'steelCornerGuard') {
+      return (
+        <Field key={field.key} label={field.label}>
+          <Select
+            value={unit.steelCornerGuard !== false ? '1' : '0'}
+            onChange={(value) => applySteelPatch({ steelCornerGuard: value !== '0' })}
+            options={
+              field.options ?? [
+                { value: '1', label: '有（8 件）' },
+                { value: '0', label: '无' },
+              ]
+            }
+            disabled={!editable}
+            ariaLabel={field.label}
+            className="h-8 text-wb-body"
+          />
+        </Field>
+      );
+    }
+    if (field.key === 'steelLiftIron') {
+      return (
+        <Field key={field.key} label={field.label}>
+          <Select
+            value={unit.steelLiftIron !== false ? '1' : '0'}
+            onChange={(value) => applySteelPatch({ steelLiftIron: value !== '0' })}
+            options={
+              field.options ?? [
+                { value: '1', label: '有（4 件）' },
+                { value: '0', label: '无' },
+              ]
+            }
+            disabled={!editable}
+            ariaLabel={field.label}
+            className="h-8 text-wb-body"
+          />
+        </Field>
+      );
+    }
+    if (field.key === 'tongueGroove') {
+      return (
+        <Field key={field.key} label={field.label}>
+          <Select
+            value={unit.expakTongueGroove !== false ? '1' : '0'}
+            onChange={(value) => onApplyExpakParams({ expakTongueGroove: value !== '0' })}
+            options={
+              field.options ?? [
+                { value: '1', label: '有' },
+                { value: '0', label: '无' },
+              ]
+            }
+            disabled={!editable}
+            ariaLabel={field.label}
+            className="h-8 text-wb-body"
+          />
+        </Field>
+      );
+    }
+    if (field.key === 'foldSteelEdge') {
+      return (
+        <Field key={field.key} label={field.label}>
+          <Select
+            value={unit.expakFoldSteelEdge !== false ? '1' : '0'}
+            onChange={(value) => onApplyExpakParams({ expakFoldSteelEdge: value !== '0' })}
+            options={
+              field.options ?? [
+                { value: '1', label: '有（钢带兼铰链）' },
+                { value: '0', label: '无' },
+              ]
+            }
+            disabled={!editable}
+            ariaLabel={field.label}
+            className="h-8 text-wb-body"
+          />
+        </Field>
+      );
+    }
     if (field.key === 'strapDirection') {
       return (
         <Field key={field.key} label={field.label}>
           <Select
             value={unit.strapDirection}
             onChange={(value) =>
-              onApplyCrateParams({ strapDirection: value === 'both' ? 'both' : 'horizontal' })
+              applySteelPatch({ strapDirection: value === 'both' ? 'both' : 'horizontal' })
             }
             options={
               field.options ?? [
@@ -617,13 +814,52 @@ export function UnitParams({
         />
       );
     }
+    if (unit.unitType === 'EXPAK') {
+      const expakFieldKeys: Record<string, ExpakNumericKey> = {
+        innerLengthMm: 'innerLengthMm',
+        innerWidthMm: 'innerWidthMm',
+        innerHeightMm: 'innerHeightMm',
+        lidThicknessMm: 'expakLidThicknessMm',
+        baseThicknessMm: 'expakBaseThicknessMm',
+        sideThicknessMm: 'expakSideThicknessMm',
+        endThicknessMm: 'expakEndThicknessMm',
+        steelStrapCount: 'steelStrapCount',
+        strapWidthMm: 'strapWidthMm',
+        strapTonguePitchMm: 'strapTonguePitchMm',
+      };
+      const key = expakFieldKeys[field.key];
+      if (key) {
+        const fallback =
+          key === 'steelStrapCount'
+            ? 4
+            : key === 'strapTonguePitchMm'
+              ? 150
+              : key === 'strapWidthMm'
+                ? 30
+                : key.startsWith('expak')
+                  ? 12
+                  : 1200;
+        return (
+          <NumberField
+            key={field.key}
+            label={field.label}
+            value={unit[key] ?? fallback}
+            min={field.min}
+            max={field.max}
+            disabled={!editable}
+            onChange={(value) => onApplyExpakParams({ [key]: value })}
+            hint={field.help}
+          />
+        );
+      }
+    }
     if (crateNumericKeys.includes(field.key as CrateNumericKey)) {
       const key = field.key as CrateNumericKey;
       return (
         <NumberField
           key={field.key}
           label={field.label}
-          value={unit[key]}
+          value={unit[key] ?? (key === 'strapTonguePitchMm' ? 150 : 0)}
           min={field.min}
           max={field.max}
           disabled={!editable}
@@ -751,6 +987,10 @@ export function UnitParams({
         />
         {unit.unitType === 'PALLET' ? (
           <ReadonlyRow label="外形高度（只读）" value={`${outerSize.heightMm} mm`} />
+        ) : unit.unitType === 'EXPAK' ? (
+          <p className="text-wb-meta text-muted-foreground">
+            外长 = 内长 + 2 × 端板厚；外宽 = 内宽 + 2 × 侧板厚；外高 = 内高 + 盖板厚 + 底板厚。
+          </p>
         ) : unit.unitType === 'FRAME' ? (
           <p className="text-wb-meta text-muted-foreground">
             外长 / 外宽 = 内尺寸 + 2 × 框架厚度 +（有面板时 2 × 面板厚）；外高 = 滑木高度 + 底板厚 +

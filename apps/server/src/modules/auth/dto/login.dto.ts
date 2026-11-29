@@ -86,6 +86,13 @@ export class LoginResponseDto {
   })
   extensions!: TenantExtensionDto[];
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '登录默认落地模块（R-租户-005）；空表示进首页',
+  })
+  defaultModuleKey!: string | null;
+
   @ApiProperty({ type: Boolean, description: '首次登录 / 重置密码后为 true，必须先改密' })
   mustChangePassword!: boolean;
 }
@@ -117,6 +124,13 @@ export class RefreshResponseDto {
     description: '当前租户启用的扩展模块（刷新后重新下发，菜单据此追加入口）',
   })
   extensions!: TenantExtensionDto[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '登录默认落地模块（刷新后重新下发）；空表示进首页',
+  })
+  defaultModuleKey!: string | null;
 
   @ApiProperty({ type: Boolean, description: '待改密标志：为 true 时前端进入强制改密' })
   mustChangePassword!: boolean;

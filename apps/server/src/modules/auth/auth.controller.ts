@@ -109,6 +109,7 @@ export class AuthController {
         permissions: result.permissions,
         features: result.features,
         extensions: result.extensions,
+        defaultModuleKey: result.defaultModuleKey,
         mustChangePassword: result.mustChangePassword,
       };
     } catch (error) {
@@ -198,6 +199,7 @@ export class AuthController {
       permissions: result.permissions,
       features: result.features,
       extensions: result.extensions,
+      defaultModuleKey: result.defaultModuleKey,
       mustChangePassword: result.mustChangePassword,
     };
   }

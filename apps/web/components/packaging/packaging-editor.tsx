@@ -9,9 +9,12 @@ import {
   buildCuttingPlan,
   buildUnitDrawingSheets,
   calcPalletBom,
+  calcSteelHardwareBom,
   cuttingPlanToCsv,
   cuttingPlanToDxf,
+  deriveCrateOuter,
   deriveCrateParts,
+  deriveExpakOuter,
   deriveDividerParts,
   deriveDunnageParts,
   deriveFrameParts,
@@ -22,6 +25,7 @@ import {
   hasPalletErrors,
   palletTemplateComponents,
   resolvePartSources,
+  resolveSteelBandWidth,
   type ApiSchemas,
   type DrawingViewKind,
   type PackagingConclusion,
@@ -52,6 +56,7 @@ import {
   documentSignature,
   dunnageParamsOf,
   draftStorageKey,
+  expakParamsOf,
   frameParamsOf,
   fromProjectDto,
   historyReducer,
@@ -139,7 +144,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
   const router = useRouter();
   const queryClient = useQueryClient();
   const isNew = !initial;
-  // 已落库（含草稿）：用于“草稿可换模板 / 发布后锁定”的提示与类型锁定。
+  // 已落库（含草稿）：用于“草稿可换模板 / 保存后固定类型”的提示与类型锁定。
   const saved = Boolean(initial);
   // 新建工作台先进入引导态：未选结构前禁用设计相关操作。
   const [started, setStarted] = React.useState(!isNew);
@@ -271,9 +276,61 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
 
   const geometry = React.useMemo(() => buildGeometryForUnit(unit), [unit]);
 
+  const steelSource = React.useMemo(() => {
+    if (unit.unitType === 'STEEL_STRAP') {
+      const params = crateParamsOf(unit);
+      const outer = deriveCrateOuter(params);
+      return {
+        outerLengthMm: outer.lengthMm,
+        outerWidthMm: outer.widthMm,
+        outerHeightMm: outer.heightMm,
+        innerLengthMm: params.innerLengthMm,
+        innerWidthMm: params.innerWidthMm,
+        innerHeightMm: params.innerHeightMm,
+        strapCount: params.steelStrapCount,
+        strapDirection: params.strapDirection,
+        tonguePitchMm: params.strapTonguePitchMm,
+        cornerGuard: params.steelCornerGuard,
+        liftIron: params.steelLiftIron,
+        strapWidthMode: params.strapWidthMode,
+        strapWidthMm: params.strapWidthMm,
+        tongueGroove: false,
+        foldSteelEdge: false,
+      };
+    }
+    if (unit.unitType === 'EXPAK') {
+      const params = expakParamsOf(unit);
+      const outer = deriveExpakOuter(params);
+      return {
+        outerLengthMm: outer.lengthMm,
+        outerWidthMm: outer.widthMm,
+        outerHeightMm: outer.heightMm,
+        innerLengthMm: params.innerLengthMm,
+        innerWidthMm: params.innerWidthMm,
+        innerHeightMm: params.innerHeightMm,
+        strapCount: params.steelStrapCount ?? 4,
+        strapDirection: params.strapDirection === 'both' ? ('both' as const) : ('horizontal' as const),
+        tonguePitchMm: params.strapTonguePitchMm ?? 150,
+        cornerGuard: params.steelCornerGuard !== false,
+        liftIron: params.steelLiftIron !== false,
+        strapWidthMode: params.strapWidthMode === 'manual' ? ('manual' as const) : ('auto' as const),
+        strapWidthMm: params.strapWidthMm ?? 30,
+        foldSteel: params.foldSteelEdge !== false,
+        tongueGroove: params.tongueGroove !== false,
+        foldSteelEdge: params.foldSteelEdge !== false,
+      };
+    }
+    return undefined;
+  }, [unit]);
+
+  const steelHardware = React.useMemo(() => {
+    if (!steelSource) return undefined;
+    return calcSteelHardwareBom(steelSource);
+  }, [steelSource]);
+
   const bom = React.useMemo(
-    () => calcPalletBom(components, materials, partSources),
-    [components, materials, partSources],
+    () => calcPalletBom(components, materials, partSources, steelHardware),
+    [components, materials, partSources, steelHardware],
   );
   const issues = React.useMemo(() => validateUnit(unit), [unit]);
   const conclusion = React.useMemo<PackagingConclusion>(
@@ -293,7 +350,27 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
   const blocked = React.useMemo(() => hasPalletErrors(validateUnit(unit)), [unit]);
 
   const drawingNo = `${initial?.code ?? 'PD-新方案'}-U01-01`;
-  const sheet = React.useMemo(
+  const steelDetail = React.useMemo(() => {
+    if (!steelSource) return undefined;
+    const extras = steelHardware ?? [];
+    const corner = extras.find((item) => item.name.startsWith('护角'));
+    const lift = extras.find((item) => item.name === '起吊护铁');
+    return {
+      bandWidthMm: resolveSteelBandWidth(steelSource),
+      bandPitchMm: steelSource.tonguePitchMm,
+      tongueCount: extras.find((item) => item.name === '扣舌')?.quantity ?? 0,
+      bandCount: steelSource.strapCount,
+      direction: steelSource.strapDirection,
+      cornerGuard: steelSource.cornerGuard,
+      liftIron: steelSource.liftIron,
+      tongueGroove: steelSource.tongueGroove,
+      foldSteelEdge: steelSource.foldSteelEdge,
+      cornerSpecText: corner?.spec,
+      liftSpecText: lift?.spec,
+    };
+  }, [steelSource, steelHardware]);
+
+  const sheets = React.useMemo(
     () =>
       buildUnitDrawingSheets({
         projectCode: initial?.code ?? 'PD-新方案',
@@ -303,17 +380,25 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
         unitType: unit.unitType,
         drawingNo,
         geometry,
-      })[0]!,
+        steelDetail,
+      }),
     [
       document.project.customerName,
       document.project.name,
       drawingNo,
       geometry,
       initial?.code,
+      steelDetail,
       unit.name,
       unit.unitType,
     ],
   );
+  const sheet = sheets[0]!;
+  const [sheetPage, setSheetPage] = React.useState(0);
+  React.useEffect(() => {
+    setSheetPage(0);
+  }, [unit.key]);
+  const activeSheet = sheets[Math.min(sheetPage, sheets.length - 1)] ?? sheet;
 
   React.useEffect(() => {
     setSelectedPart(-1);
@@ -486,11 +571,15 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
         | 'runnerCount'
         | 'runnerWidthMm'
         | 'strapWidthMm'
+        | 'strapWidthMode'
         | 'strapDirection'
+        | 'strapTonguePitchMm'
+        | 'steelCornerGuard'
+        | 'steelLiftIron'
       >
     >,
   ): void => {
-    const { strapDirection, ...numeric } = patch;
+    const { strapDirection, strapWidthMode, steelCornerGuard, steelLiftIron, ...numeric } = patch;
     const safe = {
       ...(Object.fromEntries(
         Object.entries(numeric).map(([key, value]) => [
@@ -501,10 +590,48 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
         ]),
       ) as typeof numeric),
       ...(strapDirection ? { strapDirection } : {}),
+      ...(strapWidthMode ? { strapWidthMode } : {}),
+      ...(steelCornerGuard !== undefined ? { steelCornerGuard } : {}),
+      ...(steelLiftIron !== undefined ? { steelLiftIron } : {}),
     } as typeof patch;
     dispatchDocument(
       { type: 'applyCrateParams', index: 0, patch: safe },
       `crate:${unit.key}:${Object.keys(safe).join(',')}`,
+    );
+  };
+
+  const applyExpakParams = (
+    patch: Partial<
+      Pick<
+        UnitDraft,
+        | 'innerLengthMm'
+        | 'innerWidthMm'
+        | 'innerHeightMm'
+        | 'expakLidThicknessMm'
+        | 'expakBaseThicknessMm'
+        | 'expakSideThicknessMm'
+        | 'expakEndThicknessMm'
+        | 'expakTongueGroove'
+        | 'expakFoldSteelEdge'
+        | 'steelStrapCount'
+        | 'strapWidthMm'
+        | 'strapWidthMode'
+        | 'strapDirection'
+        | 'strapTonguePitchMm'
+        | 'steelCornerGuard'
+        | 'steelLiftIron'
+        | 'sizeBasis'
+        | 'productLengthMm'
+        | 'productWidthMm'
+        | 'productHeightMm'
+        | 'clearanceMm'
+        | 'bottomBufferMm'
+      >
+    >,
+  ): void => {
+    dispatchDocument(
+      { type: 'applyExpakParams', index: 0, patch },
+      `expak:${unit.key}:${Object.keys(patch).join(',')}`,
     );
   };
 
@@ -603,7 +730,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
 
   const configureDeck = (
     deck: 'top' | 'bottom',
-    mode: 'auto' | 'manual',
+    mode: UnitDraft['topDeckMode'],
     count?: number | null,
   ): void => {
     dispatchDocument(
@@ -652,7 +779,15 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
   };
 
   const selectCatalogItem = async (
-    unitType: 'PALLET' | 'CRATE' | 'SKID' | 'FRAME' | 'DIVIDER' | 'DUNNAGE' | 'STEEL_STRAP',
+    unitType:
+      | 'PALLET'
+      | 'CRATE'
+      | 'SKID'
+      | 'FRAME'
+      | 'DIVIDER'
+      | 'DUNNAGE'
+      | 'STEEL_STRAP'
+      | 'EXPAK',
     templateCode: string,
   ): Promise<void> => {
     if (!editable) return;
@@ -713,7 +848,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
     download(`${sheet.drawingNo}.svg`, drawingToSvg(sheet), 'image/svg+xml');
     recordExport({ format: 'svg_sheet' });
   };
-  const exportSvgView = (kind: DrawingViewKind, label: string): void => {
+  const exportSvgView = (kind: Exclude<DrawingViewKind, 'detail'>, label: string): void => {
     download(
       `${sheet.drawingNo}-${label}.svg`,
       drawingToViewSvg(sheet, kind),
@@ -723,6 +858,18 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
   };
   const exportDxf = (): void => {
     download(`${sheet.drawingNo}.dxf`, drawingToDxf(sheet), 'application/dxf');
+    recordExport({ format: 'dxf' });
+  };
+  const exportSteelDetailSvg = (): void => {
+    const detailSheet = sheets[1];
+    if (!detailSheet) return;
+    download(`${detailSheet.drawingNo}.svg`, drawingToSvg(detailSheet), 'image/svg+xml');
+    recordExport({ format: 'svg_sheet' });
+  };
+  const exportSteelDetailDxf = (): void => {
+    const detailSheet = sheets[1];
+    if (!detailSheet) return;
+    download(`${detailSheet.drawingNo}.dxf`, drawingToDxf(detailSheet), 'application/dxf');
     recordExport({ format: 'dxf' });
   };
   const exportBomCsv = (): void => {
@@ -1012,6 +1159,12 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
               </DropdownMenuItem>
               <DropdownMenuItem onClick={exportSvg}>SVG 整图</DropdownMenuItem>
               <DropdownMenuItem onClick={exportDxf}>DXF 图纸</DropdownMenuItem>
+              {sheets.length > 1 ? (
+                <DropdownMenuItem onClick={exportSteelDetailSvg}>钢带详图 SVG</DropdownMenuItem>
+              ) : null}
+              {sheets.length > 1 ? (
+                <DropdownMenuItem onClick={exportSteelDetailDxf}>钢带详图 DXF</DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem onClick={exportBomCsv}>BOM CSV</DropdownMenuItem>
               <DropdownMenuItem onClick={exportCuttingCsv}>开料 CSV</DropdownMenuItem>
               <DropdownMenuItem onClick={exportCuttingDxf}>开料 DXF</DropdownMenuItem>
@@ -1133,10 +1286,28 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
         ) : view === 'sheet' ? (
           <ViewportFrame>
             <div className="scroll-area h-full overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]">
+              {sheets.length > 1 ? (
+                <div className="mx-auto flex w-full max-w-[1080px] items-center gap-1 px-1 pb-2">
+                  {sheets.map((item, index) => (
+                    <button
+                      key={item.drawingNo}
+                      type="button"
+                      onClick={() => setSheetPage(index)}
+                      className={
+                        index === sheetPage
+                          ? 'rounded border border-border bg-muted px-2 py-1 text-wb-meta font-semibold text-foreground'
+                          : 'rounded border border-transparent px-2 py-1 text-wb-meta text-muted-foreground hover:bg-muted/60'
+                      }
+                    >
+                      {item.sheetName ?? `图纸 ${index + 1}`}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <SheetView
                 frameless
                 showFrame={false}
-                sheet={sheet}
+                sheet={activeSheet}
                 className="mx-auto w-full max-w-[1080px]"
               />
             </div>
@@ -1256,6 +1427,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
             onUpdateUnit={updateUnit}
             onApplyPalletDims={applyPalletDims}
             onApplyCrateParams={applyCrateParams}
+            onApplyExpakParams={applyExpakParams}
             onConfigureDeck={configureDeck}
             onApplyFrameParams={applyFrameParams}
             onApplyDividerParams={applyDividerParams}

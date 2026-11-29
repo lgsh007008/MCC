@@ -65,7 +65,7 @@ for (const table of tenantTables) {
   );
 }
 
-// 行业包元数据（design/租户.md §6.6）：成员由代码注册表反推，这里只保证包存在。
+// 行业包元数据（design/租户.md §6.5）：成员由代码注册表反推，这里只保证包存在。
 await prisma.industryPackage.upsert({
   where: { packageKey: 'wood_packaging' },
   update: { status: 'ACTIVE' },

@@ -29,7 +29,7 @@ import { opsApi } from '@/lib/ops/api';
 import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { useTransientMessage } from '@/lib/use-transient-message';
 
-// 行业包管理（design/租户.md §6.6、design/行业包.md）：
+// 行业包管理（design/租户.md §6.5、design/行业包.md）：
 // 包只存名称 / 状态 / 备注等元数据；成员由服务端代码注册表反推，页面只读展示。
 type PackageRow = ApiSchemas['PackageDto'];
 type PackageList = ApiSchemas['PackageListDto'];

@@ -14,6 +14,7 @@ import {
   createCrateDraft,
   createDividerDraft,
   createDunnageDraft,
+  createExpakDraft,
   createFrameDraft,
   createPalletDraft,
   createSkidDraft,
@@ -60,6 +61,7 @@ const CATALOG_ORDER: PackagingUnitType[] = [
   'DIVIDER',
   'DUNNAGE',
   'STEEL_STRAP',
+  'EXPAK',
 ];
 
 // 非托盘类型当前各只有一个系统模板，规格取模板默认尺寸（与参数页默认值一致）。
@@ -70,6 +72,7 @@ const DEFAULT_META: Partial<Record<PackagingUnitType, string>> = {
   DIVIDER: '内 1200×800',
   DUNNAGE: '1200×90×90',
   STEEL_STRAP: '内 1200×800×900',
+  EXPAK: '内 1200×800×900',
 };
 
 const CREATORS: Record<PackagingUnitType, (templateCode: string) => UnitDraft> = {
@@ -80,6 +83,7 @@ const CREATORS: Record<PackagingUnitType, (templateCode: string) => UnitDraft> =
   DIVIDER: () => createDividerDraft(),
   DUNNAGE: () => createDunnageDraft(),
   STEEL_STRAP: () => createSteelStrapDraft(),
+  EXPAK: (templateCode) => createExpakDraft(templateCode),
 };
 
 const metaOf = (unitType: PackagingUnitType, templateCode: string): string => {

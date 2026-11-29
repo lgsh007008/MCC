@@ -71,6 +71,10 @@ model Tenant {
   sessionEpoch Int          @default(0) @map("session_epoch")
   note         String       @default("") @map("note")
 
+  // 登录默认落地模块（平台运营统一配置，R-租户-005）：空 = 登录后进首页；
+  // 只存模块标识，页面路径由前端映射，停用该扩展时自动清空。
+  defaultModuleKey String? @map("default_module_key")
+
   featureOverrides TenantFeature[]
   extensionDefinitions TenantFeatureDefinition[]
   navSettings        TenantNavSetting[]
@@ -159,7 +163,7 @@ model TenantFeatureDefinition {
   @@map("tenant_feature_definitions")
 }
 
-// 行业包（design/租户.md §6.6，ADR-017）：安装单元，只存元数据。
+// 行业包（design/租户.md §6.5，ADR-017）：安装单元，只存元数据。
 // 包成员由代码注册表 EXTENSION_MODULES.availability.packageKey 反推，不落库、不在运营页编辑；
 // 安装 = 在该租户下为包内模块登记扩展记录（与手工登记同构），不引入包实例表。
 enum PackageStatus {
@@ -1061,6 +1065,7 @@ enum PackagingUnitType {
   DIVIDER
   DUNNAGE
   STEEL_STRAP
+  EXPAK
 
   @@map("packaging_unit_type")
 }

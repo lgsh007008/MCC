@@ -440,6 +440,46 @@ describe('平台运营与多租户（契约/集成）', () => {
     });
   });
 
+  it('登录默认落地：只接受启用中模块，停用后自动清空，登录响应下发', async () => {
+    const setDefault = (moduleKey: string | null) =>
+      ops(http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/default-module`)).send({ moduleKey });
+
+    const unsupported = await setDefault('nope');
+    expect(unsupported.status).toBe(400);
+    expect(unsupported.body.code).toBe('UNSUPPORTED_MODULE');
+
+    const notActive = await setDefault('finance');
+    expect(notActive.status).toBe(400);
+    expect(notActive.body.code).toBe('MODULE_NOT_ACTIVE');
+
+    const set = await setDefault('packaging');
+    expect(set.status).toBe(200);
+    expect(set.body.defaultModuleKey).toBe('packaging');
+
+    const login = await http().post(`/${API_PREFIX}/auth/login`).send({
+      phone: tenantAdminPhone,
+      password: tenantAdminPassword,
+      rememberMe: false,
+    });
+    expect(login.status).toBe(200);
+    expect(login.body.defaultModuleKey).toBe('packaging');
+
+    // 停用默认落地模块 → 自动清空，避免指向已关闭模块
+    const list = await ops(http().get(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions`));
+    const packaging = (list.body.items as Array<{ id: string; moduleKey: string }>).find(
+      (item) => item.moduleKey === 'packaging',
+    );
+    expect(packaging).toBeDefined();
+    const disabled = await ops(
+      http().patch(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions/${packaging?.id}/status`),
+    ).send({ status: 'disabled' });
+    expect(disabled.status).toBe(200);
+
+    const detail = await ops(http().get(`/${API_PREFIX}/ops/tenants/${tenantId}`));
+    expect(detail.status).toBe(200);
+    expect(detail.body.defaultModuleKey).toBeNull();
+  });
+
   it('改套餐即时生效且不影响业务模块；包装设计过渡期仍走功能门；停用租户后旧令牌立即失效', async () => {
     const plans = await ops(http().get(`/${API_PREFIX}/ops/plans`));
     const standard = (plans.body.items as Array<{ id: string; name: string }>).find(
@@ -482,7 +522,7 @@ describe('平台运营与多租户（契约/集成）', () => {
 
   it('平台审计记录租户开通与启停，且可按目标租户筛选', async () => {
     const logs = await ops(
-      http().get(`/${API_PREFIX}/ops/audit-logs`).query({ targetTenant: tenantCode }),
+      http().get(`/${API_PREFIX}/ops/audit-logs`).query({ targetTenant: tenantCode, pageSize: 100 }),
     );
     expect(logs.status).toBe(200);
     const actions = (logs.body.items as Array<{ action: string }>).map((item) => item.action);

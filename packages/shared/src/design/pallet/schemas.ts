@@ -10,6 +10,10 @@ export const palletTemplateTypeSchema = z.enum([
   'notched',
   'skid',
   'plywood',
+  'stringer-reversible',
+  'wing',
+  'wing-double',
+  'wing-reversible',
   'custom',
 ]);
 export type PalletTemplateType = z.infer<typeof palletTemplateTypeSchema>;

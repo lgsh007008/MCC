@@ -29,7 +29,20 @@ import {
 } from './design/dunnage';
 import { resolvePartSources } from './design/overrides';
 import { evaluateExpression } from './design/expression';
-import { applyPalletDeckCounts, PALLET_DECK_MAX, palletDeckDefaults, palletTemplateComponents } from './design/pallet/templates';
+import {
+  applyPalletDeckCounts,
+  applyPalletDeckMode,
+  PALLET_DECK_MAX,
+  PALLET_WING_INSET_MM,
+  palletDeckDefaults,
+  palletDeckResolvedCount,
+  palletTemplateComponents,
+} from './design/pallet/templates';
+import { buildPalletGeometry } from './design/pallet/geometry';
+import { calcPalletBom } from './design/pallet/bom';
+import { PALLET_DEFAULT_MATERIALS } from './design/pallet/templates';
+import { calcSteelHardwareBom, resolveSteelBandWidth, steelCornerSpec } from './design/steel-hardware';
+import { PACKAGING_GB_PALLET_PRESETS } from './packaging.templates';
 import type { PalletComponentInput } from './design/pallet/schemas';
 
 const crateParams = {
@@ -470,6 +483,160 @@ describe('托盘铺板配置', () => {
     });
     expect(parts.find((part) => part.role === 'topDeck')?.quantity).toBe(6);
     expect(parts.find((part) => part.role === 'bottomDeck')?.quantity).toBe(4);
+  });
+});
+
+describe('托盘类型扩展与铺板模式', () => {
+  it('双面可逆与翼式模板的默认构件', () => {
+    const reversible = palletTemplateComponents('stringer-reversible', 1100, 1100);
+    expect(reversible.find((part) => part.role === 'topDeck')?.quantity).toBe(7);
+    expect(reversible.find((part) => part.role === 'bottomDeck')?.quantity).toBe(7);
+
+    const wing = palletTemplateComponents('wing', 1200, 800);
+    expect(wing.find((part) => part.role === 'stringer')?.lengthMm).toBe(
+      1200 - 2 * PALLET_WING_INSET_MM,
+    );
+    expect(wing.find((part) => part.role === 'bottomDeck')?.quantity).toBe(3);
+
+    expect(
+      palletTemplateComponents('wing-double', 1200, 800).find(
+        (part) => part.role === 'bottomDeck',
+      )?.quantity,
+    ).toBe(5);
+    expect(
+      palletTemplateComponents('wing-reversible', 1100, 1100).find(
+        (part) => part.role === 'bottomDeck',
+      )?.quantity,
+    ).toBe(7);
+  });
+
+  it('密排按板宽取整，整板转为 1 块满铺', () => {
+    expect(palletDeckResolvedCount('stringer', 1100, 1100, 'top', 'tight')).toBe(12);
+    const tight = applyPalletDeckMode(
+      palletTemplateComponents('block', 1200, 800),
+      { top: { mode: 'tight' }, bottom: { mode: 'tight' } },
+      { lengthMm: 1200, widthMm: 800 },
+    );
+    expect(tight.find((part) => part.role === 'topDeck')?.quantity).toBe(8);
+    expect(tight.find((part) => part.role === 'bottomDeck')?.quantity).toBe(8);
+
+    const sheet = applyPalletDeckMode(
+      palletTemplateComponents('block', 1200, 800),
+      { top: { mode: 'sheet' }, bottom: { mode: 'auto' } },
+      { lengthMm: 1200, widthMm: 800 },
+    );
+    const top = sheet.find((part) => part.role === 'topDeck');
+    expect(top).toMatchObject({ orientation: 'x', lengthMm: 1200, widthMm: 800, quantity: 1 });
+    expect(sheet.find((part) => part.role === 'bottomDeck')?.quantity).toBe(3);
+  });
+
+  it('翼式纵梁在几何中居中，两端各留翼宽', () => {
+    const geometry = buildPalletGeometry(
+      { lengthMm: 1200, widthMm: 800, templateType: 'wing' },
+      palletTemplateComponents('wing', 1200, 800),
+    );
+    const stringers = geometry.pieces.filter((piece) => piece.role === 'stringer');
+    expect(stringers).toHaveLength(3);
+    expect(stringers.every((piece) => piece.x === PALLET_WING_INSET_MM)).toBe(true);
+    expect(stringers.every((piece) => piece.l === 1200 - 2 * PALLET_WING_INSET_MM)).toBe(true);
+  });
+
+  it('GB/T 4995 预设含 6 组常用尺寸', () => {
+    expect(PACKAGING_GB_PALLET_PRESETS).toHaveLength(6);
+    expect(PACKAGING_GB_PALLET_PRESETS[0]).toMatchObject({ lengthMm: 1200, widthMm: 1000 });
+  });
+});
+
+describe('钢带五金与自动带宽', () => {
+  it('自动带宽按箱体最大外形取 36 / 42，手动按输入', () => {
+    expect(
+      resolveSteelBandWidth({
+        outerLengthMm: 1200,
+        outerWidthMm: 800,
+        outerHeightMm: 900,
+        strapWidthMode: 'auto',
+      }),
+    ).toBe(42);
+    expect(
+      resolveSteelBandWidth({
+        outerLengthMm: 1100,
+        outerWidthMm: 900,
+        outerHeightMm: 800,
+        strapWidthMode: 'auto',
+      }),
+    ).toBe(36);
+    expect(
+      resolveSteelBandWidth({
+        outerLengthMm: 1200,
+        outerWidthMm: 800,
+        outerHeightMm: 900,
+        strapWidthMode: 'manual',
+        strapWidthMm: 30,
+      }),
+    ).toBe(30);
+  });
+
+  it('派生钢带构件使用自动带宽', () => {
+    const auto = deriveCrateParts({
+      ...crateParams,
+      frameThicknessMm: 0,
+      steelStrapCount: 2,
+      strapWidthMode: 'auto',
+    });
+    expect(auto.find((part) => part.role === 'steelStrap')?.lengthMm).toBe(42);
+    const manual = deriveCrateParts({
+      ...crateParams,
+      frameThicknessMm: 0,
+      steelStrapCount: 2,
+      strapWidthMode: 'manual',
+      strapWidthMm: 30,
+    });
+    expect(manual.find((part) => part.role === 'steelStrap')?.lengthMm).toBe(30);
+  });
+
+  it('扣舌按展开总长取整，护角与吊铁按开关生成', () => {
+    const params = {
+      outerLengthMm: 1200,
+      outerWidthMm: 800,
+      outerHeightMm: 900,
+      innerLengthMm: 1170,
+      innerWidthMm: 770,
+      innerHeightMm: 870,
+      strapCount: 4,
+      strapDirection: 'horizontal' as const,
+      tonguePitchMm: 150,
+    };
+    const extras = calcSteelHardwareBom(params);
+    expect(extras.map((item) => item.name)).toEqual(['扣舌', '护角（L 型角铁）', '起吊护铁']);
+    expect(extras[0]?.quantity).toBe(Math.ceil((4 * 2 * (800 + 900)) / 150));
+    expect(extras[1]?.quantity).toBe(8);
+    expect(extras[2]?.quantity).toBe(4);
+    expect(steelCornerSpec(1200, 800, 900, 1170, 770, 870).sideMm).toBe(40);
+
+    const off = calcSteelHardwareBom({ ...params, cornerGuard: false, liftIron: false });
+    expect(off.map((item) => item.name)).toEqual(['扣舌']);
+  });
+
+  it('五金件追加到 BOM 并计入重量', () => {
+    const extras = calcSteelHardwareBom({
+      outerLengthMm: 1200,
+      outerWidthMm: 800,
+      outerHeightMm: 900,
+      innerLengthMm: 1170,
+      innerWidthMm: 770,
+      innerHeightMm: 870,
+      strapCount: 4,
+      strapDirection: 'horizontal',
+    });
+    const parts = toComponents();
+    const base = calcPalletBom(parts, PALLET_DEFAULT_MATERIALS);
+    const withExtras = calcPalletBom(parts, PALLET_DEFAULT_MATERIALS, undefined, extras);
+    expect(withExtras.items).toHaveLength(base.items.length + extras.length);
+    expect(withExtras.weightKg).toBeGreaterThan(base.weightKg);
+    expect(withExtras.items[withExtras.items.length - 1]?.usageUnit).toBe('件');
+    expect(withExtras.byMaterialKind.find((group) => group.kind === 'other')?.items).toBe(
+      base.items.filter((item) => item.materialKind === 'other').length + extras.length,
+    );
   });
 });
 

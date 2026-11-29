@@ -27,7 +27,7 @@ const DOCS = path.join(ROOT, ".AAAdocs");
 const PRODUCT_DIR = path.join(DOCS, "product");
 const DESIGN_DIR = path.join(DOCS, "design");
 const ARCHIVE_DIR = path.join(DOCS, "archive", "changelog");
-const EXCLUDED_TOP = new Set(["mock", "参考", "archive"]);
+const EXCLUDED_TOP = new Set(["mock", "archive"]);
 const MAX_CHANGELOG_SECTIONS = 12;
 const MAX_CHANGELOG_CHARS = 20000;
 

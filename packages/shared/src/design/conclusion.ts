@@ -20,7 +20,7 @@ export const PACKAGING_CONCLUSION_THRESHOLDS = {
 export const PACKAGING_CONCLUSION_DISCLAIMER = '筛查级结果，不代表承载合格。';
 
 export interface PackagingConclusionInput {
-  unitType: 'PALLET' | 'CRATE' | 'SKID' | 'FRAME' | 'DIVIDER' | 'DUNNAGE' | 'STEEL_STRAP';
+  unitType: 'PALLET' | 'CRATE' | 'SKID' | 'FRAME' | 'DIVIDER' | 'DUNNAGE' | 'STEEL_STRAP' | 'EXPAK';
   targetLoadKg: number | null;
   loadType: 'uniform' | 'concentrated';
   lengthMm: number;

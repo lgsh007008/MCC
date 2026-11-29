@@ -4,6 +4,8 @@ import { drawingToDxf } from './design/dxf';
 import { drawingToSvg, drawingToViewSvg } from './design/svg';
 import { buildPalletGeometry } from './design/pallet/geometry';
 import { palletTemplateComponents } from './design/pallet/templates';
+import { buildCrateGeometry, deriveCrateParts } from './design/crate';
+import type { PalletComponentInput } from './design/pallet/schemas';
 
 const geometry = buildPalletGeometry(
   { lengthMm: 1200, widthMm: 800, templateType: 'block' },
@@ -40,8 +42,76 @@ describe('图纸模型', () => {
   });
 });
 
-describe('SVG 与 DXF 渲染器', () => {
-  it('SVG 使用 mm 图幅并包含图元', () => {
+describe('钢带详图', () => {
+  it('钢带箱生成第二张 A3 钢带详图，包含包边 / 扣舌 / 五金说明', () => {
+    const steelParams = {
+      innerLengthMm: 1200,
+      innerWidthMm: 800,
+      innerHeightMm: 900,
+      thicknessMm: 15,
+      bottomThicknessMm: 15,
+      baseHeightMm: 90,
+      frameThicknessMm: 0,
+      steelStrapCount: 4,
+      strapWidthMode: 'auto' as const,
+      strapDirection: 'horizontal' as const,
+    };
+    const steelGeometry = buildCrateGeometry(
+      {
+        outerLengthMm: 1230,
+        outerWidthMm: 830,
+        innerHeightMm: 900,
+        thicknessMm: 15,
+        bottomThicknessMm: 15,
+        baseHeightMm: 90,
+        frameThicknessMm: 0,
+      },
+      deriveCrateParts(steelParams) as unknown as PalletComponentInput[],
+    );
+    const steelSheets = buildUnitDrawingSheets({
+      projectCode: 'PD-00001',
+      projectName: '出口包装方案',
+      customerName: '测试客户',
+      unitName: '钢带箱 G 型',
+      unitType: 'STEEL_STRAP',
+      drawingNo: 'PD-00001-U01-01',
+      geometry: steelGeometry,
+      date: '2026-11-28',
+      steelDetail: {
+        bandWidthMm: 42,
+        bandPitchMm: 150,
+        tongueCount: 99,
+        bandCount: 4,
+        direction: 'horizontal',
+        cornerGuard: true,
+        liftIron: true,
+        cornerSpecText: '40×40×1 mm',
+        liftSpecText: '60×40×2 mm',
+      },
+    });
+    expect(steelSheets).toHaveLength(2);
+    const detail = steelSheets[1]!;
+    expect(detail.drawingNo).toBe('PD-00001-U01-01-02');
+    expect(detail.sheetName).toBe('钢带详图');
+    expect(detail.views.map((view) => view.label)).toEqual([
+      '钢带包边剖面（示意）',
+      '扣舌布置',
+      '护角 / 起吊护铁位置',
+      '说明',
+    ]);
+    expect(
+      detail.entities.some((entity) => entity.kind === 'text' && entity.text.includes('扣舌：99 个')),
+    ).toBe(true);
+    expect(
+      detail.entities.some((entity) => entity.kind === 'text' && entity.text.includes('护角 8 件')),
+    ).toBe(true);
+    expect(drawingToSvg(detail)).toContain('钢带箱钢带详图');
+    expect(drawingToSvg(detail)).toContain('护角 8 件');
+    expect(drawingToDxf(detail)).toContain('PD-00001-U01-01-02');
+  });
+});
+
+describe('SVG 与 DXF 渲染器', () => {  it('SVG 使用 mm 图幅并包含图元', () => {
     const svg = drawingToSvg(sheets[0]!);
     expect(svg).toContain('viewBox="0 0 420 297"');
     expect(svg).toContain('width="420mm"');

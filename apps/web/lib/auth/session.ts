@@ -18,6 +18,8 @@ let extensions: TenantExtensionSummary[] | null = null;
 let permissions: Scope[] | null = null;
 let role: RoleSummary | null = null;
 let mustChangePassword = false;
+// 登录默认落地模块（R-租户-005）：空表示进首页；登录 / 刷新时下发。
+let defaultModuleKey: string | null = null;
 
 // 会话变更订阅（design/平台布局.md §1.3）：菜单与标签标题依赖登录 / 刷新后下发的权限、
 // 功能与扩展清单；用版本号让壳层之外的组件（如 TabsProvider）也能在会话恢复后重算。
@@ -51,6 +53,7 @@ export interface AuthSessionPayload {
   permissions?: readonly string[];
   role?: RoleSummary | null;
   mustChangePassword?: boolean;
+  defaultModuleKey?: string | null;
 }
 
 const readPayload = (): { sub?: string; username?: string } | null => {
@@ -91,6 +94,9 @@ export const authSession = {
     if (payload.mustChangePassword !== undefined) {
       mustChangePassword = payload.mustChangePassword;
     }
+    if (payload.defaultModuleKey !== undefined) {
+      defaultModuleKey = payload.defaultModuleKey;
+    }
     emitSessionChange();
   },
   features(): FeatureCode[] | null {
@@ -108,6 +114,9 @@ export const authSession = {
   mustChangePassword(): boolean {
     return mustChangePassword;
   },
+  defaultModuleKey(): string | null {
+    return defaultModuleKey;
+  },
   clear(): void {
     accessToken = null;
     features = null;
@@ -115,6 +124,7 @@ export const authSession = {
     permissions = null;
     role = null;
     mustChangePassword = false;
+    defaultModuleKey = null;
     emitSessionChange();
   },
 };
@@ -148,4 +158,9 @@ export function currentFeatures(): FeatureCode[] | null {
 // 当前租户启用的扩展（design/租户.md §6.5）：菜单按扩展定义追加。
 export function currentExtensions(): TenantExtensionSummary[] | null {
   return extensions;
+}
+
+// 登录默认落地模块（R-租户-005）：空表示进首页。
+export function currentDefaultModuleKey(): string | null {
+  return defaultModuleKey;
 }

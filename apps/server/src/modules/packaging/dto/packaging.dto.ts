@@ -45,7 +45,7 @@ export class PackagingPartBodyDto {
 export class PackagingUnitBodyDto {
   @ApiProperty({
     type: String,
-    enum: ['PALLET', 'CRATE', 'SKID', 'FRAME', 'DIVIDER', 'DUNNAGE', 'STEEL_STRAP'],
+    enum: ['PALLET', 'CRATE', 'SKID', 'FRAME', 'DIVIDER', 'DUNNAGE', 'STEEL_STRAP', 'EXPAK'],
     description: '单元类型',
     default: 'PALLET',
   })

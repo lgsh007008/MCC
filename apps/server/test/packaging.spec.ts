@@ -13,6 +13,8 @@ import {
   deriveDividerParts,
   deriveDunnageOuter,
   deriveDunnageParts,
+  deriveExpakOuter,
+  deriveExpakParts,
   deriveFrameOuter,
   deriveFrameParts,
 } from '@mcc/shared';
@@ -183,6 +185,50 @@ const steelStrapBody = (): PackagingProjectInput => ({
       loadType: 'uniform',
       params: steelStrapParams,
       parts: deriveCrateParts(steelStrapParams),
+    },
+  ],
+});
+
+const expakParams = {
+  innerLengthMm: 1200,
+  innerWidthMm: 800,
+  innerHeightMm: 900,
+  lidThicknessMm: 12,
+  baseThicknessMm: 12,
+  sideThicknessMm: 12,
+  endThicknessMm: 12,
+  steelStrapCount: 4,
+  strapWidthMode: 'auto' as const,
+  strapWidthMm: 30,
+  strapDirection: 'horizontal' as const,
+  strapTonguePitchMm: 150,
+  steelCornerGuard: true,
+  steelLiftIron: true,
+  sizeBasis: 'inner' as const,
+  productLengthMm: 1200,
+  productWidthMm: 800,
+  productHeightMm: 900,
+  clearanceMm: 0,
+  bottomBufferMm: 0,
+};
+const expakOuter = deriveExpakOuter(expakParams);
+
+const expakBody = (): PackagingProjectInput => ({
+  name: `${projectName}-expak`,
+  customerName: '集成测试客户',
+  destination: 'export',
+  note: 'ExPak 集成测试',
+  units: [
+    {
+      unitType: 'EXPAK',
+      templateCode: 'expak-p',
+      name: 'ExPak-P 套筒箱',
+      lengthMm: expakOuter.lengthMm,
+      widthMm: expakOuter.widthMm,
+      targetLoadKg: 300,
+      loadType: 'uniform',
+      params: expakParams,
+      parts: deriveExpakParts(expakParams),
     },
   ],
 });
@@ -485,8 +531,26 @@ describe('包装设计接口（契约/集成）', () => {
     await db.packagingProject.deleteMany({ where: { name: `${projectName}-steel-strap` } });
   });
 
-  it('框架箱：默认无面板、框架构件与料单', async () => {
-    const res = await auth(http().post(`/${API_PREFIX}/packaging/projects`)).send(frameBody());
+  it('ExPak：六面板、自动带宽与钢带五金', async () => {
+    const res = await auth(http().post(`/${API_PREFIX}/packaging/projects`)).send(expakBody());
+    expect(res.status).toBe(201);
+    expect(res.body.units[0].unitType).toBe('EXPAK');
+    expect(res.body.units[0].lengthMm).toBe(1224);
+    expect(res.body.units[0].widthMm).toBe(824);
+    expect(res.body.units[0].totalHeightMm).toBe(924);
+    const parts = res.body.units[0].parts as Array<{
+      role: string;
+      name: string;
+      quantity: number;
+      lengthMm: number;
+    }>;
+    expect(parts.find((part) => part.name === '侧板')?.quantity).toBe(2);
+    expect(parts.find((part) => part.name === '端板')?.quantity).toBe(2);
+    expect(parts.find((part) => part.role === 'steelStrap')?.lengthMm).toBe(42);
+    await db.packagingProject.deleteMany({ where: { name: `${projectName}-expak` } });
+  });
+
+  it('框架箱：默认无面板、框架构件与料单', async () => {    const res = await auth(http().post(`/${API_PREFIX}/packaging/projects`)).send(frameBody());
     expect(res.status).toBe(201);
     expect(res.body.units[0].unitType).toBe('FRAME');
     expect(res.body.units[0].lengthMm).toBe(1380);

@@ -41,6 +41,12 @@ export type TenantUpdateInput = z.infer<typeof tenantUpdateSchema>;
 export const tenantStatusInputSchema = z.object({ status: tenantStatusSchema });
 export type TenantStatusInput = z.infer<typeof tenantStatusInputSchema>;
 
+// 登录默认落地（R-租户-005）：传模块标识设置，传 null 清除（登录后进首页）。
+export const tenantDefaultModuleInputSchema = z.object({
+  moduleKey: z.string().trim().min(1).max(64).nullable(),
+});
+export type TenantDefaultModuleInput = z.infer<typeof tenantDefaultModuleInputSchema>;
+
 export const tenantPlanInputSchema = z.object({ planId: z.string().uuid('请选择套餐') });
 export type TenantPlanInput = z.infer<typeof tenantPlanInputSchema>;
 
@@ -99,7 +105,7 @@ export const tenantNavSettingsInputSchema = z.object({
 });
 export type TenantNavSettingsInput = z.infer<typeof tenantNavSettingsInputSchema>;
 
-// 行业包（design/租户.md §6.6）：包只是安装单元，成员由代码 availability.packageKey 反推。
+// 行业包（design/租户.md §6.5）：包只是安装单元，成员由代码 availability.packageKey 反推。
 export const packageStatusSchema = z.enum(['active', 'inactive']);
 
 export const packageKeySchema = z

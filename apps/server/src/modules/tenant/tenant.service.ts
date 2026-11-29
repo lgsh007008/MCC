@@ -55,12 +55,14 @@ const extensionCacheKey = (tenantId: string): string => `tenant:extensions:${ten
 // 可登记为租户扩展的代码模块（design/租户.md §6.5；ADR-017）：
 // 模块需在服务端与 web 两侧有真实实现与菜单落点，避免运营误建空扩展；
 // 名称仅作运营标识，默认分组与排序用于登记时的默认值。
-// availability 声明模块可用范围（design/租户.md §6.6）：
+// availability 声明模块可用范围（design/租户.md §6.5）：
 // - tenant：绑定单一租户，只能由运营在该租户下手工登记；
-// - package：只属于某个行业包，唯一入口是安装行业包，手工登记一律拒绝。
+// - package：只属于某个行业包，唯一入口是安装行业包，手工登记一律拒绝；
+// - pending：模块已完成但无签约租户，对任何租户的登记都返回 MODULE_NOT_AVAILABLE。
 type ExtensionAvailability =
   | { scope: 'tenant'; tenantCode: string }
-  | { scope: 'package'; packageKey: string };
+  | { scope: 'package'; packageKey: string }
+  | { scope: 'pending' };
 
 const EXTENSION_MODULES: Record<
   string,
@@ -134,6 +136,7 @@ export interface TenantSummary {
   status: 'active' | 'suspended';
   sessionEpoch: number;
   maxAccounts: number;
+  defaultModuleKey: string | null;
 }
 
 type TenantRow = {
@@ -145,6 +148,7 @@ type TenantRow = {
   source: string;
   sessionEpoch: number;
   note: string;
+  defaultModuleKey: string | null;
   createdAt: Date;
   plan: { id: string; name: string; maxAccounts: number };
 };
@@ -492,8 +496,46 @@ export class TenantService {
       where: { id: extensionId },
       data: { status: input.status.toUpperCase() as 'ACTIVE' | 'DISABLED' | 'ARCHIVED' },
     });
+    // 停用 / 归档默认落地模块时同步清空，避免留下指向已关闭模块的配置（R-租户-005）
+    if (input.status !== 'active') {
+      await this.prisma.client.tenant.updateMany({
+        where: { id: tenantId, defaultModuleKey: existing.moduleKey },
+        data: { defaultModuleKey: null },
+      });
+    }
     await this.invalidateExtensionCache(tenantId);
     return this.toExtensionDto(row);
+  }
+
+  /** 设置 / 清除登录默认落地（R-租户-005）：只接受该租户启用中的模块 */
+  async setDefaultModule(
+    tenantId: string,
+    moduleKey: string | null,
+  ): Promise<TenantDetailDto> {
+    const tenant = await this.prisma.client.tenant.findUnique({
+      where: { id: tenantId },
+      select: { id: true },
+    });
+    if (!tenant) {
+      throw problem(404, 'NOT_FOUND', '租户不存在');
+    }
+    if (moduleKey !== null) {
+      if (!isExtensionModuleKey(moduleKey)) {
+        throw problem(400, 'UNSUPPORTED_MODULE', '不支持的扩展模块');
+      }
+      const active = await this.prisma.client.tenantFeatureDefinition.findFirst({
+        where: { tenantId, moduleKey, status: 'ACTIVE' },
+        select: { id: true },
+      });
+      if (!active) {
+        throw problem(400, 'MODULE_NOT_ACTIVE', '该模块未启用，不能设为默认落地');
+      }
+    }
+    await this.prisma.client.tenant.update({
+      where: { id: tenantId },
+      data: { defaultModuleKey: moduleKey },
+    });
+    return this.detailOf(tenantId);
   }
 
   async getNavSettings(tenantId: string): Promise<TenantNavSettingInput[]> {
@@ -538,7 +580,7 @@ export class TenantService {
     await this.redis.del(extensionCacheKey(tenantId));
   }
 
-  // ── 行业包（design/租户.md §6.6）────────────────────────────────────
+  // ── 行业包（design/租户.md §6.5）────────────────────────────────────
   // 包只存元数据（名称 / 状态 / 备注）；成员由代码注册表反推，运营页面只读；
   // 安装 = 在租户下为包内模块登记扩展记录，与手工登记同构，无包实例表。
 
@@ -999,6 +1041,7 @@ export class TenantService {
     planId: string;
     status: string;
     sessionEpoch: number;
+    defaultModuleKey: string | null;
     plan: { maxAccounts: number };
   }): TenantSummary {
     return {
@@ -1009,6 +1052,7 @@ export class TenantService {
       status: row.status === 'ACTIVE' ? 'active' : 'suspended',
       sessionEpoch: row.sessionEpoch,
       maxAccounts: row.plan.maxAccounts,
+      defaultModuleKey: row.defaultModuleKey,
     };
   }
 
@@ -1073,6 +1117,7 @@ export class TenantService {
         overrides,
       ),
       overrides,
+      defaultModuleKey: row.defaultModuleKey,
     };
   }
 

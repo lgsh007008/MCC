@@ -79,11 +79,12 @@ export function buildPalletGeometry(
       // 构件沿宽度方向铺设：几何 x 尺寸 = 板宽，y 尺寸 = 构件长度；沿 x 均分。
       const pieceL = w;
       const pieceW = l;
+      const y = pieceW < W ? (W - pieceW) / 2 : 0;
       for (let i = 0; i < q; i += 1) {
         const x = q === 1 ? (L - pieceL) / 2 : (i * Math.max(0, L - pieceL)) / (q - 1);
         pieces.push({
           x,
-          y: 0,
+          y,
           z,
           l: pieceL,
           w: pieceW,
@@ -96,11 +97,12 @@ export function buildPalletGeometry(
       return;
     }
 
-    // 沿长度方向铺设：沿 y 均分。
+    // 沿长度方向铺设：沿 y 均分；短于托盘外形的构件居中（翼式纵梁两端内缩）。
+    const x = l < L ? (L - l) / 2 : 0;
     for (let i = 0; i < q; i += 1) {
       const y = q === 1 ? (W - w) / 2 : (i * Math.max(0, W - w)) / (q - 1);
       pieces.push({
-        x: 0,
+        x,
         y,
         z,
         l,

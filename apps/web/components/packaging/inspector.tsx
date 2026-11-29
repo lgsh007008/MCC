@@ -85,6 +85,35 @@ interface InspectorProps {
     >,
   ) => void;
   onConfigureDeck: (deck: 'top' | 'bottom', mode: PalletDeckMode, count?: number | null) => void;
+  onApplyExpakParams: (
+    patch: Partial<
+      Pick<
+        UnitDraft,
+        | 'innerLengthMm'
+        | 'innerWidthMm'
+        | 'innerHeightMm'
+        | 'expakLidThicknessMm'
+        | 'expakBaseThicknessMm'
+        | 'expakSideThicknessMm'
+        | 'expakEndThicknessMm'
+        | 'expakTongueGroove'
+        | 'expakFoldSteelEdge'
+        | 'steelStrapCount'
+        | 'strapWidthMm'
+        | 'strapWidthMode'
+        | 'strapDirection'
+        | 'strapTonguePitchMm'
+        | 'steelCornerGuard'
+        | 'steelLiftIron'
+        | 'sizeBasis'
+        | 'productLengthMm'
+        | 'productWidthMm'
+        | 'productHeightMm'
+        | 'clearanceMm'
+        | 'bottomBufferMm'
+      >
+    >,
+  ) => void;
   onApplyFrameParams: (
     patch: Partial<
       Pick<
@@ -269,6 +298,7 @@ export function Inspector({
   onUpdateUnit,
   onApplyPalletDims,
   onApplyCrateParams,
+  onApplyExpakParams,
   onConfigureDeck,
   onApplyFrameParams,
   onApplyDividerParams,
@@ -447,6 +477,7 @@ export function Inspector({
             onUpdateUnit={onUpdateUnit}
             onApplyPalletDims={onApplyPalletDims}
             onApplyCrateParams={onApplyCrateParams}
+            onApplyExpakParams={onApplyExpakParams}
             onConfigureDeck={onConfigureDeck}
             onApplyFrameParams={onApplyFrameParams}
             onApplyDividerParams={onApplyDividerParams}

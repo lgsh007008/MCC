@@ -120,6 +120,8 @@ export default function OpsTenantDetailPage({
     packageKey: '',
     moduleKeys: new Set<string>(),
   });
+  const [defaultOpen, setDefaultOpen] = useState(false);
+  const [defaultModule, setDefaultModule] = useState('');
 
   // Next 15 的 params 为 Promise，客户端组件用 use() 解包
   const resolvedId = useMemo(() => id, [id]);
@@ -218,6 +220,15 @@ export default function OpsTenantDetailPage({
     },
   });
   const registerableModules = registerableModulesQuery.data?.items ?? [];
+
+  const activeExtensions = extensions.filter((item) => item.status === 'active');
+  const defaultModuleLabel =
+    activeExtensions.find((item) => item.moduleKey === detail?.defaultModuleKey)?.name ??
+    (detail?.defaultModuleKey ? detail.defaultModuleKey : '未设置（登录进首页）');
+  const defaultModuleOptions = [
+    { value: '', label: '不设置（登录进首页）' },
+    ...activeExtensions.map((item) => ({ value: item.moduleKey, label: item.name })),
+  ];
 
   const navSettingsQuery = useQuery({
     queryKey: ['ops-tenant-nav-settings', resolvedId],
@@ -484,6 +495,31 @@ export default function OpsTenantDetailPage({
       }
       setExtensionOpen(false);
       showFeedback('扩展已登记');
+      await invalidate();
+    } catch {
+      setDialogError(networkErrorMessage());
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleSaveDefaultModule(): Promise<void> {
+    setDialogError(null);
+    setSubmitting(true);
+    try {
+      const { error: apiError, response } = await opsApi.PUT(
+        '/api/v1/ops/tenants/{id}/default-module',
+        {
+          params: { path: { id: resolvedId } },
+          body: { moduleKey: defaultModule === '' ? null : defaultModule },
+        },
+      );
+      if (!response.ok) {
+        setDialogError(apiErrorMessage(apiError, response.status));
+        return;
+      }
+      setDefaultOpen(false);
+      showFeedback('登录默认落地已更新，租户重新登录后生效');
       await invalidate();
     } catch {
       setDialogError(networkErrorMessage());
@@ -768,6 +804,20 @@ export default function OpsTenantDetailPage({
                 type="button"
                 variant="outline"
                 size="sm"
+                onClick={() => {
+                  setDialogError(null);
+                  clearFeedback();
+                  setDefaultModule(detail.defaultModuleKey ?? '');
+                  setDefaultOpen(true);
+                }}
+                disabled={activeExtensions.length === 0}
+              >
+                默认落地
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
                 onClick={openNavDialog}
                 disabled={extensions.every((extension) => extension.status !== 'active')}
               >
@@ -798,6 +848,9 @@ export default function OpsTenantDetailPage({
               </Button>
             </div>
           </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            登录默认落地：{defaultModuleLabel}
+          </p>
           <p className="mt-1 text-xs text-muted-foreground">
             业务模块由「安装行业包」或手工登记开通；启用后租户重新登录即可见对应菜单，停用后接口同步拒绝。
           </p>
@@ -1044,6 +1097,55 @@ export default function OpsTenantDetailPage({
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={defaultOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDialogError(null);
+          }
+          setDefaultOpen(open);
+        }}
+      >
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>登录默认落地</DialogTitle>
+            <DialogDescription>
+              平台统一配置；未设置、模块停用或账号无权限时，登录后进入首页。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="defaultModule">默认落地模块</Label>
+            <Select
+              id="defaultModule"
+              value={defaultModule}
+              onChange={setDefaultModule}
+              options={defaultModuleOptions}
+              className="w-full"
+            />
+          </div>
+          <InlineFeedback text={dialogError} tone="error" />
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDefaultOpen(false);
+                setDialogError(null);
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void handleSaveDefaultModule()}
+              disabled={submitting}
+            >
+              {submitting ? '保存中…' : '保存'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

@@ -12,6 +12,7 @@ export const PACKAGING_UNIT_TYPE_LABELS: Record<PackagingUnitType, string> = {
   DIVIDER: '围板',
   DUNNAGE: '垫木',
   STEEL_STRAP: '钢带箱',
+  EXPAK: 'ExPak 箱',
 };
 
 export interface PackagingTemplateSeed {
@@ -26,6 +27,24 @@ const PALLET_ENTRY_OPTIONS = [
   { value: '2', label: '两向进叉' },
 ];
 
+const PALLET_GB_SIZE_OPTIONS = [
+  { value: '', label: '自定义' },
+  { value: '1200x1000', label: '1200×1000（主推 · ISO）' },
+  { value: '1100x1100', label: '1100×1100（日韩系）' },
+  { value: '1140x1140', label: '1140×1140' },
+  { value: '1000x800', label: '1000×800' },
+  { value: '1200x800', label: '1200×800' },
+  { value: '1219x1016', label: '1219×1016（北美）' },
+];
+
+/** GB/T 4995 托盘尺寸预设（工作台只写长宽，不持久化预设标识）。 */
+export const PACKAGING_GB_PALLET_PRESETS = PALLET_GB_SIZE_OPTIONS.filter(
+  (option) => option.value !== '',
+).map((option) => {
+  const [lengthMm, widthMm] = option.value.split('x').map((value) => Number(value));
+  return { value: option.value, label: option.label, lengthMm, widthMm };
+});
+
 const palletTemplate = (code: string, name: string): PackagingTemplateSeed => {
   const option = PALLET_TEMPLATE_OPTIONS.find((item) => item.value === code);
   const lengthMm = option?.defaultLengthMm ?? 1200;
@@ -38,6 +57,15 @@ const palletTemplate = (code: string, name: string): PackagingTemplateSeed => {
       schemaVersion: 1,
       builder: 'pallet',
       config: [
+        {
+          key: 'gbSize',
+          label: '国标尺寸预设',
+          group: '外形尺寸',
+          type: 'select',
+          options: PALLET_GB_SIZE_OPTIONS,
+          default: '',
+          help: '选择后写入长 / 宽，可继续手工微调',
+        },
         {
           key: 'entryDirection',
           label: '进叉方向',
@@ -60,12 +88,168 @@ const palletTemplate = (code: string, name: string): PackagingTemplateSeed => {
   };
 };
 
+const expakTemplate = (code: string, name: string): PackagingTemplateSeed => ({
+  code,
+  unitType: 'EXPAK',
+  name,
+  definition: {
+    schemaVersion: 1,
+    builder: 'expak',
+    structure: {
+      builder: 'expak',
+      roles: ['runner', 'bottomDeck', 'panel', 'topDeck', 'steelStrap'],
+    },
+    config: [
+      { key: 'innerLengthMm', label: '内长（mm）', group: '箱体尺寸', type: 'int', min: 1, default: 1200 },
+      { key: 'innerWidthMm', label: '内宽（mm）', group: '箱体尺寸', type: 'int', min: 1, default: 800 },
+      { key: 'innerHeightMm', label: '内高（mm）', group: '箱体尺寸', type: 'int', min: 1, default: 900 },
+      { key: 'lidThicknessMm', label: '盖板厚（mm）', group: '箱体尺寸', type: 'int', min: 1, default: 12 },
+      { key: 'baseThicknessMm', label: '底板厚（mm）', group: '箱体尺寸', type: 'int', min: 1, default: 12 },
+      { key: 'sideThicknessMm', label: '侧板厚（mm）', group: '箱体尺寸', type: 'int', min: 1, default: 12 },
+      { key: 'endThicknessMm', label: '端板厚（mm）', group: '箱体尺寸', type: 'int', min: 1, default: 12 },
+      {
+        key: 'tongueGroove',
+        label: '舌槽',
+        group: '箱体尺寸',
+        type: 'select',
+        options: [
+          { value: '1', label: '有' },
+          { value: '0', label: '无' },
+        ],
+        default: '1',
+      },
+      {
+        key: 'steelStrapCount',
+        label: '钢带数量（道）',
+        group: '钢带',
+        type: 'int',
+        min: 2,
+        max: 6,
+        default: 4,
+      },
+      {
+        key: 'strapWidthMode',
+        label: '钢带宽度模式',
+        group: '钢带',
+        type: 'select',
+        options: [
+          { value: 'auto', label: '自动（≥1200 取 42，否则 36）' },
+          { value: 'manual', label: '手动' },
+        ],
+        default: 'auto',
+      },
+      {
+        key: 'strapWidthMm',
+        label: '钢带宽度（手动，mm）',
+        group: '钢带',
+        type: 'int',
+        min: 20,
+        max: 60,
+        default: 30,
+        help: '仅手动模式生效',
+      },
+      {
+        key: 'strapDirection',
+        label: '钢带方向',
+        group: '钢带',
+        type: 'select',
+        options: [
+          { value: 'horizontal', label: '横向' },
+          { value: 'both', label: '纵横' },
+        ],
+        default: 'horizontal',
+      },
+      {
+        key: 'strapTonguePitchMm',
+        label: '扣舌间距（mm）',
+        group: '钢带',
+        type: 'int',
+        min: 50,
+        max: 150,
+        default: 150,
+      },
+      {
+        key: 'steelCornerGuard',
+        label: '护角',
+        group: '钢带',
+        type: 'select',
+        options: [
+          { value: '1', label: '有（8 件）' },
+          { value: '0', label: '无' },
+        ],
+        default: '1',
+      },
+      {
+        key: 'steelLiftIron',
+        label: '起吊护铁',
+        group: '钢带',
+        type: 'select',
+        options: [
+          { value: '1', label: '有（4 件）' },
+          { value: '0', label: '无' },
+        ],
+        default: '1',
+      },
+      {
+        key: 'foldSteelEdge',
+        label: '折叠钢边',
+        group: '钢带',
+        type: 'select',
+        options: [
+          { value: '1', label: '有（钢带兼铰链）' },
+          { value: '0', label: '无' },
+        ],
+        default: '1',
+      },
+      {
+        key: 'entryDirection',
+        label: '进叉方向',
+        group: '加固',
+        type: 'select',
+        options: PALLET_ENTRY_OPTIONS,
+        default: '4',
+      },
+    ],
+    derived: {
+      outer: {
+        length: 'innerLengthMm + 2 * endThicknessMm',
+        width: 'innerWidthMm + 2 * sideThicknessMm',
+        height: 'innerHeightMm + lidThicknessMm + baseThicknessMm',
+      },
+      parts: 'deriveExpakParts',
+    },
+    params: [
+      { key: 'innerLengthMm', label: '内长', type: 'int', min: 1, default: 1200 },
+      { key: 'innerWidthMm', label: '内宽', type: 'int', min: 1, default: 800 },
+      { key: 'innerHeightMm', label: '内高', type: 'int', min: 1, default: 900 },
+      { key: 'lidThicknessMm', label: '盖板厚', type: 'int', min: 1, default: 12 },
+      { key: 'baseThicknessMm', label: '底板厚', type: 'int', min: 1, default: 12 },
+      { key: 'sideThicknessMm', label: '侧板厚', type: 'int', min: 1, default: 12 },
+      { key: 'endThicknessMm', label: '端板厚', type: 'int', min: 1, default: 12 },
+      { key: 'tongueGroove', label: '舌槽', type: 'select', default: '1' },
+      { key: 'steelStrapCount', label: '钢带数量', type: 'int', min: 2, max: 6, default: 4 },
+      { key: 'strapWidthMode', label: '钢带宽度模式', type: 'select', default: 'auto' },
+      { key: 'strapWidthMm', label: '钢带宽度', type: 'int', min: 20, max: 60, default: 30 },
+      { key: 'strapDirection', label: '钢带方向', type: 'select', default: 'horizontal' },
+      { key: 'strapTonguePitchMm', label: '扣舌间距', type: 'int', min: 50, max: 150, default: 150 },
+      { key: 'steelCornerGuard', label: '护角', type: 'select', default: '1' },
+      { key: 'steelLiftIron', label: '起吊护铁', type: 'select', default: '1' },
+      { key: 'foldSteelEdge', label: '折叠钢边', type: 'select', default: '1' },
+    ],
+    views: ['TOP', 'FRONT', 'SIDE', 'ISO'],
+  },
+});
+
 export const PACKAGING_DEFAULT_TEMPLATES: PackagingTemplateSeed[] = [
   palletTemplate('block', '九墩块四向进叉'),
   palletTemplate('stringer', '三纵梁两向进叉'),
   palletTemplate('notched', '开槽纵梁四向进叉'),
   palletTemplate('skid', '滑木'),
   palletTemplate('plywood', '胶合板'),
+  palletTemplate('stringer-reversible', '双面可逆纵梁'),
+  palletTemplate('wing', '单面翼式'),
+  palletTemplate('wing-double', '双面不可逆翼式'),
+  palletTemplate('wing-reversible', '双面可逆翼式'),
   palletTemplate('custom', '自定义托盘'),
   {
     code: 'crate-g',
@@ -226,13 +410,56 @@ export const PACKAGING_DEFAULT_TEMPLATES: PackagingTemplateSeed[] = [
           default: 4,
         },
         {
+          key: 'strapWidthMode',
+          label: '钢带宽度模式',
+          group: '钢带',
+          type: 'select',
+          options: [
+            { value: 'auto', label: '自动（≥1200 取 42，否则 36）' },
+            { value: 'manual', label: '手动' },
+          ],
+          default: 'auto',
+        },
+        {
           key: 'strapWidthMm',
-          label: '钢带宽度（mm）',
+          label: '钢带宽度（手动，mm）',
           group: '钢带',
           type: 'int',
           min: 20,
-          max: 40,
+          max: 60,
           default: 30,
+          help: '仅手动模式生效',
+        },
+        {
+          key: 'strapTonguePitchMm',
+          label: '扣舌间距（mm）',
+          group: '钢带',
+          type: 'int',
+          min: 50,
+          max: 150,
+          default: 150,
+        },
+        {
+          key: 'steelCornerGuard',
+          label: '护角',
+          group: '钢带',
+          type: 'select',
+          options: [
+            { value: '1', label: '有（8 件）' },
+            { value: '0', label: '无' },
+          ],
+          default: '1',
+        },
+        {
+          key: 'steelLiftIron',
+          label: '起吊护铁',
+          group: '钢带',
+          type: 'select',
+          options: [
+            { value: '1', label: '有（4 件）' },
+            { value: '0', label: '无' },
+          ],
+          default: '1',
         },
         {
           key: 'strapDirection',
@@ -271,12 +498,20 @@ export const PACKAGING_DEFAULT_TEMPLATES: PackagingTemplateSeed[] = [
         { key: 'baseHeightMm', label: '底部支承', type: 'int', min: 1, default: 90 },
         { key: 'frameThicknessMm', label: '框架厚度', type: 'int', min: 0, default: 0 },
         { key: 'steelStrapCount', label: '钢带数量', type: 'int', min: 2, max: 6, default: 4 },
-        { key: 'strapWidthMm', label: '钢带宽度', type: 'int', min: 20, max: 40, default: 30 },
+        { key: 'strapWidthMode', label: '钢带宽度模式', type: 'select', default: 'auto' },
+        { key: 'strapWidthMm', label: '钢带宽度', type: 'int', min: 20, max: 60, default: 30 },
         { key: 'strapDirection', label: '钢带方向', type: 'select', default: 'horizontal' },
+        { key: 'strapTonguePitchMm', label: '扣舌间距', type: 'int', min: 50, max: 150, default: 150 },
+        { key: 'steelCornerGuard', label: '护角', type: 'select', default: '1' },
+        { key: 'steelLiftIron', label: '起吊护铁', type: 'select', default: '1' },
       ],
       views: ['TOP', 'FRONT', 'SIDE', 'ISO', 'EXPANDED'],
     },
   },
+  expakTemplate('expak-p', 'ExPak-P 套筒箱'),
+  expakTemplate('expak-s', 'ExPak-S 咬合箱'),
+  expakTemplate('expak-ps', 'ExPak-PS 套筒变体'),
+  expakTemplate('expak-l', 'ExPak-L 轻载箱'),
   {
     code: 'frame-g',
     unitType: 'FRAME',
