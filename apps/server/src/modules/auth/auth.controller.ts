@@ -1,10 +1,11 @@
-﻿import {
+﻿﻿import {
   Body,
   Controller,
   Get,
   HttpCode,
   HttpException,
   Post,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
@@ -13,16 +14,27 @@ import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
-import type { ChangePasswordInput, LoginInput, RefreshInput, RegisterInput } from '@mcc/shared';
+import type {
+  ChangePasswordInput,
+  JoinContextQuery,
+  JoinInput,
+  LoginInput,
+  RefreshInput,
+  RegisterInput,
+} from '@mcc/shared';
 import { AuditAction, SkipAudit } from '../../common/decorators/audit-action.decorator.js';
 import { auditRequestMeta } from '../../common/audit.util.js';
+import { resolveRequestHost } from '../../common/request-host.js';
 import { RateLimit } from '../../common/decorators/rate-limit.decorator.js';
 import { AuditService } from '../audit/index.js';
 import {
   changePasswordSchema,
+  joinContextQuerySchema,
+  joinSchema,
   loginSchema,
   logoutSchema,
   refreshSchema,
@@ -32,8 +44,9 @@ import type { AuthUser } from '../../common/decorators/current-user.decorator.js
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { AllowPendingPassword } from '../../common/decorators/allow-pending-password.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
+import { problem } from '../../common/http-problem.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
-import { runWithTenant } from '../tenant/index.js';
+import { runWithTenant, TenantBrandingService } from '../tenant/index.js';
 import {
   AUTH_COOKIE_NAME,
   AUTH_COOKIE_PATH,
@@ -41,6 +54,7 @@ import {
 } from './auth.constants.js';
 import { AuthService } from './auth.service.js';
 import { ChangePasswordBodyDto } from './dto/change-password.dto.js';
+import { JoinBodyDto, JoinContextDto } from './dto/invite.dto.js';
 import {
   LoginBodyDto,
   LoginResponseDto,
@@ -49,6 +63,7 @@ import {
   RegisterBodyDto,
   RegistrationPackageListDto,
 } from './dto/login.dto.js';
+import { InviteService } from './invite.service.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const readRefreshCookie = (req: Request): string | undefined =>
@@ -62,6 +77,8 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly audit: AuditService,
+    private readonly branding: TenantBrandingService,
+    private readonly invites: InviteService,
   ) {}
 
   @Public()
@@ -78,7 +95,18 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<LoginResponseDto> {
     try {
-      const result = await this.authService.login(body);
+      // 子域登录边界（ADR-019 / design/账号与权限.md §10）：Host 命中子域时只允许该租户账号；
+      // 未知 / 停用子域直接按统一提示拒绝，不进入登录表单判断；主站登录保持现状。
+      // 同源部署经 Next 重写，原始 Host 由代理写入 X-Forwarded-Host（resolveRequestHost 解析）。
+      const requestHost = resolveRequestHost(req.headers);
+      const hostSubdomain = this.branding.extractSubdomain(requestHost);
+      const hostTenant = hostSubdomain
+        ? await this.branding.resolveTenantByHost(requestHost)
+        : null;
+      if (hostSubdomain && !hostTenant) {
+        throw problem(401, 'INVALID_CREDENTIALS', '手机号或密码错误');
+      }
+      const result = await this.authService.login(body, hostTenant?.tenantId);
       const requestMeta = auditRequestMeta(req);
       void runWithTenant(result.tenantId, () =>
         this.audit.write({
@@ -212,6 +240,111 @@ export class AuthController {
   @ApiOkResponse({ type: RegistrationPackageListDto })
   async registrationPackages(): Promise<RegistrationPackageListDto> {
     return { items: await this.authService.registrationPackages() };
+  }
+
+  // 员工邀请加入（R-账号与权限-007 / design/账号与权限.md §10）：公开接口，无需登录；
+  // 无效 token（过期 / 已用 / 撤销 / 角色不可用）统一 400 INVITE_INVALID。
+  @Public()
+  @SkipAudit()
+  @Get('join-context')
+  @ApiOperation({
+    summary: '公开：校验邀请 token，返回租户品牌、只读角色名与有效期',
+    security: [],
+  })
+  @ApiQuery({ name: 'token', required: true, type: String, description: '邀请令牌' })
+  @ApiOkResponse({ type: JoinContextDto })
+  joinContext(
+    @Query(new ZodValidationPipe(joinContextQuerySchema)) query: JoinContextQuery,
+  ): Promise<JoinContextDto> {
+    return this.invites.joinContext(query.token);
+  }
+
+  @Public()
+  @SkipAudit()
+  @Post('join')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: '公开：凭邀请加入已有租户，创建账号并自动登录',
+    security: [],
+  })
+  @ApiBody({ type: JoinBodyDto })
+  @ApiOkResponse({ type: LoginResponseDto })
+  async join(
+    @Body(new ZodValidationPipe(joinSchema)) body: JoinInput,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<LoginResponseDto> {
+    try {
+      const result = await this.invites.join(body);
+      this.setRefreshCookie(res, result.refreshToken, result.rememberMe);
+      const requestMeta = auditRequestMeta(req);
+      void runWithTenant(result.tenantId, () =>
+        this.audit.write({
+          actorId: result.userId,
+          actorUsername: result.username,
+          actorRole: result.role.code,
+          domain: 'auth',
+          action: 'join',
+          actionLabel: '邀请加入',
+          objectType: 'user',
+          objectId: result.userId,
+          objectCode: result.username,
+          result: 'ok',
+          statusCode: 200,
+          method: req.method,
+          path: req.path,
+          ip: requestMeta.ip,
+          userAgent: requestMeta.userAgent,
+          requestId: requestMeta.requestId,
+          payload: { method: req.method, path: req.path },
+        }),
+      );
+      return {
+        accessToken: result.accessToken,
+        username: result.username,
+        role: result.role,
+        permissions: result.permissions,
+        features: result.features,
+        extensions: result.extensions,
+        defaultModuleKey: result.defaultModuleKey,
+        mustChangePassword: result.mustChangePassword,
+      };
+    } catch (error) {
+      // 失败能定位租户时写失败审计；不记录密码与令牌明文。
+      const context = await this.invites
+        .findJoinAuditContext(body.token)
+        .catch(() => null);
+      if (context) {
+        const requestMeta = auditRequestMeta(req);
+        const statusCode = error instanceof HttpException ? error.getStatus() : 500;
+        const response = error instanceof HttpException ? error.getResponse() : null;
+        const errorCode =
+          typeof response === 'object' &&
+          response !== null &&
+          'code' in response &&
+          typeof (response as { code?: unknown }).code === 'string'
+            ? (response as { code: string }).code
+            : null;
+        void runWithTenant(context.tenantId, () =>
+          this.audit.write({
+            domain: 'auth',
+            action: 'join',
+            actionLabel: '邀请加入',
+            objectType: 'user',
+            result: 'failed',
+            statusCode,
+            errorCode,
+            method: req.method,
+            path: req.path,
+            ip: requestMeta.ip,
+            userAgent: requestMeta.userAgent,
+            requestId: requestMeta.requestId,
+            payload: { method: req.method, path: req.path },
+          }),
+        );
+      }
+      throw error;
+    }
   }
 
   @Public()

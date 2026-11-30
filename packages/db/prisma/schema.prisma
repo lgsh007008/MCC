@@ -51,6 +51,25 @@ enum TenantSource {
   @@map("tenant_source")
 }
 
+// 租户品牌右栏策略（R-租户-006）：中性品牌 / 自定义图片 / 隐藏。
+enum BrandingRightPanelMode {
+  NEUTRAL
+  IMAGE
+  HIDDEN
+
+  @@map("branding_right_panel_mode")
+}
+
+// 员工邀请状态（R-账号与权限-007）：有效 / 已用 / 已撤销 / 已过期。
+enum TenantInviteStatus {
+  ACTIVE
+  USED
+  REVOKED
+  EXPIRED
+
+  @@map("tenant_invite_status")
+}
+
 model Tenant {
   // 首个租户保留历史主键 default；新租户取 uuid 字符串。
   id        String   @id @default(uuid())
@@ -58,8 +77,10 @@ model Tenant {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   // 编号 TN-#####，同时作为登录标识；创建后不可改、永不复用
-  code String @unique @map("code")
-  name String @map("name")
+  code      String  @unique @map("code")
+  name      String  @map("name")
+  // 子域前缀（R-租户-006）：只存前缀，不存完整域名；可空，空表示暂不启用子域
+  subdomain String? @unique @map("subdomain")
 
   planId String @map("plan_id") @db.Uuid
   plan   Plan   @relation(fields: [planId], references: [id])
@@ -75,12 +96,62 @@ model Tenant {
   // 只存模块标识，页面路径由前端映射，停用该扩展时自动清空。
   defaultModuleKey String? @map("default_module_key")
 
-  featureOverrides TenantFeature[]
+  featureOverrides     TenantFeature[]
   extensionDefinitions TenantFeatureDefinition[]
-  navSettings        TenantNavSetting[]
+  navSettings          TenantNavSetting[]
+  branding             TenantBranding?
+  invites              TenantInvite[]
 
   @@index([status])
   @@map("tenants")
+}
+
+// 租户品牌档案（R-租户-006）：一对一；未配置时按租户名称与中性样式回退。
+model TenantBranding {
+  tenantId  String   @id @map("tenant_id")
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  displayName         String                 @default("") @map("display_name")
+  logoPath            String?                @map("logo_path")
+  loginTitle          String                 @default("登录") @map("login_title")
+  loginSubtitle       String                 @default("") @map("login_subtitle")
+  rightPanelMode      BrandingRightPanelMode @default(NEUTRAL) @map("right_panel_mode")
+  rightPanelImagePath String?                @map("right_panel_image_path")
+  // 0–3 条登录页说明；JSON 字符串数组
+  featureBullets      Json                   @default("[]") @map("feature_bullets")
+  footerText          String                 @default("") @map("footer_text")
+  supportPhone        String                 @default("") @map("support_phone")
+  supportEmail        String                 @default("") @map("support_email")
+  browserTitle        String                 @default("") @map("browser_title")
+  showJoinEntry       Boolean                @default(false) @map("show_join_entry")
+
+  @@map("tenant_branding")
+}
+
+// 员工邀请（R-账号与权限-007）：只存 token 哈希；单次使用、可撤销。
+model TenantInvite {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  tenantId String @map("tenant_id")
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  tokenHash String @unique @map("token_hash")
+  roleId    String @map("role_id") @db.Uuid
+  role      Role   @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  expiresAt DateTime           @map("expires_at") @db.Timestamptz(3)
+  maxUses   Int                @default(1) @map("max_uses")
+  usedCount Int                @default(0) @map("used_count")
+  status    TenantInviteStatus @default(ACTIVE)
+  createdBy String             @map("created_by") @db.Uuid
+  revokedAt DateTime?          @map("revoked_at") @db.Timestamptz(3)
+
+  @@index([tenantId, status])
+  @@map("tenant_invites")
 }
 
 model Plan {
@@ -246,6 +317,7 @@ model Role {
 
   permissions RolePermission[]
   users       User[]
+  invites     TenantInvite[]
 
   // 自定义角色租户内唯一；系统角色 tenant_id 为空，由迁移中的部分唯一索引兜底
   @@unique([tenantId, code])
@@ -288,21 +360,21 @@ model User {
   // 账号：按使用人一人一号，可由管理员创建，或由自助注册创建租户首管理员（R-账号与权限-005）。
   // 手机号是唯一登录标识，跨租户全局唯一（ADR-015）；username 降为姓名/显示名，
   // 唯一性按租户隔离（ADR-005）：不同租户可重名，故用复合唯一而非全局唯一。
-  username     String     @map("username")
-  phone        String?    @unique @map("phone")
+  username           String     @map("username")
+  phone              String?    @unique @map("phone")
   // 手机号验证时间：自助注册暂不验证（NULL），未来接入短信验证后回填
-  phoneVerifiedAt DateTime? @map("phone_verified_at")
-  passwordHash String     @map("password_hash")
+  phoneVerifiedAt    DateTime?  @map("phone_verified_at")
+  passwordHash       String     @map("password_hash")
   // 旧角色枚举：迁移期双读，稳定后删除（design/账号与权限.md §8）
-  role         UserRole   @default(SALES)
+  role               UserRole   @default(SALES)
   // 当前角色：系统 ADMIN 指向全局角色行，自定义角色指向本租户行（一个用户一个角色）
-  roleId       String     @map("role_id") @db.Uuid
-  roleRecord   Role       @relation(fields: [roleId], references: [id])
+  roleId             String     @map("role_id") @db.Uuid
+  roleRecord         Role       @relation(fields: [roleId], references: [id])
   // 改角色即 +1，使旧访问令牌立即失效（design/账号与权限.md §4）
-  permissionEpoch Int     @default(0) @map("permission_epoch")
-  status       UserStatus @default(ACTIVE) @map("status")
+  permissionEpoch    Int        @default(0) @map("permission_epoch")
+  status             UserStatus @default(ACTIVE) @map("status")
   // 管理员新建账号或重置密码后置位；首次登录必须改密（product/账号与权限.md R-账号与权限-001）
-  mustChangePassword Boolean @default(false) @map("must_change_password")
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
 
   refreshTokens RefreshToken[]
 
@@ -1138,12 +1210,12 @@ model PackagingProject {
   note         String                 @default("") @map("note")
 
   // 合计由服务端重算落库，不信任前端提交值
-  totalVolumeM3   Decimal @default(0) @map("total_volume_m3") @db.Decimal(18, 5)
-  totalWeightKg   Decimal @default(0) @map("total_weight_kg") @db.Decimal(18, 1)
-  materialCost    Decimal @default(0) @map("material_cost") @db.Decimal(18, 2)
-  processingCost  Decimal @default(0) @map("processing_cost") @db.Decimal(18, 2)
+  totalVolumeM3  Decimal @default(0) @map("total_volume_m3") @db.Decimal(18, 5)
+  totalWeightKg  Decimal @default(0) @map("total_weight_kg") @db.Decimal(18, 1)
+  materialCost   Decimal @default(0) @map("material_cost") @db.Decimal(18, 2)
+  processingCost Decimal @default(0) @map("processing_cost") @db.Decimal(18, 2)
 
-  units     PackagingUnit[]
+  units PackagingUnit[]
 
   @@unique([tenantId, code])
   @@index([tenantId, updatedAt])
@@ -1167,13 +1239,13 @@ model PackagingUnit {
   templateCode String            @map("template_code")
   name         String            @map("name")
 
-  lengthMm      Int             @map("length_mm")
-  widthMm       Int             @map("width_mm")
-  totalHeightMm Int             @default(0) @map("total_height_mm")
-  targetLoadKg  Int?            @map("target_load_kg")
+  lengthMm      Int               @map("length_mm")
+  widthMm       Int               @map("width_mm")
+  totalHeightMm Int               @default(0) @map("total_height_mm")
+  targetLoadKg  Int?              @map("target_load_kg")
   loadType      PackagingLoadType @default(UNIFORM) @map("load_type")
   // 单元类型特有参数（进叉方向、板厚、箱型等）
-  params        Json            @default("{}") @map("params")
+  params        Json              @default("{}") @map("params")
 
   totalVolumeM3  Decimal @default(0) @map("total_volume_m3") @db.Decimal(18, 5)
   totalWeightKg  Decimal @default(0) @map("total_weight_kg") @db.Decimal(18, 1)
@@ -1199,18 +1271,18 @@ model PackagingPart {
 
   seq Int @map("seq")
 
-  role          PackagingPartRole   @map("role")
-  name          String              @map("name")
-  materialCode  String              @map("material_code")
+  role          PackagingPartRole    @map("role")
+  name          String               @map("name")
+  materialCode  String               @map("material_code")
   orientation   PackagingOrientation @map("orientation")
-  lengthMm      Int                 @map("length_mm")
-  widthMm       Int                 @map("width_mm")
-  heightMm      Int                 @map("height_mm")
-  quantity      Int                 @map("quantity")
+  lengthMm      Int                  @map("length_mm")
+  widthMm       Int                  @map("width_mm")
+  heightMm      Int                  @map("height_mm")
+  quantity      Int                  @map("quantity")
   // 0.08 表示 8%
-  wastePct      Decimal             @default(0.08) @map("waste_pct") @db.Decimal(5, 4)
-  processCost   Decimal             @default(0) @map("process_cost") @db.Decimal(12, 2)
-  priceOverride Decimal             @default(0) @map("price_override") @db.Decimal(12, 2)
+  wastePct      Decimal              @default(0.08) @map("waste_pct") @db.Decimal(5, 4)
+  processCost   Decimal              @default(0) @map("process_cost") @db.Decimal(12, 2)
+  priceOverride Decimal              @default(0) @map("price_override") @db.Decimal(12, 2)
 
   @@unique([unitId, seq])
   @@index([unitId])
@@ -1244,15 +1316,15 @@ model PackagingMaterial {
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt DateTime? @map("deleted_at")
 
-  code               String  @map("code")
-  name               String  @map("name")
-  densityKgM3        Int     @map("density_kg_m3")
-  pricePerM3         Decimal @map("price_per_m3") @db.Decimal(12, 2)
-  fumigation         Boolean @default(false) @map("fumigation")
-  color              String  @default("#b9824e") @map("color")
+  code                String   @map("code")
+  name                String   @map("name")
+  densityKgM3         Int      @map("density_kg_m3")
+  pricePerM3          Decimal  @map("price_per_m3") @db.Decimal(12, 2)
+  fumigation          Boolean  @default(false) @map("fumigation")
+  color               String   @default("#b9824e") @map("color")
   // 空数组 = 全部单元类型可用
   applicableUnitTypes String[] @default([]) @map("applicable_unit_types")
-  isSystem           Boolean @default(true) @map("is_system")
+  isSystem            Boolean  @default(true) @map("is_system")
 
   @@unique([tenantId, code])
   @@index([tenantId])

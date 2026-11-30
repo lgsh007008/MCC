@@ -367,6 +367,92 @@ export interface paths {
         patch: operations["PackageController_setStatus"];
         trace?: never;
     };
+    "/api/v1/ops/tenants/{id}/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 读取租户子域与品牌配置（未配置时按租户名称与中性样式回退） */
+        get: operations["TenantBrandingController_get"];
+        /** 保存租户子域与品牌配置（前缀格式 / 保留词 / 唯一性校验） */
+        put: operations["TenantBrandingController_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/tenants/{id}/branding/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 上传 logo / 右栏图片（PNG / JPG / WebP；校验类型与大小） */
+        post: operations["TenantBrandingController_uploadAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/tenant-subdomains/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 子域前缀可用性校验（格式、保留词、唯一性） */
+        get: operations["TenantSubdomainController_check"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/tenant-branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 公开：按请求 Host 返回租户品牌与加入入口状态（不含内部字段） */
+        get: operations["PublicTenantBrandingController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/tenant-host": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 公开：判断当前 Host 是否为租户子域及租户是否启用（供登录页中性提示） */
+        get: operations["PublicTenantBrandingController_host"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -412,6 +498,40 @@ export interface paths {
         get: operations["AuthController_registrationPackages"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/join-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 公开：校验邀请 token，返回租户品牌、只读角色名与有效期 */
+        get: operations["AuthController_joinContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 公开：凭邀请加入已有租户，创建账号并自动登录 */
+        post: operations["AuthController_join"];
         delete?: never;
         options?: never;
         head?: never;
@@ -550,6 +670,41 @@ export interface paths {
         /** 重置账号密码（置待改密并撤销该账号全部刷新会话） */
         post: operations["UsersController_resetPassword"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 本租户邀请列表（角色、创建人、过期时间、状态、已用 / 上限） */
+        get: operations["InviteController_list"];
+        put?: never;
+        /** 创建邀请：绑定本租户自定义角色并返回一次性链接 */
+        post: operations["InviteController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/invites/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 撤销邀请：链接立即失效 */
+        delete: operations["InviteController_revoke"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2072,6 +2227,122 @@ export interface components {
             /** @enum {string} */
             status: "active" | "inactive";
         };
+        TenantBrandingDto: {
+            /** @description 子域前缀（只存前缀，完整地址由平台基域拼出）；空表示未启用子域 */
+            subdomain: string | null;
+            /** @description 企业显示名；默认取租户名称 */
+            displayName: string;
+            /** @description Logo 路径（未配置为空） */
+            logoPath: string | null;
+            /** @description 登录标题；默认「登录」 */
+            loginTitle: string;
+            /** @description 登录副标题；默认企业显示名 */
+            loginSubtitle: string;
+            /**
+             * @description 右栏策略：中性品牌 / 自定义图片 / 隐藏
+             * @enum {string}
+             */
+            rightPanelMode: "neutral" | "image" | "hidden";
+            /** @description 右栏图片路径（自定义图片时使用） */
+            rightPanelImagePath: string | null;
+            /** @description 登录页说明（0–3 条） */
+            featureBullets: string[];
+            /** @description 页脚版权文本；默认空 */
+            footerText: string;
+            /** @description 客服电话 */
+            supportPhone: string;
+            /** @description 客服邮箱 */
+            supportEmail: string;
+            /** @description 浏览器标题；默认企业显示名 */
+            browserTitle: string;
+            /** @description 加入企业入口显隐（只控制登录页按钮） */
+            showJoinEntry: boolean;
+        };
+        TenantBrandingUpdateBodyDto: {
+            /** @description 子域前缀：3–20 位小写字母 / 数字 / 连字符；空表示关闭子域 */
+            subdomain?: string | null;
+            /** @description 企业显示名（≤60 字） */
+            displayName?: string;
+            /** @description Logo 路径 */
+            logoPath?: string | null;
+            /** @description 登录标题（≤30 字） */
+            loginTitle?: string;
+            /** @description 登录副标题（≤60 字） */
+            loginSubtitle?: string;
+            /**
+             * @description 右栏策略
+             * @enum {string}
+             */
+            rightPanelMode?: "neutral" | "image" | "hidden";
+            /** @description 右栏图片路径 */
+            rightPanelImagePath?: string | null;
+            /** @description 登录页说明（最多 3 条，每条≤40 字） */
+            featureBullets?: string[];
+            /** @description 页脚版权文本 */
+            footerText?: string;
+            /** @description 客服电话 */
+            supportPhone?: string;
+            /** @description 客服邮箱 */
+            supportEmail?: string;
+            /** @description 浏览器标题（≤40 字） */
+            browserTitle?: string;
+            /** @description 加入企业入口显隐 */
+            showJoinEntry?: boolean;
+        };
+        TenantBrandingAssetDto: {
+            /** @description 可访问的图片路径（/uploads/...） */
+            path: string;
+            /**
+             * @description 图片用途
+             * @enum {string}
+             */
+            kind: "logo" | "right-panel";
+        };
+        TenantSubdomainCheckDto: {
+            /** @description 待校验的子域前缀 */
+            subdomain: string;
+            /** @description 是否可用（格式、保留词与唯一性均通过） */
+            available: boolean;
+            /** @description 不可用原因 */
+            reason?: string;
+        };
+        PublicTenantBrandingDto: {
+            /** @description 子域前缀 */
+            subdomain: string;
+            /** @description 企业显示名 */
+            displayName: string;
+            /** @description Logo 地址（未配置为空） */
+            logoUrl: string | null;
+            /** @description 登录标题 */
+            loginTitle: string;
+            /** @description 登录副标题 */
+            loginSubtitle: string;
+            /**
+             * @description 右栏策略
+             * @enum {string}
+             */
+            rightPanelMode: "neutral" | "image" | "hidden";
+            /** @description 右栏图片地址 */
+            rightPanelImageUrl: string | null;
+            /** @description 登录页说明 */
+            featureBullets: string[];
+            /** @description 页脚版权文本 */
+            footerText: string;
+            /** @description 客服电话 */
+            supportPhone: string;
+            /** @description 客服邮箱 */
+            supportEmail: string;
+            /** @description 浏览器标题 */
+            browserTitle: string;
+            /** @description 登录页是否显示「加入企业」入口 */
+            showJoinEntry: boolean;
+        };
+        PublicTenantHostDto: {
+            /** @description 当前 Host 是否命中租户子域 */
+            isTenantHost: boolean;
+            /** @description 命中子域时，对应租户是否启用 */
+            tenantActive: boolean;
+        };
         LoginBodyDto: {
             /**
              * @description 手机号（唯一登录标识）
@@ -2155,6 +2426,59 @@ export interface components {
         };
         RegistrationPackageListDto: {
             items: components["schemas"]["RegistrationPackageDto"][];
+        };
+        JoinContextDto: {
+            /** @description 子域前缀 */
+            subdomain: string;
+            /** @description 企业显示名 */
+            displayName: string;
+            /** @description Logo 地址（未配置为空） */
+            logoUrl: string | null;
+            /** @description 登录标题 */
+            loginTitle: string;
+            /** @description 登录副标题 */
+            loginSubtitle: string;
+            /**
+             * @description 右栏策略
+             * @enum {string}
+             */
+            rightPanelMode: "neutral" | "image" | "hidden";
+            /** @description 右栏图片地址 */
+            rightPanelImageUrl: string | null;
+            /** @description 登录页说明 */
+            featureBullets: string[];
+            /** @description 页脚版权文本 */
+            footerText: string;
+            /** @description 客服电话 */
+            supportPhone: string;
+            /** @description 客服邮箱 */
+            supportEmail: string;
+            /** @description 浏览器标题 */
+            browserTitle: string;
+            /** @description 登录页是否显示「加入企业」入口 */
+            showJoinEntry: boolean;
+            /** @description 绑定的角色名称（只读） */
+            roleName: string;
+            /** @description 邀请过期时间（ISO） */
+            expiresAt: string;
+        };
+        JoinBodyDto: {
+            /** @description 邀请令牌（链接中的 token） */
+            token: string;
+            /**
+             * @description 姓名/显示名（租户内唯一）
+             * @example 张三
+             */
+            username: string;
+            /** @description 手机号（全局唯一，加入后的登录标识） */
+            phone: string;
+            /** @description 密码（至少 8 位） */
+            password: string;
+            /**
+             * @description 记住登录：默认 true，刷新令牌 30 天
+             * @default true
+             */
+            rememberMe: boolean;
         };
         RefreshRequestDto: {
             /** @description 无 Cookie 客户端经请求体传递刷新令牌；web 走 Cookie 时无需此字段 */
@@ -2255,6 +2579,52 @@ export interface components {
              * @example Mcc@2026
              */
             password: string;
+        };
+        TenantInviteDto: {
+            /** @description 邀请 id */
+            id: string;
+            /** @description 绑定角色（本租户自定义角色） */
+            role: components["schemas"]["RoleSummaryDto"];
+            /** @description 创建人姓名 */
+            createdByName: string;
+            /** @description 过期时间（ISO） */
+            expiresAt: string;
+            /**
+             * @description 状态（ACTIVE 但已过期按 expired 下发）
+             * @enum {string}
+             */
+            status: "active" | "used" | "revoked" | "expired";
+            /** @description 已使用次数 */
+            usedCount: number;
+            /** @description 最大使用次数 */
+            maxUses: number;
+            /** @description 创建时间（ISO） */
+            createdAt: string;
+        };
+        TenantInviteListDto: {
+            items: components["schemas"]["TenantInviteDto"][];
+        };
+        TenantInviteCreateBodyDto: {
+            /** @description 绑定角色 id（本租户自定义角色，不能是系统 ADMIN） */
+            roleId: string;
+            /**
+             * @description 有效期天数（1–30，默认 7）
+             * @default 7
+             */
+            expiresInDays: number;
+        };
+        TenantInviteCreatedDto: {
+            /** @description 邀请 id */
+            id: string;
+            /**
+             * @description 一次性邀请链接（仅本次返回；数据库只存令牌哈希）
+             * @example https://meihao.example.com/join?token=...
+             */
+            url: string;
+            /** @description 过期时间（ISO） */
+            expiresAt: string;
+            /** @description 绑定角色 */
+            role: components["schemas"]["RoleSummaryDto"];
         };
         RoleDto: {
             /** @description 角色 id */
@@ -4698,6 +5068,142 @@ export interface operations {
             };
         };
     };
+    TenantBrandingController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantBrandingDto"];
+                };
+            };
+        };
+    };
+    TenantBrandingController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantBrandingUpdateBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantBrandingDto"];
+                };
+            };
+        };
+    };
+    TenantBrandingController_uploadAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    kind: "logo" | "right-panel";
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantBrandingAssetDto"];
+                };
+            };
+        };
+    };
+    TenantSubdomainController_check: {
+        parameters: {
+            query: {
+                /** @description 待校验前缀 */
+                subdomain: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSubdomainCheckDto"];
+                };
+            };
+        };
+    };
+    PublicTenantBrandingController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicTenantBrandingDto"];
+                };
+            };
+        };
+    };
+    PublicTenantBrandingController_host: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicTenantHostDto"];
+                };
+            };
+        };
+    };
     AuthController_login: {
         parameters: {
             query?: never;
@@ -4759,6 +5265,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegistrationPackageListDto"];
+                };
+            };
+        };
+    };
+    AuthController_joinContext: {
+        parameters: {
+            query: {
+                /** @description 邀请令牌 */
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinContextDto"];
+                };
+            };
+        };
+    };
+    AuthController_join: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponseDto"];
                 };
             };
         };
@@ -4962,6 +5513,67 @@ export interface operations {
                 "application/json": components["schemas"]["UserResetPasswordBodyDto"];
             };
         };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InviteController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantInviteListDto"];
+                };
+            };
+        };
+    };
+    InviteController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantInviteCreateBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantInviteCreatedDto"];
+                };
+            };
+        };
+    };
+    InviteController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             204: {
                 headers: {

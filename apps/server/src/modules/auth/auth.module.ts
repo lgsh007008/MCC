@@ -3,6 +3,8 @@ import { AuditModule } from '../audit/index.js';
 import { TenantModule } from '../tenant/index.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { InviteController } from './invite.controller.js';
+import { InviteService } from './invite.service.js';
 import { PlatformAuthController } from './platform-auth.controller.js';
 import { PlatformAuthService } from './platform-auth.service.js';
 import { PlatformUsersController } from './platform-users.controller.js';
@@ -23,6 +25,7 @@ import { UsersService } from './users.service.js';
   controllers: [
     AuthController,
     UsersController,
+    InviteController,
     RolesController,
     PermissionsController,
     PlatformAuthController,
@@ -31,6 +34,7 @@ import { UsersService } from './users.service.js';
   providers: [
     AuthService,
     UsersService,
+    InviteService,
     RolesService,
     PlatformAuthService,
     PlatformUsersService,

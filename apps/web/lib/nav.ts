@@ -263,6 +263,52 @@ export function findNavByPath(pathname: string, groups: readonly NavGroup[] = na
   return { groupLabel: best.groupLabel, itemTitle: best.item.title, itemHref: best.item.href };
 }
 
+/** 移动入口可见性（R-租户-004 + R-账号与权限-003）：
+ *  租户是否开通业务模块由扩展决定，角色能否访问由 scope 决定，两者正交；
+ *  入口 = 对应扩展已启用 ∩ 对应 scope。extensions 为 null 表示会话尚未恢复。 */
+export interface MobileEntryVisibility {
+  sales: boolean;
+  salesOrder: boolean;
+  salesCustomer: boolean;
+  purchase: boolean;
+  purchaseOrders: boolean;
+  purchaseSuppliers: boolean;
+  production: boolean;
+  productionCards: boolean;
+  inventoryCards: boolean;
+  finance: boolean;
+}
+
+export function mobileEntryVisibility(
+  permissions: readonly Scope[] | null,
+  extensions: readonly TenantExtensionSummary[] | null,
+): MobileEntryVisibility {
+  const enabled = new Set((extensions ?? []).map((item) => item.moduleKey));
+  const can = (scope: Scope): boolean => hasPermission(permissions, scope);
+
+  const salesOrder = enabled.has('order') && can('order:view');
+  const salesCustomer = enabled.has('customer') && can('customer:view');
+  const purchaseOrders = enabled.has('purchase') && can('purchase:view');
+  const purchaseSuppliers = enabled.has('supplier') && can('supplier:view');
+  // 生产与库存同属 production 扩展（R-租户-004），库存页也受该模块闸门约束
+  const productionCards = enabled.has('production') && can('production:view');
+  const inventoryCards = enabled.has('production') && can('inventory:view');
+  const finance = enabled.has('finance') && can('finance:view');
+
+  return {
+    sales: salesOrder || salesCustomer,
+    salesOrder,
+    salesCustomer,
+    purchase: purchaseOrders || purchaseSuppliers,
+    purchaseOrders,
+    purchaseSuppliers,
+    production: productionCards || inventoryCards,
+    productionCards,
+    inventoryCards,
+    finance,
+  };
+}
+
 /** 移动 Web 路径 → 所需 scope（与 PC 共用同一套权限，不按端拆分；服务端守卫仍是最终边界） */
 const MOBILE_MANAGE_PATHS: Array<[RegExp, Scope]> = [
   [/^\/m\/sale-orders\/(new|[^/]+\/edit)$/, 'order:manage'],

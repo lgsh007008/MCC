@@ -8,7 +8,7 @@ import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 export function buildApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
     .setTitle('MCC 业务 API')
-    .setDescription('万木客 · 包装全链路平台统一业务 API（ADR-002：人与 Agent 平级消费同一套接口）')
+    .setDescription('万木客统一业务 API（ADR-002：人与 Agent 平级消费同一套接口）')
     .setVersion('v1')
     .addTag('auth', '账号与权限')
     .addBearerAuth(

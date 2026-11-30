@@ -179,6 +179,28 @@ export const userCreateSchema = z.object({
 });
 export type UserCreateInput = z.infer<typeof userCreateSchema>;
 
+// ── 员工邀请加入（R-账号与权限-007）────────────────────────
+export const inviteCreateSchema = z.object({
+  roleId: z.string().uuid('请选择角色'),
+  // 默认 7 天，可缩短到 1 天
+  expiresInDays: z.coerce.number().int().min(1).max(30).default(7),
+});
+export type InviteCreateInput = z.infer<typeof inviteCreateSchema>;
+
+export const joinContextQuerySchema = z.object({
+  token: z.string().trim().min(16).max(256),
+});
+export type JoinContextQuery = z.infer<typeof joinContextQuerySchema>;
+
+export const joinSchema = z.object({
+  token: z.string().trim().min(16).max(256),
+  username: z.string().trim().min(1, '请输入姓名').max(64),
+  phone: phoneSchema,
+  password: z.string().min(8, '密码至少 8 位').max(128),
+  rememberMe: z.boolean().default(true),
+});
+export type JoinInput = z.infer<typeof joinSchema>;
+
 export const userPhoneInputSchema = z.object({
   phone: phoneSchema,
 });

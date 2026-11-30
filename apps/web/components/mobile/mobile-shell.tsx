@@ -24,6 +24,22 @@ export function MobileShell({ children }: { children: React.ReactNode }): React.
     authSession.mustChangePassword(),
   );
 
+  // 租户品牌：移动壳浏览器标题取租户品牌标题（R-租户-006）；主站 404 时保持现有标题
+  useEffect(() => {
+    let cancelled = false;
+    void fetch('/api/v1/public/tenant-branding')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { browserTitle?: string } | null) => {
+        if (!cancelled && data?.browserTitle) {
+          document.title = data.browserTitle;
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // 登录态守卫：与 AdminShell 同口径，挂载后经 refresh（httpOnly Cookie）静默恢复；失败跳登录页
   useEffect(() => {
     let cancelled = false;

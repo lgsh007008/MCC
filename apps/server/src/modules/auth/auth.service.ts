@@ -1,4 +1,4 @@
-﻿import { Injectable, Logger } from '@nestjs/common';
+﻿﻿import { Injectable, Logger } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '@mcc/db';
 import type {
@@ -78,7 +78,8 @@ export class AuthService {
 
   // 登录：手机号反查用户与租户（未知手机号 / 停用租户 / 凭证错误统一提示）
   // → 租户作用域内校验账号 → Redis 失败计数锁定（5 次 / 15 分钟）→ 签发带租户与 epoch 的双令牌。
-  async login(input: LoginInput): Promise<LoginResult> {
+  // hostTenantId：子域登录边界（ADR-019）传入 Host 命中的租户，跨租户按统一提示拒绝且不签发会话。
+  async login(input: LoginInput, hostTenantId?: string): Promise<LoginResult> {
     const failKey = loginFailKey(input.phone);
     await this.assertNotLocked(failKey);
 
@@ -96,7 +97,12 @@ export class AuthService {
         : null;
     const passwordOk = user ? await verifyPassword(user.passwordHash, input.password) : false;
 
-    if (!tenant || !user || !passwordOk) {
+    if (
+      !tenant ||
+      !user ||
+      !passwordOk ||
+      (hostTenantId !== undefined && tenant.id !== hostTenantId)
+    ) {
       await this.recordFailure(failKey);
       throw problem(401, 'INVALID_CREDENTIALS', '手机号或密码错误');
     }
@@ -226,6 +232,35 @@ export class AuthService {
       extensions,
       defaultModuleKey: tenant.defaultModuleKey,
     };
+  }
+
+  // 邀请加入成功后复用登录签发（R-账号与权限-007）：返回与登录同形的会话。
+  // 账号在建号事务中已创建，这里只补租户状态与账号存在性校验，再走同一签发路径。
+  async issueSessionForJoinedUser(
+    userId: string,
+    tenantId: string,
+    rememberMe: boolean,
+  ): Promise<LoginResult> {
+    const tenant = await this.tenants.findById(tenantId);
+    if (!tenant || tenant.status !== 'active') {
+      throw problem(400, 'INVITE_INVALID', '邀请链接无效或已过期，请联系管理员');
+    }
+    const user = await runWithTenant(tenantId, async () => {
+      return this.prisma.client.user.findFirst({
+        where: { id: userId, deletedAt: null },
+        select: {
+          id: true,
+          username: true,
+          roleId: true,
+          permissionEpoch: true,
+          mustChangePassword: true,
+        },
+      });
+    });
+    if (!user) {
+      throw problem(400, 'INVITE_INVALID', '邀请链接无效或已过期，请联系管理员');
+    }
+    return this.issueSession(user, tenant, rememberMe);
   }
 
   // 登录失败审计需要租户归属：手机号命中时返回租户与显示名，未命中返回 null。

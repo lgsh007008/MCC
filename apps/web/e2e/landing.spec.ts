@@ -1,12 +1,36 @@
 import { expect, test } from '@playwright/test';
 
-// 公开落地页（product/落地页.md R-落地页-001 / 002 / 003 / 004）：
-// `/` 不被重定向；首屏舞台可换结构；在线试算器预设、调参、清单与 3D 可用。
+// 公开页（product/落地页.md R-落地页-001 / 002 / 003 / 005）：
+// `/` 为商业化平台首页；`/solutions/wood-packaging` 为行业方案页，承载舞台与在线试算。
 
-test('落地页：首屏舞台 → 在线试算 → 调参 → 注册入口', async ({ page }) => {
+test('平台首页：定位、平台结构、行业入口与导航', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   expect(new URL(page.url()).pathname).toBe('/');
+  await expect(
+    page.getByRole('heading', { level: 1, name: '一个平台，装下每家企业自己的流程' }),
+  ).toBeVisible();
+  await expect(page.getByText('上线期免费 · 注册即用')).toBeVisible();
+
+  const header = page.locator('header').first();
+  const mainNav = header.getByRole('navigation', { name: '主导航' });
+  for (const name of ['平台', '能力', '行业方案', '开通方式']) {
+    await expect(mainNav.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+
+  // 首页不放行业演示：无在线试算锚点、无 3D canvas
+  await expect(page.locator('#workbench')).toHaveCount(0);
+  await expect(page.locator('canvas')).toHaveCount(0);
+
+  // 行业方案入口可达
+  await page.getByRole('link', { name: /查看木包装方案/ }).click();
+  await expect(page).toHaveURL(/\/solutions\/wood-packaging$/);
+});
+
+test('行业方案页：首屏舞台 → 在线试算 → 调参 → 注册入口', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/solutions/wood-packaging');
+  expect(new URL(page.url()).pathname).toBe('/solutions/wood-packaging');
   await expect(page.getByRole('heading', { level: 1, name: /木箱、托盘/ })).toBeVisible();
   await expect(page.getByText('上线期免费 · 注册即用')).toBeVisible();
 
@@ -14,7 +38,7 @@ test('落地页：首屏舞台 → 在线试算 → 调参 → 注册入口', as
   const header = page.locator('header').first();
   await expect(header).toHaveAttribute('data-scrolled', 'false');
   const mainNav = header.getByRole('navigation', { name: '主导航' });
-  for (const name of ['全链路', '产品', '在线体验', '能力']) {
+  for (const name of ['全链路', '产品', '在线体验', '能力', '返回首页']) {
     await expect(mainNav.getByRole('link', { name, exact: true })).toBeVisible();
   }
   await expect(header.getByRole('link', { name: '登录', exact: true })).toBeVisible();
@@ -110,9 +134,9 @@ test('落地页：首屏舞台 → 在线试算 → 调参 → 注册入口', as
   await expect(page).toHaveURL(/\/register$/);
 });
 
-test('落地页：手机端底部 CTA、首屏看 3D、在线试算器与无横向滚动', async ({ page }) => {
+test('行业方案页：手机端底部 CTA、首屏看 3D、在线试算器与无横向滚动', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/solutions/wood-packaging');
   await expect(page.getByRole('heading', { level: 1, name: /木箱、托盘/ })).toBeVisible();
 
   // 移动端导航保持现状：隐藏锚点，不出现菜单入口
@@ -158,10 +182,10 @@ test('落地页：手机端底部 CTA、首屏看 3D、在线试算器与无横�
   ).toBe(true);
 });
 
-test('落地页：减弱动效时舞台不自动旋转，内容直接可见', async ({ page }) => {
+test('行业方案页：减弱动效时舞台不自动旋转，内容直接可见', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/solutions/wood-packaging');
 
   await expect(page.getByTestId('hero-stage')).toHaveAttribute('data-auto-rotate', 'false');
   await expect(page.getByRole('heading', { level: 1, name: /木箱、托盘/ })).toBeVisible();

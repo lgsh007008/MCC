@@ -33,3 +33,6 @@ coverage/
 tmp-shots/
 .trae-html-share-packages/
 apps/server/.e2e-db-script-*
+
+# 租户品牌图片上传目录（R-租户-006；生产用持久卷，不随仓库提交）
+apps/server/uploads/

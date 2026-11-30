@@ -109,6 +109,22 @@ pnpm dev
 
 首次登录后建议尽快修改初始密码。
 
+## 租户子域本地调试
+
+本地用 `lvh.me`（公共泛解析，任意子域指向 `127.0.0.1`），不需要买域名或改 hosts。
+
+1. 在 `apps/server/.env` 增加：
+
+```ini
+TENANT_BASE_DOMAIN=lvh.me
+TENANT_PUBLIC_BASE_URL=http://lvh.me:3000
+```
+
+2. 重启开发服务：`pnpm dev`。
+3. 访问 `http://meihao.lvh.me:3000/login`（TN-00001 已回填前缀 `meihao`）。
+4. 运营配置：`http://localhost:3000/ops/tenants` → 租户详情 →「品牌与域名」。
+5. 生产上线见 `3-技术方案.md` §9.5「租户子域上线清单」。
+
 ## 日常启动（以后每次开发）
 
 1. 打开 Docker Desktop，等状态变为 Engine running（设置里可勾选开机自启，省掉这步）。

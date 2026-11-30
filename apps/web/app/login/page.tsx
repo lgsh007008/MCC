@@ -2,9 +2,9 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { loginSchema } from '@mcc/shared';
+import { loginSchema, type ApiSchemas } from '@mcc/shared';
 import { Eye, EyeOff } from 'lucide-react';
-import { AuthShell } from '@/components/auth/auth-shell';
+import { AuthShell, type AuthShellBrand } from '@/components/auth/auth-shell';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -13,8 +13,20 @@ import { authSession } from '@/lib/auth/session';
 import { defaultLandingPath } from '@/lib/nav';
 import { api } from '@/lib/api';
 
+type PublicBranding = ApiSchemas['PublicTenantBrandingDto'];
+
+// 品牌加载中的中性壳：不出现平台品牌、3D 与包装行业文案，避免租户子域闪烁平台内容
+const NEUTRAL_BRAND: AuthShellBrand = {
+  displayName: '',
+  loginTitle: '登录',
+  loginSubtitle: '',
+  rightPanelMode: 'neutral',
+  featureBullets: [],
+};
+
 // 登录页（product/账号与权限.md R-账号与权限-001 / design/账号与权限.md §7）：
-// 与注册页共用 AuthShell；桌面左表单、右 3D 画布，手机表单优先。
+// 与注册页共用 AuthShell；桌面左表单、右中性平台面板，手机表单优先。
+// 租户子域按公开品牌接口渲染租户品牌（R-租户-006），主站保持平台品牌。
 // 字段、校验、记住登录与成功后分流保持不变。
 export default function LoginPage(): React.ReactElement {
   const [phone, setPhone] = React.useState('');
@@ -23,6 +35,61 @@ export default function LoginPage(): React.ReactElement {
   const [rememberMe, setRememberMe] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  const [branding, setBranding] = React.useState<PublicBranding | null>(null);
+  const [brandingLoaded, setBrandingLoaded] = React.useState(false);
+  const [tenantUnavailable, setTenantUnavailable] = React.useState(false);
+
+  // 同源请求：Host 自动带上，服务端按子域返回品牌；404 时再判断是否为未知 / 停用子域。
+  React.useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { data, response } = await api.GET('/api/v1/public/tenant-branding');
+        if (cancelled) {
+          return;
+        }
+        if (response.ok && data) {
+          setBranding(data);
+          return;
+        }
+        // 主站 / 未配置基域：tenant-host 返回 isTenantHost=false，保持平台品牌；
+        // 命中子域但租户不存在或停用：显示中性提示，不展示平台登录表单。
+        const host = await api.GET('/api/v1/public/tenant-host');
+        if (!cancelled && host.response.ok && host.data?.isTenantHost && !host.data.tenantActive) {
+          setTenantUnavailable(true);
+        }
+      } catch {
+        // 网络失败按主站品牌处理
+      } finally {
+        if (!cancelled) {
+          setBrandingLoaded(true);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const platformMode = brandingLoaded && branding === null;
+  const brand: AuthShellBrand | undefined = branding
+    ? {
+        displayName: branding.displayName,
+        logoUrl: branding.logoUrl,
+        loginTitle: branding.loginTitle,
+        loginSubtitle: branding.loginSubtitle,
+        rightPanelMode: branding.rightPanelMode,
+        rightPanelImageUrl: branding.rightPanelImageUrl,
+        featureBullets: branding.featureBullets,
+        footerText: branding.footerText,
+        supportPhone: branding.supportPhone,
+        supportEmail: branding.supportEmail,
+        browserTitle: branding.browserTitle,
+      }
+    : platformMode
+      ? undefined
+      : NEUTRAL_BRAND;
+
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -66,24 +133,36 @@ export default function LoginPage(): React.ReactElement {
     }
   }
 
+  if (tenantUnavailable) {
+    return (
+      <AuthShell
+        title="企业不可用"
+        subtitle=""
+        stageTestId="login-stage"
+        brand={NEUTRAL_BRAND}
+      >
+        <p className="text-sm text-muted-foreground">该企业不存在或已停用，请联系平台运营。</p>
+      </AuthShell>
+    );
+  }
+
   return (
     <AuthShell
       title="登录"
-      subtitle="万木客 · 包装全链路平台"
+      subtitle="登录你的企业空间"
       stageTestId="login-stage"
+      brand={brand}
+      joinHref={branding?.showJoinEntry ? '/join' : undefined}
       footer={
-        <p>
-          还没有企业账号？{' '}
-          <Link href="/register" className="font-medium text-primary underline-offset-4 hover:underline">
-            注册企业
-          </Link>
-        </p>
+        platformMode ? (
+          <p>
+            还没有企业账号？{' '}
+            <Link href="/register" className="font-medium text-primary underline-offset-4 hover:underline">
+              注册企业
+            </Link>
+          </p>
+        ) : null
       }
-      features={[
-        '参数化 2D / 3D，改尺寸即时重算',
-        '构件与料单同源，减少手工统计',
-        '方案保存、版本与出图，一个工作台完成',
-      ]}
     >
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div className="space-y-2">

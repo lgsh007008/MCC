@@ -48,6 +48,10 @@ services:
       JWT_SECRET: ${JWT_SECRET:?请先在 .env.prod 设置 JWT_SECRET}
       DATABASE_URL: "postgresql://${POSTGRES_USER:-mcc}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mcc}?schema=public"
       REDIS_URL: redis://redis:6379
+      # 租户品牌图片持久化目录（R-租户-006）：容器重建不丢图
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads:/data/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -86,3 +90,4 @@ services:
 volumes:
   pgdata:
   redisdata:
+  uploads:

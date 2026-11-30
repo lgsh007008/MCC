@@ -37,6 +37,10 @@ export function scopeForOpsPath(pathname: string): PlatformScope | null {
   if (pathname === '/ops/tenants/new') {
     return 'platform:tenant:manage';
   }
+  // 品牌与域名配置需要保存权限（R-租户-006）
+  if (/^\/ops\/tenants\/[^/]+\/branding$/.test(pathname)) {
+    return 'platform:tenant:manage';
+  }
   if (pathname.startsWith('/ops/tenants')) {
     return 'platform:tenant:view';
   }

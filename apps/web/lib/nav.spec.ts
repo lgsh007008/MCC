@@ -8,6 +8,7 @@ import {
   EXTENSION_NAV,
   defaultLandingPath,
   findNavByPath,
+  mobileEntryVisibility,
   navGroups,
   platformNavItems,
   scopeForMobilePath,
@@ -280,5 +281,79 @@ describe('移动路由 scope', () => {
   it('销售二级入口与移动首页登录即可访问', () => {
     expect(scopeForMobilePath('/m/sales')).toBeNull();
     expect(scopeForMobilePath('/m')).toBeNull();
+  });
+});
+
+// 移动入口 = 租户扩展启用 ∩ 角色 scope（R-租户-004 + R-账号与权限-003）
+describe('移动入口可见性', () => {
+  it('没有扩展时任何入口都不显示（即使拥有全部 scope）', () => {
+    const entries = mobileEntryVisibility(SYSTEM_ROLE_SCOPES, []);
+    expect(entries.sales).toBe(false);
+    expect(entries.purchase).toBe(false);
+    expect(entries.production).toBe(false);
+    expect(entries.finance).toBe(false);
+  });
+
+  it('扩展启用但角色无对应 scope 时不显示', () => {
+    const entries = mobileEntryVisibility([], allExtensions);
+    expect(entries.sales).toBe(false);
+    expect(entries.purchase).toBe(false);
+    expect(entries.production).toBe(false);
+    expect(entries.finance).toBe(false);
+  });
+
+  it('销售入口按 order / customer 扩展分别裁剪', () => {
+    const onlyOrder = mobileEntryVisibility(SYSTEM_ROLE_SCOPES, [orderExtension]);
+    expect(onlyOrder.sales).toBe(true);
+    expect(onlyOrder.salesOrder).toBe(true);
+    expect(onlyOrder.salesCustomer).toBe(false);
+
+    const onlyCustomer = mobileEntryVisibility(['customer:view'], [
+      orderExtension,
+      customerExtension,
+    ]);
+    expect(onlyCustomer.sales).toBe(true);
+    expect(onlyCustomer.salesOrder).toBe(false);
+    expect(onlyCustomer.salesCustomer).toBe(true);
+  });
+
+  it('采购入口按 purchase / supplier 扩展分别裁剪', () => {
+    const entries = mobileEntryVisibility(['supplier:view'], [
+      purchaseExtension,
+      supplierExtension,
+    ]);
+    expect(entries.purchase).toBe(true);
+    expect(entries.purchaseOrders).toBe(false);
+    expect(entries.purchaseSuppliers).toBe(true);
+  });
+
+  it('生产入口同时受 production 扩展与两个 scope 约束', () => {
+    const inventoryOnly = mobileEntryVisibility(['inventory:view'], [productionExtension]);
+    expect(inventoryOnly.production).toBe(true);
+    expect(inventoryOnly.productionCards).toBe(false);
+    expect(inventoryOnly.inventoryCards).toBe(true);
+
+    const productionOnly = mobileEntryVisibility(['production:view'], [productionExtension]);
+    expect(productionOnly.productionCards).toBe(true);
+    expect(productionOnly.inventoryCards).toBe(false);
+
+    // 财务只读生产单据：未启用 production 扩展时入口不出现
+    expect(mobileEntryVisibility(['production:view'], []).production).toBe(false);
+  });
+
+  it('资金入口受 finance 扩展与 finance:view 约束', () => {
+    expect(mobileEntryVisibility(['finance:view'], [financeExtension]).finance).toBe(true);
+    expect(mobileEntryVisibility(['finance:view'], []).finance).toBe(false);
+    expect(mobileEntryVisibility(['order:view'], [financeExtension]).finance).toBe(false);
+  });
+
+  it('工人只有订单查看权限：有订单扩展时只出现销售入口', () => {
+    const worker = MIGRATION_ROLE_TEMPLATES.find((role) => role.code === 'WORKER')!;
+    const entries = mobileEntryVisibility(worker.scopes, allExtensions);
+    expect(entries.sales).toBe(true);
+    expect(entries.salesOrder).toBe(true);
+    expect(entries.salesCustomer).toBe(false);
+    expect(entries.purchase).toBe(false);
+    expect(entries.finance).toBe(false);
   });
 });

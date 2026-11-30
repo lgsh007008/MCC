@@ -32,6 +32,9 @@
    [data-mode='mobile'] 对 --mcc-text-* 的覆盖不会生效；
    inline 让工具类直接带上 var()，在元素上按作用域取值。 */
 @theme inline {
+  /* 字体：统一走 packages/tokens 的系统字体栈（技术方案 §7.1） */
+  --font-sans: var(--mcc-font-sans);
+  --font-mono: var(--mcc-font-mono);
   --text-base: var(--mcc-font-size-base);
   /* 移动端口径的字号角色（product/平台布局.md）：text-mobile-title / body / label / caption / numeric */
   --text-mobile-title: var(--mcc-text-title);

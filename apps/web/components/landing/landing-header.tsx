@@ -5,10 +5,29 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
-// 落地页顶部（product/落地页.md R-落地页-001 / 004）：
+// 公开页顶部（product/落地页.md R-落地页-001 / 005）：
 // 紧凑悬浮卡片导航，品牌与锚点左对齐、CTA 靠右；滚动后略收缩并加深投影。
 // 移动端保持现有行为：隐藏锚点，只保留品牌与登录 / 注册。
-export function LandingHeader(): React.ReactElement {
+// mode：home = 商业化平台首页；solution = 木包装行业方案页（多一个「返回首页」）。
+export function LandingHeader({
+  mode = 'solution',
+}: {
+  mode?: 'home' | 'solution';
+}): React.ReactElement {
+  const navItems =
+    mode === 'home'
+      ? ([
+          ['#platform', '平台'],
+          ['#capabilities', '能力'],
+          ['#solutions', '行业方案'],
+          ['#start', '开通方式'],
+        ] as const)
+      : ([
+          ['#chain', '全链路'],
+          ['#products', '产品'],
+          ['#workbench', '在线体验'],
+          ['#features', '能力'],
+        ] as const);
   const [scrolled, setScrolled] = React.useState(false);
 
   React.useEffect(() => {
@@ -42,41 +61,30 @@ export function LandingHeader(): React.ReactElement {
               unoptimized
               className="size-7"
             />
-            <span className="flex flex-col leading-tight">
-              <span className="text-landing-brand font-semibold tracking-wide text-foreground">
-                万木客
-              </span>
-              <span className="hidden text-landing-sub font-normal text-muted-foreground sm:block">
-                包装全链路平台
-              </span>
+            <span className="text-landing-brand font-semibold tracking-wide text-foreground">
+              万木客
             </span>
           </Link>
 
+          {mode === 'solution' ? (
+            <Link
+              href="/"
+              className="ml-4 hidden rounded-lg px-3 py-1.5 text-landing-nav text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground md:inline-flex"
+            >
+              返回首页
+            </Link>
+          ) : null}
+
           <nav aria-label="主导航" className="ml-5 hidden items-center gap-0.5 md:flex">
-            <Link
-              href="#chain"
-              className="rounded-lg px-3 py-1.5 text-landing-nav text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
-            >
-              全链路
-            </Link>
-            <Link
-              href="#products"
-              className="rounded-lg px-3 py-1.5 text-landing-nav text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
-            >
-              产品
-            </Link>
-            <Link
-              href="#workbench"
-              className="rounded-lg px-3 py-1.5 text-landing-nav text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
-            >
-              在线体验
-            </Link>
-            <Link
-              href="#features"
-              className="rounded-lg px-3 py-1.5 text-landing-nav text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
-            >
-              能力
-            </Link>
+            {navItems.map(([href, label]) => (
+              <Link
+                key={href}
+                href={href}
+                className="rounded-lg px-3 py-1.5 text-landing-nav text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+              >
+                {label}
+              </Link>
+            ))}
           </nav>
         </div>
 

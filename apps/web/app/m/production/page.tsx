@@ -1,20 +1,25 @@
 'use client';
 
 import { ArrowDownToLineIcon, ArrowUpFromLineIcon, BoxesIcon, LayersIcon, ListChecksIcon } from 'lucide-react';
-import { useCan } from '@/components/auth/permission-context';
 import { MobileEntryCard } from '@/components/mobile/entry-card';
 import { MobileHeader } from '@/components/mobile/mobile-shell';
+import { currentExtensions, currentPermissions, useAuthSessionVersion } from '@/lib/auth/session';
+import { mobileEntryVisibility } from '@/lib/nav';
 
 // 生产二级入口（product/平台布局.md 移动页 · 入口）：与采购、资金二级入口同形，整卡可点；
-// 卡片按 scope 裁剪（原木领用 / 方木产出 production:view；库存 / 库存盘点 inventory:view）。
+// 卡片按「production 扩展 ∩ scope」裁剪（原木领用 / 方木产出 production:view；库存 / 盘点 inventory:view）。
 export default function MobileProductionHomePage(): React.ReactElement {
-  const canProduction = useCan('production:view');
-  const canInventory = useCan('inventory:view');
+  useAuthSessionVersion();
+  const permissions = currentPermissions();
+  const extensions = currentExtensions();
+  const entries = mobileEntryVisibility(permissions, extensions);
+  const loaded = permissions !== null && extensions !== null;
+
   return (
     <div>
       <MobileHeader title="生产" backHref="/m" />
       <div className="space-y-4 p-4">
-        {canProduction ? (
+        {entries.productionCards ? (
           <>
             <MobileEntryCard
               href="/m/production/batches"
@@ -36,7 +41,7 @@ export default function MobileProductionHomePage(): React.ReactElement {
             />
           </>
         ) : null}
-        {canInventory ? (
+        {entries.inventoryCards ? (
           <>
             <MobileEntryCard
               href="/m/production/inventory"
@@ -51,6 +56,11 @@ export default function MobileProductionHomePage(): React.ReactElement {
               description="盘点记录 / 新建盘点"
             />
           </>
+        ) : null}
+        {loaded && !entries.production ? (
+          <p className="rounded-xl border border-border bg-card p-5 text-mobile-body text-muted-foreground">
+            暂未开通业务模块
+          </p>
         ) : null}
       </div>
     </div>

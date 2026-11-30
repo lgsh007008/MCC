@@ -109,8 +109,8 @@ export default function RegisterPage(): React.ReactElement {
       }
       features={[
         '注册即开通标准版内核，可按行业安装业务包',
-        '首管理员可直接维护企业内账号',
-        '方案、图纸与料单同源保存',
+        '首管理员可直接维护企业内账号与角色',
+        '企业独立空间，数据互不可见',
       ]}
     >
       <form className="space-y-4" onSubmit={handleSubmit}>

@@ -177,3 +177,100 @@ export type PlanStatusInput = z.infer<typeof planStatusInputSchema>;
 
 // 可售功能清单已清空（ADR-017）：套餐只承载账号额度，不再配置功能选项。
 export const featureOptions: Array<{ value: string; label: string }> = [];
+
+// ── 租户子域与品牌（R-租户-006，ADR-019）────────────────────
+export const RESERVED_SUBDOMAINS = [
+  'www',
+  'ops',
+  'api',
+  'admin',
+  'm',
+  'login',
+  'register',
+  'join',
+  'mail',
+  'smtp',
+  'imap',
+  'pop',
+  'ftp',
+  'static',
+  'cdn',
+  'assets',
+  'app',
+  'status',
+  'docs',
+  'help',
+  'support',
+  'billing',
+  'test',
+  'staging',
+  'dev',
+  'demo',
+] as const;
+
+export const tenantSubdomainSchema = z
+  .string()
+  .trim()
+  .min(3, '子域前缀至少 3 位')
+  .max(20, '子域前缀最多 20 位')
+  .regex(/^[a-z0-9][a-z0-9-]*[a-z0-9]$/, '只能使用小写字母、数字与连字符，首尾必须是字母或数字')
+  .refine((value) => !RESERVED_SUBDOMAINS.includes(value as (typeof RESERVED_SUBDOMAINS)[number]), '该前缀为系统保留');
+export type TenantSubdomain = z.infer<typeof tenantSubdomainSchema>;
+
+export const brandingRightPanelModeSchema = z.enum(['neutral', 'image', 'hidden']);
+export type BrandingRightPanelModeValue = z.infer<typeof brandingRightPanelModeSchema>;
+
+export const tenantBrandingUpdateSchema = z.object({
+  // 空字符串按未设置处理；非空时由服务端再用 tenantSubdomainSchema 校验
+  subdomain: z.string().trim().max(20).nullable().default(null),
+  displayName: z.string().trim().max(60).default(''),
+  logoPath: z.string().trim().max(512).nullable().default(null),
+  loginTitle: z.string().trim().max(30).default('登录'),
+  loginSubtitle: z.string().trim().max(60).default(''),
+  rightPanelMode: brandingRightPanelModeSchema.default('neutral'),
+  rightPanelImagePath: z.string().trim().max(512).nullable().default(null),
+  featureBullets: z.array(z.string().trim().min(1).max(40)).max(3).default([]),
+  footerText: z.string().trim().max(200).default(''),
+  supportPhone: z.string().trim().max(40).default(''),
+  supportEmail: z.string().trim().max(120).default(''),
+  browserTitle: z.string().trim().max(40).default(''),
+  showJoinEntry: z.boolean().default(false),
+});
+export type TenantBrandingUpdateInput = z.infer<typeof tenantBrandingUpdateSchema>;
+
+export interface TenantBrandingView {
+  subdomain: string | null;
+  displayName: string;
+  logoPath: string | null;
+  loginTitle: string;
+  loginSubtitle: string;
+  rightPanelMode: BrandingRightPanelModeValue;
+  rightPanelImagePath: string | null;
+  featureBullets: string[];
+  footerText: string;
+  supportPhone: string;
+  supportEmail: string;
+  browserTitle: string;
+  showJoinEntry: boolean;
+}
+
+export interface PublicTenantHost {
+  isTenantHost: boolean;
+  tenantActive: boolean;
+}
+
+export interface PublicTenantBranding {
+  subdomain: string;
+  displayName: string;
+  logoUrl: string | null;
+  loginTitle: string;
+  loginSubtitle: string;
+  rightPanelMode: BrandingRightPanelModeValue;
+  rightPanelImageUrl: string | null;
+  featureBullets: string[];
+  footerText: string;
+  supportPhone: string;
+  supportEmail: string;
+  browserTitle: string;
+  showJoinEntry: boolean;
+}

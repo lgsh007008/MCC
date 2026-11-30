@@ -19,6 +19,8 @@ const GLOBAL_MODELS = new Set([
   'TenantFeature',
   'TenantFeatureDefinition',
   'TenantNavSetting',
+  'TenantBranding',
+  'TenantInvite',
   'IndustryPackage',
   'Role',
   'PlatformUser',

@@ -9,6 +9,14 @@
   --mcc-color-border: #e5e7eb;
   /* 落地页暖白表面：用于悬浮卡片，避免纯白在白色首屏上失去层次 */
   --mcc-color-landing-surface: #fbfaf7;
+  /* 字体（技术方案 §7.1）：西文用本地 Geist（由 web 根布局随包加载，变量 --font-brand-sans）；
+     中文不指定、完全跟随浏览器默认。这里刻意不写 system-ui / -apple-system / Segoe UI：
+     Chrome 在 Windows 上会把 system-ui 解析为系统 UI 字体，中文落到「微软雅黑 UI」，
+     与浏览器默认的「微软雅黑」字形不同，导致与线上观感不一致。 */
+  --mcc-font-sans: var(--font-brand-sans, sans-serif);
+  /* 等宽字体：编号、金额、代码等需要对齐的场景 */
+  --mcc-font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono",
+    monospace;
   --mcc-font-size-base: 15px;
   --mcc-space-unit: 4px;
   --mcc-radius-base: 8px;

@@ -789,6 +789,23 @@ export default function OpsTenantDetailPage({
 
         <section className="rounded-lg border border-border bg-card p-4">
           <div className="flex items-center justify-between">
+            <h2 className="text-sm font-medium">品牌与域名</h2>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => router.push(`/ops/tenants/${resolvedId}/branding`)}
+            >
+              配置品牌与域名
+            </Button>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">
+            配置租户子域前缀、登录页品牌、右栏策略与「加入企业」入口；主站与运营后台保持平台品牌。
+          </p>
+        </section>
+
+        <section className="rounded-lg border border-border bg-card p-4">
+          <div className="flex items-center justify-between">
             <h2 className="text-sm font-medium">扩展功能</h2>
             <div className="flex gap-2">
               <Button

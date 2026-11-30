@@ -89,8 +89,12 @@ test('销售单现结：实收与差额、自动收款流水、改赊销回退',
     await expect(page.getByText('实收 580.00', { exact: false })).toBeVisible();
 
     // 资金流水：来源「销售单 SO-」的派生行，金额 +580.00，只读（无编辑 / 删除）
+    // 按本次新建销售单的编号精确匹配，避免历史 e2e 数据累积后命中多行
+    const orderRes = await page.request.get(`/api/v1/sale-orders/${orderId}`, { headers: auth });
+    expect(orderRes.ok()).toBeTruthy();
+    const orderCode = ((await orderRes.json()) as { code: string }).code;
     await page.goto('/admin/finance/cash');
-    const derivedRow = page.getByRole('row').filter({ hasText: '销售单 SO-' });
+    const derivedRow = page.getByRole('row').filter({ hasText: `销售单 ${orderCode}` });
     await expect(derivedRow).toBeVisible();
     await expect(derivedRow).toContainText('+580.00');
     await expect(derivedRow).toContainText('销售回款');
