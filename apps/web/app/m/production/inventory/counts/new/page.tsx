@@ -14,7 +14,7 @@ import { MobileField } from '@/components/mobile/field';
 import { MobileActionBar, MobileHeader } from '@/components/mobile/mobile-shell';
 import { MobileInfoRow } from '@/components/mobile/info-row';
 import { api } from '@/lib/api';
-import { formatAmount, formatQuantity } from '@/lib/format';
+import { formatAmount, formatQuantity, formatVolume } from '@/lib/format';
 import { randomUuid } from '@/lib/uuid';
 
 // 移动新建盘点（product/生产与库存.md R-生产-003）：
@@ -332,7 +332,7 @@ function MobileNewInventoryCountPageInner(): React.ReactElement {
                     <MobileInfoRow label="长度" value={`${row.lengthMm} mm`} />
                     <MobileInfoRow label="宽度" value={`${row.widthMm} mm`} />
                     <MobileInfoRow label="高度" value={`${row.heightMm} mm`} />
-                    <MobileInfoRow label="账面" value={`${formatQuantity(book)} m³`} />
+                    <MobileInfoRow label="账面" value={`${formatVolume(book)} m³`} />
                     <MobileField label="实盘（m³）">
                       <Input
                         value={row.actual}
@@ -342,7 +342,7 @@ function MobileNewInventoryCountPageInner(): React.ReactElement {
                         className="h-12 text-mobile-body"
                       />
                     </MobileField>
-                    <MobileInfoRow label="差异" value={filled ? `${formatQuantity(difference)} m³` : '—'} />
+                    <MobileInfoRow label="差异" value={filled ? `${formatVolume(difference)} m³` : '—'} />
                     <MobileInfoRow
                       label="单位成本"
                       value={`${formatQuantity(summary.timber.unitCost)} 元/m³`}

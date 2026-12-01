@@ -28,6 +28,8 @@ export type FeatureOverrideInput = z.infer<typeof featureOverrideSchema>;
 export const tenantCreateSchema = z.object({
   name: z.string().trim().min(1, '请输入租户名称').max(100),
   planId: z.string().uuid('请选择套餐'),
+  // 可选子域前缀：开通时设置，创建后锁定不可改（R-租户-006）
+  subdomain: z.string().trim().max(20).nullable().default(null),
   note: z.string().trim().max(500).default(''),
 });
 export type TenantCreateInput = z.infer<typeof tenantCreateSchema>;

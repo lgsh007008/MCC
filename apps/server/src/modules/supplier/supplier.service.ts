@@ -59,17 +59,15 @@ export class SupplierService {
   constructor(private readonly prisma: PrismaService) {}
 
   // 编号：取当前最大流水 +1（design/supplier.md §3）；唯一约束兜底并发，冲突重试。
-  private nextCode(tx: Prisma.TransactionClient): Promise<string> {
-    return tx.supplier
-      .findFirst({
-        where: { code: { startsWith: CODE_PREFIX } },
-        orderBy: { code: 'desc' },
-        select: { code: true },
-      })
-      .then((last) => {
-        const seq = last ? Number(last.code.slice(CODE_PREFIX.length)) + 1 : 1;
-        return `${CODE_PREFIX}${String(seq).padStart(CODE_PAD, '0')}`;
-      });
+  // 按数值取最大：字符串倒序在 SP-99999 → SP-100000 时会退化，导致永远生成已存在编号。
+  private async nextCode(tx: Prisma.TransactionClient): Promise<string> {
+    const [latest] = await tx.$queryRaw<Array<{ max: number | null }>>`
+      SELECT MAX(CAST(SUBSTRING("code" FROM 4) AS INTEGER)) AS "max"
+      FROM "suppliers"
+      WHERE "code" ~ '^SP-[0-9]+$' AND "tenant_id" = ${currentTenantId()}
+    `;
+    const seq = Number(latest?.max ?? 0) + 1;
+    return `${CODE_PREFIX}${String(seq).padStart(CODE_PAD, '0')}`;
   }
 
   async list(query: SupplierListQuery): Promise<SupplierListDto> {

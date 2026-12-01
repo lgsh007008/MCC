@@ -48,6 +48,13 @@ services:
       JWT_SECRET: ${JWT_SECRET:?请先在 .env.prod 设置 JWT_SECRET}
       DATABASE_URL: "postgresql://${POSTGRES_USER:-mcc}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mcc}?schema=public"
       REDIS_URL: redis://redis:6379
+      # 租户子域与公开地址（R-租户-006 / ADR-019）：留空关闭子域，主站登录 / 注册照常
+      TENANT_BASE_DOMAIN: ${TENANT_BASE_DOMAIN:-}
+      TENANT_PUBLIC_BASE_URL: ${TENANT_PUBLIC_BASE_URL:-}
+      # 自助注册开关（R-账号与权限-005）：false 关闭，未设置或 true 开放
+      REGISTRATION_OPEN: ${REGISTRATION_OPEN:-true}
+      # 刷新令牌 Cookie Secure（技术方案 §8.1）：HTTPS 入口就绪后设 true
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       # 租户品牌图片持久化目录（R-租户-006）：容器重建不丢图
       UPLOAD_DIR: /data/uploads
     volumes:

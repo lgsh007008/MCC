@@ -13,9 +13,32 @@ test('平台首页：定位、平台结构、行业入口与导航', async ({ pa
   await expect(page.getByText('上线期免费 · 注册即用')).toBeVisible();
 
   const header = page.locator('header').first();
+  await expect(header.getByRole('link', { name: '合拍' })).toBeVisible();
   const mainNav = header.getByRole('navigation', { name: '主导航' });
   for (const name of ['平台', '能力', '行业方案', '开通方式']) {
     await expect(mainNav.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+
+  // 首屏产品窗口舞台：通用业务界面三态 tab，切换后内容与选中态同步
+  const homeStage = page.getByTestId('home-stage');
+  await expect(homeStage).toBeVisible();
+  await expect(homeStage.getByRole('tab', { name: '订单' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await homeStage.getByRole('tab', { name: '财务' }).click();
+  await expect(homeStage.getByRole('tab', { name: '财务' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(homeStage.getByText('资金与往来')).toBeVisible();
+  await expect(page.getByText('托盘')).toHaveCount(0);
+  await expect(page.getByText('木箱')).toHaveCount(0);
+
+  // 业务链路四段：接单 / 排产 / 交付 / 对账
+  await expect(page.getByRole('heading', { name: '从接单到对账，一套系统走完' })).toBeVisible();
+  for (const step of ['接单', '排产', '交付', '对账']) {
+    await expect(page.getByRole('heading', { name: step, exact: true }).first()).toBeVisible();
   }
 
   // 首页不放行业演示：无在线试算锚点、无 3D canvas
@@ -38,9 +61,10 @@ test('行业方案页：首屏舞台 → 在线试算 → 调参 → 注册入�
   const header = page.locator('header').first();
   await expect(header).toHaveAttribute('data-scrolled', 'false');
   const mainNav = header.getByRole('navigation', { name: '主导航' });
-  for (const name of ['全链路', '产品', '在线体验', '能力', '返回首页']) {
+  for (const name of ['全链路', '产品', '在线体验', '能力']) {
     await expect(mainNav.getByRole('link', { name, exact: true })).toBeVisible();
   }
+  await expect(header.getByRole('link', { name: '返回首页', exact: true })).toBeVisible();
   await expect(header.getByRole('link', { name: '登录', exact: true })).toBeVisible();
   await expect(header.getByRole('link', { name: '免费注册', exact: true })).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 400));

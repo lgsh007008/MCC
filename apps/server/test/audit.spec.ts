@@ -243,4 +243,39 @@ describe('审计日志（契约/集成）', () => {
     const res = await asSales(http().get(`/${API_PREFIX}/audit-logs`));
     expect(res.status).toBe(403);
   });
+
+  it('领域选项包含已启用模块与出现过的领域，不含未开通且无记录的领域', async () => {
+    const res = await http()
+      .get(`/${API_PREFIX}/audit-logs/domains`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(200);
+    const items = res.body.items as Array<{ value: string; label: string }>;
+    const values = items.map((item) => item.value);
+    for (const moduleKey of [
+      'order',
+      'customer',
+      'purchase',
+      'supplier',
+      'production',
+      'finance',
+      'packaging',
+    ]) {
+      expect(values).toContain(moduleKey);
+    }
+    // 登录已产生 auth 记录：内核域出现并带中文名
+    expect(values).toContain('auth');
+    expect(items.find((item) => item.value === 'auth')?.label).toBe('账号与权限');
+    // 未开通且无记录的领域不出现
+    expect(values).not.toContain('tenant');
+    // 同一领域只出现一次，且都有显示名
+    expect(new Set(values).size).toBe(values.length);
+    for (const item of items) {
+      expect(item.label).not.toBe('');
+    }
+  });
+
+  it('非管理员查询领域选项返回 403', async () => {
+    const res = await asSales(http().get(`/${API_PREFIX}/audit-logs/domains`));
+    expect(res.status).toBe(403);
+  });
 });

@@ -20,7 +20,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { api } from '@/lib/api';
-import { formatAmount, formatQuantity } from '@/lib/format';
+import { formatAmount, formatQuantity, formatVolume } from '@/lib/format';
 
 // 生产批次详情（product/生产与库存.md R-生产-006）：成本池 + 领用 / 产出 / 方木明细 + 关闭批次。
 
@@ -126,7 +126,7 @@ export default function ProductionBatchDetailPage(): React.ReactElement {
             <div><span className="text-muted-foreground">类型：</span>{KIND_LABELS[batch.kind] ?? batch.kind}</div>
             <div><span className="text-muted-foreground">状态：</span>{STATUS_LABELS[batch.status] ?? batch.status}</div>
             <div><span className="text-muted-foreground">关闭时间：</span>{batch.closedAt ? batch.closedAt.slice(0, 19).replace('T', ' ') : '—'}</div>
-            <div><span className="text-muted-foreground">方木方数：</span>{formatQuantity(batch.timberVolume)} m³</div>
+            <div><span className="text-muted-foreground">方木方数：</span>{formatVolume(batch.timberVolume)} m³</div>
             <div><span className="text-muted-foreground">方木金额：</span>{formatAmount(batch.timberAmount)} 元</div>
             <div><span className="text-muted-foreground">平均成本：</span>{formatQuantity(batch.timberUnitCost)} 元/m³</div>
             <div><span className="text-muted-foreground">待结转：</span>{formatAmount(batch.pendingAmount)} 元</div>
@@ -195,7 +195,7 @@ export default function ProductionBatchDetailPage(): React.ReactElement {
                       </Link>
                     </TableCell>
                     <TableCell>{output.outputDate}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatQuantity(output.totalVolume)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatVolume(output.totalVolume)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatAmount(output.settledAmount)}</TableCell>
                   </TableRow>
                 ))
@@ -226,7 +226,7 @@ export default function ProductionBatchDetailPage(): React.ReactElement {
                     <TableCell>{line.lengthMm}</TableCell>
                     <TableCell>{line.widthMm}</TableCell>
                     <TableCell>{line.heightMm}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatQuantity(line.quantity)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{formatVolume(line.quantity)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatQuantity(line.unitCost)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatAmount(line.amount)}</TableCell>
                   </TableRow>

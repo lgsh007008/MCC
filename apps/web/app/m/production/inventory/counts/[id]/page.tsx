@@ -6,7 +6,7 @@ import type { ApiSchemas } from '@mcc/shared';
 import { MobileHeader } from '@/components/mobile/mobile-shell';
 import { MobileInfoRow } from '@/components/mobile/info-row';
 import { api } from '@/lib/api';
-import { formatAmount, formatQuantity } from '@/lib/format';
+import { formatAmount, formatQuantity, formatVolume } from '@/lib/format';
 
 // 移动盘点详情（product/生产与库存.md R-生产-003）：只读；一张单只盘一类库存；无编辑 / 删除。
 
@@ -88,9 +88,9 @@ export default function MobileInventoryCountDetailPage(): React.ReactElement {
                   <MobileInfoRow label="高度" value={`${item.heightMm} mm`} />
                 </>
               ) : null}
-              <MobileInfoRow label="账面" value={`${formatQuantity(item.bookQuantity)} ${unit}`} />
-              <MobileInfoRow label="实盘" value={`${formatQuantity(item.actualQuantity)} ${unit}`} />
-              <MobileInfoRow label="差异" value={`${formatQuantity(item.differenceQuantity)} ${unit}`} />
+              <MobileInfoRow label="账面" value={`${isTimber ? formatVolume(item.bookQuantity) : formatQuantity(item.bookQuantity)} ${unit}`} />
+              <MobileInfoRow label="实盘" value={`${isTimber ? formatVolume(item.actualQuantity) : formatQuantity(item.actualQuantity)} ${unit}`} />
+              <MobileInfoRow label="差异" value={`${isTimber ? formatVolume(item.differenceQuantity) : formatQuantity(item.differenceQuantity)} ${unit}`} />
               <MobileInfoRow label="单位成本" value={`${formatQuantity(item.unitCost)} 元/${unit}`} />
               <MobileInfoRow label="差异金额" value={`${formatAmount(item.amount)} 元`} />
               <MobileInfoRow label="原因" value={REASON_LABELS[item.reason] ?? item.reason} />

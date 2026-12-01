@@ -47,6 +47,7 @@ describe('经营收支汇总（R-财务-001）', () => {
       { category: 'purchase_expense', amount: '800.00' },
       { category: 'labor_cost', amount: '400.00' },
       { category: 'operating_expense', amount: '150.25' },
+      { category: 'net_amount', amount: '350.25' },
     ]);
   });
 
@@ -58,14 +59,14 @@ describe('经营收支汇总（R-财务-001）', () => {
     );
   });
 
-  it('空数据输出五项全零', () => {
+  it('空数据输出六项全零', () => {
     const summary = calcBusinessSummary([], [], []);
     expect(summary).toMatchObject({
       totalIncome: '0.00',
       totalExpense: '0.00',
       netAmount: '0.00',
     });
-    expect(summary.byCategory).toHaveLength(5);
+    expect(summary.byCategory).toHaveLength(6);
     expect(summary.byCategory.every((row) => row.amount === '0.00')).toBe(true);
   });
 });

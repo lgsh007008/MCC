@@ -67,6 +67,9 @@ async function fetchPurchaseCounts(ids: string[]): Promise<Record<string, number
 
 export default function SuppliersPage(): React.ReactElement {
   const canManage = useCan('supplier:manage');
+  // 派生列权限（purchase / finance）：无权限时显示「—」，删除确认不输出误导性的 0
+  const canViewPurchase = useCan('purchase:view');
+  const canViewFinance = useCan('finance:view');
   const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [filters, setFilters] = useState({ name: '', status: '' });
@@ -204,7 +207,11 @@ export default function SuppliersPage(): React.ReactElement {
       setActionError(null);
       const ok = await confirm({
         title: '删除供应商',
-        description: `将删除供应商 ${supplier.name}（${supplier.code}）。该供应商有 ${supplier.purchaseCount} 张采购单，删除后档案不再显示、不能再开单，历史采购单保留并显示当时的供应商名称。编号不回收。`,
+        description: `将删除供应商 ${supplier.name}（${supplier.code}）。${
+          canViewPurchase
+            ? `该供应商有 ${supplier.purchaseCount} 张采购单，`
+            : '采购单数不可见（无采购查看权限），'
+        }删除后档案不再显示、不能再开单，历史采购单保留并显示当时的供应商名称。编号不回收。`,
         confirmText: '删除',
         tone: 'danger',
         onConfirm: async () => {
@@ -228,12 +235,14 @@ export default function SuppliersPage(): React.ReactElement {
     if (selectedSuppliers.length === 0) {
       return;
     }
-    const purchaseCount = selectedSuppliers.reduce((sum, item) => sum + item.purchaseCount, 0);
+    const purchaseCount = canViewPurchase
+      ? `${selectedSuppliers.reduce((sum, item) => sum + item.purchaseCount, 0)} 张采购单`
+      : '采购单数不可见（无采购查看权限）';
     try {
       setActionError(null);
       const ok = await confirm({
         title: '批量删除供应商',
-        description: `将删除选中的 ${selectedSuppliers.length} 个供应商，共 ${purchaseCount} 张采购单。删除后档案不再显示、不能再开单，历史采购单保留并显示当时的供应商名称。编号不回收。`,
+        description: `将删除选中的 ${selectedSuppliers.length} 个供应商，共 ${purchaseCount}。删除后档案不再显示、不能再开单，历史采购单保留并显示当时的供应商名称。编号不回收。`,
         confirmText: '删除',
         tone: 'danger',
         onConfirm: async () => {
@@ -435,9 +444,11 @@ export default function SuppliersPage(): React.ReactElement {
                     </span>
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {supplier.outstanding.startsWith('-')
-                      ? `${absMoney(supplier.outstanding)}（预付）`
-                      : supplier.outstanding}
+                    {canViewFinance
+                      ? supplier.outstanding.startsWith('-')
+                        ? `${absMoney(supplier.outstanding)}（预付）`
+                        : supplier.outstanding
+                      : '—'}
                   </TableCell>
                   <TableCell className="max-w-40 truncate" title={supplier.note}>
                     {supplier.note}

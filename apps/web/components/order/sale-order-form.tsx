@@ -30,6 +30,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
 import { apiErrorMessage } from '@/lib/api-error';
+import { settlementAmountValue } from '@/lib/settlement';
 import { hasNoValidTimberCost, isMaterialCostPending } from '@/lib/timber-cost';
 import { randomUuid } from '@/lib/uuid';
 import { cn } from '@/lib/utils';
@@ -165,13 +166,22 @@ export function SaleOrderForm({
   const customersQuery = useQuery({
     queryKey: ['customers', 'options', 'sale-order', currentCustomerId],
     queryFn: async (): Promise<CustomerOption[]> => {
-      const { data: res, response } = await api.GET('/api/v1/customers', {
-        params: { query: { page: 1, pageSize: 100, status: 'active' } },
-      });
-      if (!response.ok || !res) {
-        throw new Error('加载失败，请稍后重试');
-      }
-      let options: CustomerOption[] = res.items.map((item) => ({
+      // 分页取全量启用客户，避免第 101 个客户无法开单
+      const rows: Array<{ id: string; code: string; name: string; status: string }> = [];
+      let page = 1;
+      let total = 0;
+      do {
+        const { data: res, response } = await api.GET('/api/v1/customers', {
+          params: { query: { page, pageSize: 100, status: 'active' } },
+        });
+        if (!response.ok || !res) {
+          throw new Error('加载失败，请稍后重试');
+        }
+        rows.push(...res.items);
+        total = res.total;
+        page += 1;
+      } while (rows.length < total);
+      let options: CustomerOption[] = rows.map((item) => ({
         id: item.id,
         code: item.code,
         name: item.name,
@@ -280,11 +290,14 @@ export function SaleOrderForm({
     decimalOk(otherAmount, 2) ? otherAmount : '0.00',
   );
   const settled = settlementMode === 'settled';
-  const effectiveReceived = settled
-    ? receivedTouched
-      ? receivedAmount
-      : totals.totalAmount
-    : '';
+  // 编辑态未改过实收时沿用已保存金额，避免只改备注保存就把抹零 / 预收覆盖成合计
+  const effectiveReceived = settlementAmountValue({
+    mode: settlementMode,
+    total: totals.totalAmount,
+    initialAmount: initial?.receivedAmount,
+    touched: receivedTouched,
+    inputAmount: receivedAmount,
+  });
   const settlementDiff =
     settled && decimalOk(effectiveReceived, 2)
       ? calcSettlementDifference(totals.totalAmount, effectiveReceived)

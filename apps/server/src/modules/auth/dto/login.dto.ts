@@ -22,7 +22,7 @@ export class LoginBodyDto {
 
 // 自助注册（R-账号与权限-005）：企业名称 + 首管理员，确认密码仅前端校验不提交。
 export class RegisterBodyDto {
-  @ApiProperty({ type: String, description: '企业名称', example: '万木客' })
+  @ApiProperty({ type: String, description: '企业名称', example: '合拍' })
   companyName!: string;
 
   @ApiProperty({ type: String, description: '首管理员姓名', example: '张三' })

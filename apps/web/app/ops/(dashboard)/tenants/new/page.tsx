@@ -44,7 +44,7 @@ function Field({
 export default function OpsTenantNewPage(): React.ReactElement {
   usePageCrumb([{ title: '新建' }]);
   const router = useRouter();
-  const [form, setForm] = useState({ name: '', planId: '', note: '' });
+  const [form, setForm] = useState({ name: '', planId: '', subdomain: '', note: '' });
   const [adminForm, setAdminForm] = useState({ username: 'admin', phone: '', password: '' });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -132,6 +132,15 @@ export default function OpsTenantNewPage(): React.ReactElement {
                 value={form.name}
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
                 placeholder="如 梅好木业"
+              />
+            </Field>
+            <Field label="子域前缀" htmlFor="subdomain">
+              <Input
+                id="subdomain"
+                className="w-full max-w-72"
+                value={form.subdomain}
+                onChange={(event) => setForm({ ...form, subdomain: event.target.value })}
+                placeholder="可选，如 meihao"
               />
             </Field>
             <Field label="套餐" htmlFor="planId">

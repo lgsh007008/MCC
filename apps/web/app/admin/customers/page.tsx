@@ -113,6 +113,9 @@ async function mergeDerived(items: ApiSchemas['CustomerDto'][]): Promise<Custome
 
 export default function CustomersPage(): React.ReactElement {
   const canManage = useCan('customer:manage');
+  // 派生列权限（order / finance）：无权限时显示「—」而不是误导性的 0
+  const canViewOrders = useCan('order:view');
+  const canViewFinance = useCan('finance:view');
   const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [filters, setFilters] = useState({ name: '', status: '' });
@@ -158,7 +161,9 @@ export default function CustomersPage(): React.ReactElement {
   // 全量模式：筛选维度取一次，翻页与排序纯客户端；超阈值回退服务端分页
   const listQuery = useQuery({
     queryKey:
-      mode === 'paged' ? ['customers', 'paged', page, applied] : ['customers', 'full', applied],
+      mode === 'paged'
+        ? ['customers', 'paged', page, applied, sort.field, sort.order]
+        : ['customers', 'full', applied],
     enabled: mode !== 'loading',
     queryFn: async (): Promise<{ total: number; items: CustomerRow[] }> => {
       if (mode === 'full') {
@@ -177,7 +182,15 @@ export default function CustomersPage(): React.ReactElement {
         return { total: totalCount, items: await mergeDerived(items) };
       }
       const { data, response } = await api.GET('/api/v1/customers', {
-        params: { query: { page, pageSize: PAGE_SIZE, sortOrder: 'desc', ...baseQuery } },
+        params: {
+          query: {
+            page,
+            pageSize: PAGE_SIZE,
+            // 超过 500 条回退服务端分页后，创建日期升降序仍按表头生效
+            sortOrder: sort.field === 'createdAt' ? sort.order : 'desc',
+            ...baseQuery,
+          },
+        },
       });
       if (!response.ok || !data) {
         throw new Error('加载失败，请稍后重试');
@@ -186,7 +199,7 @@ export default function CustomersPage(): React.ReactElement {
     },
   });
 
-  const volumeSortable = mode !== 'paged';
+  const volumeSortable = mode !== 'paged' && canViewOrders;
 
   const sortedRows = useMemo(() => {
     const items = listQuery.data?.items ?? [];
@@ -315,7 +328,11 @@ export default function CustomersPage(): React.ReactElement {
     try {
       const ok = await confirm({
         title: '删除客户',
-        description: `将删除客户 ${customer.name}（${customer.code}）。该客户有 ${customer.orderCount} 张销售单，删除后档案不再显示、不能再开单，历史销售单保留并显示当时的客户名称。编号不回收。`,
+        description: `将删除客户 ${customer.name}（${customer.code}）。${
+          canViewOrders
+            ? `该客户有 ${customer.orderCount} 张销售单，`
+            : '销售单数不可见（无订单查看权限），'
+        }删除后档案不再显示、不能再开单，历史销售单保留并显示当时的客户名称。编号不回收。`,
         confirmText: '删除',
         tone: 'danger',
         onConfirm: async () => {
@@ -343,12 +360,14 @@ export default function CustomersPage(): React.ReactElement {
     if (selectedCustomers.length === 0) {
       return;
     }
-    const orderCount = selectedCustomers.reduce((sum, customer) => sum + customer.orderCount, 0);
+    const orderCount = canViewOrders
+      ? `${selectedCustomers.reduce((sum, customer) => sum + customer.orderCount, 0)} 张销售单`
+      : '销售单数不可见（无订单查看权限）';
     clearFeedback();
     try {
       const ok = await confirm({
         title: '批量删除客户',
-        description: `将删除选中的 ${selectedCustomers.length} 个客户，共 ${orderCount} 张销售单。删除后档案不再显示、不能再开单，历史销售单保留并显示当时的客户名称。编号不回收。`,
+        description: `将删除选中的 ${selectedCustomers.length} 个客户，共 ${orderCount}。删除后档案不再显示、不能再开单，历史销售单保留并显示当时的客户名称。编号不回收。`,
         confirmText: '删除',
         tone: 'danger',
         onConfirm: async () => {
@@ -393,9 +412,10 @@ export default function CustomersPage(): React.ReactElement {
   const activeSelectedCount = selectedCustomers.filter((item) => item.status === 'active').length;
   const inactiveSelectedCount = selectedCustomers.length - activeSelectedCount;
 
-  // 超过阈值回退服务端分页时，实际排序按创建日期倒序（方量列禁用）
+  // 超过阈值回退服务端分页时，创建日期仍按表头升降序，方量列禁用
   const effectiveSortField: SortField = volumeSortable ? sort.field : 'createdAt';
-  const effectiveSortOrder: SortOrder = volumeSortable ? sort.order : 'desc';
+  const effectiveSortOrder: SortOrder =
+    volumeSortable || sort.field === 'createdAt' ? sort.order : 'desc';
 
   const toggleSort = (field: SortField): void => {
     if (field === 'totalVolume' && !volumeSortable) {
@@ -548,7 +568,9 @@ export default function CustomersPage(): React.ReactElement {
                 field="totalVolume"
                 right
                 disabled={!volumeSortable}
-                disabledHint="客户数超过 500，暂不支持全量排序"
+                disabledHint={
+                  !canViewOrders ? '无订单查看权限' : '客户数超过 500，暂不支持全量排序'
+                }
               />
               <TableHead className="text-right">欠款</TableHead>
               <TableHead>备注</TableHead>
@@ -595,11 +617,15 @@ export default function CustomersPage(): React.ReactElement {
                       {customer.status === 'active' ? '启用' : '停用'}
                     </span>
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{customer.totalVolume}</TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {customer.outstanding.startsWith('-')
-                      ? `${absMoney(customer.outstanding)}（预收）`
-                      : customer.outstanding}
+                    {canViewOrders ? customer.totalVolume : '—'}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {canViewFinance
+                      ? customer.outstanding.startsWith('-')
+                        ? `${absMoney(customer.outstanding)}（预收）`
+                        : customer.outstanding
+                      : '—'}
                   </TableCell>
                   <TableCell className="max-w-40 truncate" title={customer.note}>
                     {customer.note}

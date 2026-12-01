@@ -87,21 +87,34 @@ describe('平台运营与多租户（契约/集成）', () => {
   });
 
   it('新建套餐并开通租户：编号 TN-#####，开通只建租户', async () => {
-    const plan = await ops(http().post(`/${API_PREFIX}/ops/plans`)).send({
-      name: planName,
-      maxAccounts: 1,
-      note: '集成测试套餐',
-    });
+    const idempotencyKey = `it-plan-idem-${stamp}`;
+    const plan = await ops(http().post(`/${API_PREFIX}/ops/plans`))
+      .set('Idempotency-Key', idempotencyKey)
+      .send({
+        name: planName,
+        maxAccounts: 1,
+        note: '集成测试套餐',
+      });
     expect(plan.status).toBe(201);
     planId = plan.body.id as string;
 
+    // 套餐创建幂等：同 Idempotency-Key 重复提交返回同一套餐，不因重名报 409
+    const duplicate = await ops(http().post(`/${API_PREFIX}/ops/plans`))
+      .set('Idempotency-Key', idempotencyKey)
+      .send({ name: planName, maxAccounts: 1, note: '集成测试套餐' });
+    expect(duplicate.status).toBe(201);
+    expect(duplicate.body.id).toBe(planId);
+
+    const subdomain = `t${String(stamp).slice(-8)}`;
     const created = await ops(http().post(`/${API_PREFIX}/ops/tenants`)).send({
       name: tenantName,
       planId,
+      subdomain,
       note: '集成测试租户',
     });
     expect(created.status).toBe(201);
     expect(created.body.code).toMatch(/^TN-\d{5,}$/);
+    expect(created.body.subdomain).toBe(subdomain);
     tenantId = created.body.id as string;
     tenantCode = created.body.code as string;
 

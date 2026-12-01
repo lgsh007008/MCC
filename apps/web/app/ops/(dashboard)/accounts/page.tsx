@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -50,9 +51,15 @@ export default function OpsAccountsPage(): React.ReactElement {
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const [createForm, setCreateForm] = useState({ username: '', password: '' });
+  const [createForm, setCreateForm] = useState({
+    username: '',
+    password: '',
+    role: 'PLATFORM_ADMIN' as const,
+  });
+  const [createConfirm, setCreateConfirm] = useState('');
   const [resetTarget, setResetTarget] = useState<PlatformUserRow | null>(null);
   const [resetPassword, setResetPassword] = useState('');
+  const [resetConfirm, setResetConfirm] = useState('');
 
   const listQuery = useQuery({
     queryKey: ['ops-accounts', page, appliedKeyword],
@@ -81,6 +88,10 @@ export default function OpsAccountsPage(): React.ReactElement {
   async function handleCreate(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setDialogError(null);
+    if (createForm.password !== createConfirm) {
+      setDialogError('两次输入的密码不一致');
+      return;
+    }
     const parsed = platformUserCreateSchema.safeParse(createForm);
     if (!parsed.success) {
       setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
@@ -96,7 +107,8 @@ export default function OpsAccountsPage(): React.ReactElement {
         return;
       }
       setCreateOpen(false);
-      setCreateForm({ username: '', password: '' });
+      setCreateForm({ username: '', password: '', role: 'PLATFORM_ADMIN' });
+      setCreateConfirm('');
       showFeedback('平台账号已创建');
       await reload();
     } catch {
@@ -112,6 +124,10 @@ export default function OpsAccountsPage(): React.ReactElement {
       return;
     }
     setDialogError(null);
+    if (resetPassword !== resetConfirm) {
+      setDialogError('两次输入的密码不一致');
+      return;
+    }
     const parsed = platformUserResetPasswordSchema.safeParse({ password: resetPassword });
     if (!parsed.success) {
       setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
@@ -269,6 +285,7 @@ export default function OpsAccountsPage(): React.ReactElement {
                           clearFeedback();
                           setResetTarget(row);
                           setResetPassword('');
+                          setResetConfirm('');
                         }}
                       >
                         重置密码
@@ -341,6 +358,16 @@ export default function OpsAccountsPage(): React.ReactElement {
               />
             </div>
             <div className="space-y-2">
+              <Label htmlFor="opsAccountRole">角色</Label>
+              <Select
+                id="opsAccountRole"
+                value={createForm.role}
+                onChange={() => undefined}
+                options={[{ value: 'PLATFORM_ADMIN', label: '平台运营' }]}
+                className="w-full"
+              />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="opsAccountPassword">初始密码（至少 8 位）</Label>
               <Input
                 id="opsAccountPassword"
@@ -349,6 +376,16 @@ export default function OpsAccountsPage(): React.ReactElement {
                 onChange={(event) =>
                   setCreateForm({ ...createForm, password: event.target.value })
                 }
+                autoComplete="new-password"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="opsAccountConfirm">确认初始密码</Label>
+              <Input
+                id="opsAccountConfirm"
+                type="password"
+                value={createConfirm}
+                onChange={(event) => setCreateConfirm(event.target.value)}
                 autoComplete="new-password"
               />
             </div>
@@ -371,6 +408,7 @@ export default function OpsAccountsPage(): React.ReactElement {
           if (!open) {
             setResetTarget(null);
             setDialogError(null);
+            setResetConfirm('');
           }
         }}
       >
@@ -389,6 +427,16 @@ export default function OpsAccountsPage(): React.ReactElement {
                 type="password"
                 value={resetPassword}
                 onChange={(event) => setResetPassword(event.target.value)}
+                autoComplete="new-password"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="opsResetConfirm">确认新密码</Label>
+              <Input
+                id="opsResetConfirm"
+                type="password"
+                value={resetConfirm}
+                onChange={(event) => setResetConfirm(event.target.value)}
                 autoComplete="new-password"
               />
             </div>

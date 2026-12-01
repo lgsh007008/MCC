@@ -14,7 +14,7 @@ import {
   MobileListState,
 } from '@/components/mobile/list';
 import { api } from '@/lib/api';
-import { formatAmount, formatQuantity } from '@/lib/format';
+import { formatAmount, formatVolume } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 // 移动方木产出列表（product/生产与库存.md R-生产-005）：
@@ -87,7 +87,7 @@ export default function MobileProductionOutputsPage(): React.ReactElement {
           href={`/m/production/outputs/${row.id}`}
           topLeft={row.outputDate}
           title={row.code}
-          amount={`${formatQuantity(row.totalVolume)} m³`}
+          amount={`${formatVolume(row.totalVolume)} m³`}
           subtitle={`批次 ${row.batchCode} · ${row.lineCount} 行产出 · 本次结转 ${formatAmount(row.settledAmount)} 元`}
           note={row.note || undefined}
         />

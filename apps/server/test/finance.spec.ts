@@ -141,6 +141,7 @@ describe('财务经营收支汇总（契约/集成）', () => {
       { category: 'purchase_expense', amount: '600.00' },
       { category: 'labor_cost', amount: '400.00' },
       { category: 'operating_expense', amount: '150.25' },
+      { category: 'net_amount', amount: '-949.75' },
     ]);
   });
 

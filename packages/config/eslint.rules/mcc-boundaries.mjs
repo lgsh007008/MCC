@@ -116,9 +116,120 @@ export const noKernelToBusiness = {
   },
 };
 
+// 跨域只读白名单（ADR-014 / 技术方案 §4.4）：
+// 默认禁止跨模块直读他域 Prisma 表；只有登记过的消费方 + 模型 + 只读方法放行。
+// 该规则只守业务模型（order / purchase / finance / production / packaging / customer / supplier），
+// 平台内核表走公开接口；未登记访问与写操作均在 CI 直接拦截。
+const MODEL_OWNER = new Map([
+  ['customer', 'customer'],
+  ['supplier', 'supplier'],
+  ['saleOrder', 'order'],
+  ['saleOrderItem', 'order'],
+  ['saleOrderCostLayer', 'order'],
+  ['purchaseOrder', 'purchase'],
+  ['financeAccount', 'finance'],
+  ['financeCashEntry', 'finance'],
+  ['productionBatch', 'production'],
+  ['materialIssue', 'production'],
+  ['productionOutput', 'production'],
+  ['productionOutputLine', 'production'],
+  ['inventoryAdjustment', 'production'],
+  ['inventoryAdjustmentItem', 'production'],
+  ['packagingProject', 'packaging'],
+  ['packagingUnit', 'packaging'],
+  ['packagingPart', 'packaging'],
+  ['packagingTemplate', 'packaging'],
+  ['packagingMaterial', 'packaging'],
+]);
+
+// ADR-014 登记表（与 3-技术方案 §4.4 保持一致）：消费方 → 可读模型。
+const CROSS_DOMAIN_READS = new Map([
+  ['finance', new Set(['saleOrder', 'purchaseOrder'])],
+  ['production', new Set(['saleOrder', 'saleOrderItem', 'purchaseOrder'])],
+]);
+
+// ADR-014 只读手段：仅 findMany / count / aggregate / groupBy。
+const READ_METHODS = new Set(['findMany', 'count', 'aggregate', 'groupBy']);
+
+const isClientRoot = (node) => {
+  if (node.type === 'Identifier') {
+    return node.name === 'tx';
+  }
+  return (
+    node.type === 'MemberExpression' &&
+    !node.computed &&
+    node.property.type === 'Identifier' &&
+    node.property.name === 'client'
+  );
+};
+
+export const noUnregisteredModelRead = {
+  meta: {
+    type: 'problem',
+    messages: {
+      unregistered:
+        '跨域读表白名单（ADR-014 / 技术方案 §4.4）：{{module}} 模块未登记读取 Prisma 模型 {{model}}，请先登记清单再使用',
+      notReadOnly:
+        '跨域只读（ADR-014）：{{module}} 模块对 {{model}} 只允许 findMany / count / aggregate / groupBy，禁止 {{method}}',
+    },
+    schema: [],
+  },
+  create(context) {
+    const fromFile = context.filename ?? context.getFilename();
+    if (fromFile.replaceAll('\\', '/').includes('/test/')) {
+      return {};
+    }
+    const fromModule = moduleOf(fromFile);
+    if (!fromModule) {
+      return {};
+    }
+    const allowed = CROSS_DOMAIN_READS.get(fromModule) ?? new Set();
+
+    return {
+      CallExpression(node) {
+        const callee = node.callee;
+        if (callee.type !== 'MemberExpression' || callee.computed) {
+          return;
+        }
+        const methodNode = callee.property;
+        if (methodNode.type !== 'Identifier') {
+          return;
+        }
+        const modelNode = callee.object;
+        if (modelNode.type !== 'MemberExpression' || modelNode.computed) {
+          return;
+        }
+        if (modelNode.property.type !== 'Identifier') {
+          return;
+        }
+        const model = modelNode.property.name;
+        const owner = MODEL_OWNER.get(model);
+        if (!owner || owner === fromModule) {
+          return;
+        }
+        if (!isClientRoot(modelNode.object)) {
+          return;
+        }
+        if (!allowed.has(model)) {
+          context.report({ node, messageId: 'unregistered', data: { model, module: owner } });
+          return;
+        }
+        if (!READ_METHODS.has(methodNode.name)) {
+          context.report({
+            node,
+            messageId: 'notReadOnly',
+            data: { model, module: fromModule, method: methodNode.name },
+          });
+        }
+      },
+    };
+  },
+};
+
 export const mccBoundariesPlugin = {
   rules: {
     'no-module-internals': noModuleInternals,
     'no-kernel-to-business': noKernelToBusiness,
+    'no-unregistered-model-read': noUnregisteredModelRead,
   },
 };

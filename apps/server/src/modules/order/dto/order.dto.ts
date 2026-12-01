@@ -160,6 +160,13 @@ export class SaleOrderListItemDto {
   @ApiProperty({ type: String, description: '实收金额（赊销为 0）' }) receivedAmount!: string;
   @ApiPropertyOptional({ type: String, nullable: true, description: '现结收款账户 id' })
   settleAccountId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    enum: ['pending', 'final'],
+    description: '材料成本状态（待补 / 已锁定）；不依赖 profit:view，销售可直接用于保存前提示',
+  })
+  materialCostStatus!: 'pending' | 'final';
 }
 
 export class SaleOrderDto extends SaleOrderListItemDto {

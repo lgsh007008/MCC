@@ -15,6 +15,7 @@ export function serverConfig() {
       rules: {
         'mcc-boundaries/no-module-internals': 'error',
         'mcc-boundaries/no-kernel-to-business': 'error',
+        'mcc-boundaries/no-unregistered-model-read': 'error',
       },
     },
   ];

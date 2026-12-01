@@ -18,6 +18,10 @@ export const REFRESH_REMEMBER_TTL_DAYS = 30;
 export const TENANT_TOKEN_AUDIENCE = 'web';
 export const PLATFORM_TOKEN_AUDIENCE = 'ops';
 
+// 刷新令牌 Cookie 的 Secure 属性（技术方案 §8.1 / §9.5）：
+// 只用 IP + HTTP 内测时保持关闭；部署 HTTPS 后由环境变量 COOKIE_SECURE=true 打开。
+export const refreshCookieSecure = (): boolean => process.env.COOKIE_SECURE === 'true';
+
 // 失败锁定：连续 5 次锁 15 分钟（product/账号与权限.md R-账号与权限-001）
 export const LOGIN_FAIL_LIMIT = 5;
 export const LOGIN_FAIL_LOCK_SECONDS = 15 * 60;

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  inviteCreateSchema,
   userCreateSchema,
   userPhoneInputSchema,
   userResetPasswordSchema,
@@ -55,6 +56,18 @@ const EMPTY_LIST: ApiSchemas['UserListDto'] = {
 const maskPhone = (phone: string | null): string =>
   phone ? `${phone.slice(0, 3)}****${phone.slice(-4)}` : '—';
 
+const INVITE_STATUS_LABELS: Record<string, string> = {
+  active: '待使用',
+  used: '已使用',
+  revoked: '已撤销',
+  expired: '已过期',
+};
+
+const INVITE_DAY_OPTIONS = ['1', '3', '7', '14', '30'].map((day) => ({
+  value: day,
+  label: `${day} 天`,
+}));
+
 export default function UsersPage(): React.ReactElement {
   const confirm = useConfirm();
   const router = useRouter();
@@ -85,6 +98,12 @@ export default function UsersPage(): React.ReactElement {
   const [roleValue, setRoleValue] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // 邀请加入（R-账号与权限-007）：弹窗内生成一次性链接、复制、查看与撤销本租户邀请。
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteRoleId, setInviteRoleId] = useState('');
+  const [inviteDays, setInviteDays] = useState('7');
+  const [inviteLink, setInviteLink] = useState<{ url: string; expiresAt: string } | null>(null);
+
   // 角色下拉来自角色接口（R-账号与权限-006）：系统 ADMIN + 本租户自定义角色
   const rolesQuery = useQuery({
     queryKey: ['roles'],
@@ -114,6 +133,19 @@ export default function UsersPage(): React.ReactElement {
       label: `${role.name}${role.isSystem ? '（系统）' : ''}${role.isActive === false ? '（已停用）' : ''}`,
     }));
   };
+
+  const inviteRoles = roles.filter((role) => !role.isSystem && role.isActive);
+  const invitesQuery = useQuery({
+    queryKey: ['tenant-invites'],
+    enabled: inviteOpen,
+    queryFn: async (): Promise<ApiSchemas['TenantInviteDto'][]> => {
+      const { data: res, response } = await api.GET('/api/v1/users/invites');
+      if (!response.ok || !res) {
+        throw new Error('邀请列表加载失败');
+      }
+      return res.items;
+    },
+  });
 
   const listQuery = useQuery({
     queryKey: ['users', page, appliedKeyword],
@@ -314,6 +346,71 @@ export default function UsersPage(): React.ReactElement {
     }
   }
 
+  async function handleCreateInvite(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    setDialogError(null);
+    const parsed = inviteCreateSchema.safeParse({
+      roleId: inviteRoleId,
+      expiresInDays: inviteDays,
+    });
+    if (!parsed.success) {
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { data: res, error: apiError, response } = await api.POST(
+        '/api/v1/users/invites',
+        { body: parsed.data },
+      );
+      if (!response.ok || !res) {
+        setDialogError(apiErrorMessage(apiError, response.status));
+        return;
+      }
+      setInviteLink({ url: res.url, expiresAt: res.expiresAt });
+      showFeedback('邀请已创建，请复制链接发给员工');
+      await queryClient.invalidateQueries({ queryKey: ['tenant-invites'] });
+    } catch {
+      setDialogError(networkErrorMessage());
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleCopyInvite(url: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(url);
+      showFeedback('邀请链接已复制');
+    } catch {
+      showFeedback('复制失败，请手动选择链接复制', 'error');
+    }
+  }
+
+  async function handleRevokeInvite(invite: ApiSchemas['TenantInviteDto']): Promise<void> {
+    const ok = await confirm({
+      title: '撤销邀请',
+      description: `撤销后链接立即失效，角色「${invite.role.name}」的邀请将无法再使用。`,
+      confirmText: '撤销',
+      tone: 'danger',
+    });
+    if (!ok) {
+      return;
+    }
+    try {
+      const { error: apiError, response } = await api.DELETE('/api/v1/users/invites/{id}', {
+        params: { path: { id: invite.id } },
+      });
+      if (!response.ok) {
+        showFeedback(apiErrorMessage(apiError, response.status), 'error');
+        return;
+      }
+      showFeedback('邀请已撤销');
+      await queryClient.invalidateQueries({ queryKey: ['tenant-invites'] });
+    } catch {
+      showFeedback(networkErrorMessage(), 'error');
+    }
+  }
+
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
@@ -353,6 +450,20 @@ export default function UsersPage(): React.ReactElement {
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setDialogError(null);
+              clearFeedback();
+              setInviteLink(null);
+              setInviteRoleId(inviteRoles[0]?.id ?? '');
+              setInviteDays('7');
+              setInviteOpen(true);
+            }}
+          >
+            邀请加入
+          </Button>
           <Button variant="outline" onClick={() => router.push('/admin/roles')}>
             角色管理
           </Button>
@@ -726,6 +837,158 @@ export default function UsersPage(): React.ReactElement {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={inviteOpen}
+        onOpenChange={(open) => {
+          setInviteOpen(open);
+          if (!open) {
+            setDialogError(null);
+            setInviteLink(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[640px]">
+          <DialogHeader>
+            <DialogTitle>邀请加入</DialogTitle>
+            <DialogDescription>
+              生成绑定角色的邀请链接，员工凭链接自行设置姓名、手机号与密码加入；链接只会显示这一次。
+            </DialogDescription>
+          </DialogHeader>
+
+          {inviteRoles.length === 0 ? (
+            <div className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">
+              <p>请先创建角色</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() => router.push('/admin/roles')}
+              >
+                去创建角色
+              </Button>
+            </div>
+          ) : (
+            <form className="space-y-3" onSubmit={handleCreateInvite}>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="inviteRole">角色</Label>
+                  <Select
+                    id="inviteRole"
+                    value={inviteRoleId}
+                    onChange={(value) => setInviteRoleId(value)}
+                    options={inviteRoles.map((role) => ({ value: role.id, label: role.name }))}
+                    className="w-full"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="inviteDays">有效期</Label>
+                  <Select
+                    id="inviteDays"
+                    value={inviteDays}
+                    onChange={(value) => setInviteDays(value)}
+                    options={INVITE_DAY_OPTIONS}
+                    className="w-full"
+                  />
+                </div>
+              </div>
+              <InlineFeedback text={dialogError} tone="error" />
+              <div className="flex justify-end">
+                <Button type="submit" disabled={submitting}>
+                  {submitting ? '生成中…' : '生成邀请链接'}
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {inviteLink ? (
+            <div className="space-y-2 rounded-md border border-border p-3">
+              <div className="text-sm font-medium">邀请链接（仅本次显示）</div>
+              <div className="rounded bg-muted px-2 py-1.5 font-mono text-xs break-all">
+                {inviteLink.url}
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">
+                  过期时间 {inviteLink.expiresAt.slice(0, 10)}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => void handleCopyInvite(inviteLink.url)}
+                >
+                  复制链接
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="space-y-2">
+            <div className="text-sm font-medium">本租户邀请</div>
+            <div className="max-h-56 overflow-y-auto rounded-md border border-border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>角色</TableHead>
+                    <TableHead>创建人</TableHead>
+                    <TableHead>过期时间</TableHead>
+                    <TableHead>状态</TableHead>
+                    <TableHead className="text-right">操作</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {invitesQuery.isPending ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center text-muted-foreground">
+                        加载中…
+                      </TableCell>
+                    </TableRow>
+                  ) : (invitesQuery.data ?? []).length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center text-muted-foreground">
+                        暂无邀请
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    (invitesQuery.data ?? []).map((invite) => (
+                      <TableRow key={invite.id}>
+                        <TableCell>{invite.role.name}</TableCell>
+                        <TableCell>{invite.createdByName || '—'}</TableCell>
+                        <TableCell className="tabular-nums">
+                          {invite.expiresAt.slice(0, 10)}
+                        </TableCell>
+                        <TableCell>
+                          {INVITE_STATUS_LABELS[invite.status] ?? invite.status}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {invite.status === 'active' ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void handleRevokeInvite(invite)}
+                            >
+                              撤销
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setInviteOpen(false)}>
+              关闭
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

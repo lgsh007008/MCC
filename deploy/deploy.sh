@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # 生产发布（技术方案 §9.5）：备份 → 拉镜像 → 迁移 → 重建应用 → 清理旧镜像。
 # 用法：deploy.sh <image-tag>（由 GitHub Actions 传入 git tag）
+# 两环境通用：自动检测 deploy/docker-compose.caddy.yml 是否存在——
+#   香港（HTTPS 入口）存在则叠加 caddy 编排，内地（IP 直出）不存在则只跑主编排。
+#   检测而非硬编码，避免内地误拉 caddy，也避免香港发版时 --remove-orphans 删掉 caddy。
 set -euo pipefail
 cd /opt/mcc
 TAG="${1:?用法: deploy.sh <tag>}"
-compose() { docker compose --env-file .env.prod -f docker-compose.prod.yml "$@"; }
+COMPOSE_ARGS=(--env-file .env.prod -f docker-compose.prod.yml)
+if [ -f deploy/docker-compose.caddy.yml ]; then
+  COMPOSE_ARGS+=(-f deploy/docker-compose.caddy.yml)
+fi
+compose() { docker compose "${COMPOSE_ARGS[@]}" "$@"; }
 
 # 分阶段计时（排查发布耗时）：写入 deploy/last-deploy.log，便于事后定位瓶颈
 T0=$(date +%s)

@@ -13,8 +13,8 @@ const brandSans = localFont({
 });
 
 export const metadata: Metadata = {
-  title: '万木客',
-  description: '万木客 · 一个平台，装下每家企业自己的流程',
+  title: '合拍',
+  description: '合拍 · 一个平台，装下每家企业自己的流程',
 };
 
 export default function RootLayout({

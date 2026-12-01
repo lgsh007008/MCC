@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { PageFrame } from '@/components/admin/page-frame';
 import { usePageCrumb } from '@/components/admin/page-breadcrumb';
 import { useCan } from '@/components/auth/permission-context';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -134,6 +135,7 @@ function OpeningReadOnly({ opening }: { opening: OpeningDetail }): React.ReactEl
 
 export default function InventoryOpeningPage(): React.ReactElement {
   const canManage = useCan('inventory:manage');
+  const confirm = useConfirm();
   const openingQuery = useQuery({
     queryKey: ['inventory-opening-current'],
     queryFn: async (): Promise<OpeningDetail | null> => {
@@ -233,6 +235,15 @@ export default function InventoryOpeningPage(): React.ReactElement {
     };
     if (body.rawLog.quantity === '0' && body.timber.length === 0) {
       setError('期初库存不能全为 0');
+      return;
+    }
+    const ok = await confirm({
+      title: '确认保存期初库存',
+      description:
+        '期初库存只能设置一次，保存后不可修改；如需修正只能通过库存盘点调整。请确认日期、数量与金额无误。',
+      confirmText: '确认保存',
+    });
+    if (!ok) {
       return;
     }
     setSaving(true);

@@ -679,10 +679,9 @@ export function calcMaterialMargin(profit: string, revenue: string): string | nu
   return fromScaled(divRoundSigned(profitScaled * 10_000n, revenueScaled), 2);
 }
 
-// 库存总值 = 原木金额 + 方木金额（批次合计 + 负库存缺口，不含待结转）
+// 库存总值 = max(0, 原木金额 + 方木金额)：资产口径不为负；
+// 负库存与缺口仍由 raw / timber / shortfall 分项返回，页面照常警示。
 export function calcInventoryTotalAmount(rawAmount: string, timberAmount: string): string {
-  return fromScaled(
-    toScaled(rawAmount, AMOUNT_SCALE) + toScaled(timberAmount, AMOUNT_SCALE),
-    AMOUNT_SCALE,
-  );
+  const total = toScaled(rawAmount, AMOUNT_SCALE) + toScaled(timberAmount, AMOUNT_SCALE);
+  return fromScaled(total > 0n ? total : 0n, AMOUNT_SCALE);
 }

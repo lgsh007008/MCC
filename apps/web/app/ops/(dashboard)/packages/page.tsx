@@ -27,6 +27,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { opsApi } from '@/lib/ops/api';
 import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
+import { randomUuid } from '@/lib/uuid';
 import { useTransientMessage } from '@/lib/use-transient-message';
 
 // 行业包管理（design/租户.md §6.5、design/行业包.md）：
@@ -100,7 +101,10 @@ export default function OpsPackagesPage(): React.ReactElement {
               setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
               return null;
             }
-            return opsApi.POST('/api/v1/ops/packages', { body: parsed.data });
+            return opsApi.POST('/api/v1/ops/packages', {
+              headers: { 'Idempotency-Key': randomUuid() },
+              body: parsed.data,
+            });
           })();
       if (!result) {
         return;

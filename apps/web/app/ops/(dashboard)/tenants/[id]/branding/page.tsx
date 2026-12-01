@@ -257,13 +257,16 @@ export default function OpsTenantBrandingPage({
             <Input
               id="subdomain"
               value={form.subdomain}
+              disabled={Boolean(brandingQuery.data?.subdomain)}
               onChange={(event) => update('subdomain', event.target.value)}
               onBlur={(event) => void handleCheckSubdomain(event.target.value)}
               placeholder="如 meihao（留空表示不启用子域）"
               className="max-w-sm"
             />
             <p className="text-xs text-muted-foreground">
-              3–20 位小写字母、数字或连字符，首尾须为字母或数字；完整访问地址由平台基域拼出。
+              {brandingQuery.data?.subdomain
+                ? '子域前缀创建后不可修改；如需调整请联系平台管理员另行处理。'
+                : '3–20 位小写字母、数字或连字符，首尾须为字母或数字；保存后即锁定，完整访问地址由平台基域拼出。'}
             </p>
             {subdomainCheck ? (
               subdomainCheck.available ? (
@@ -430,7 +433,7 @@ export default function OpsTenantBrandingPage({
               <p className="text-xs text-muted-foreground">≤40 字；显示在浏览器标签。</p>
             </div>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">页脚固定保留「技术支持：万木客」。</p>
+          <p className="mt-3 text-xs text-muted-foreground">页脚固定保留「技术支持：合拍」。</p>
         </section>
 
         <section className="rounded-lg border border-border bg-card p-4">
@@ -472,7 +475,7 @@ export default function OpsTenantBrandingPage({
               </div>
               <p className="mt-4 text-[11px] text-muted-foreground">
                 {form.footerText || `© ${new Date().getFullYear()} ${form.displayName || '企业名称'}`}
-                {' · 技术支持：万木客'}
+                {' · 技术支持：合拍'}
               </p>
             </div>
             <div className="grid place-items-center rounded-lg border border-border bg-muted/40 p-4 text-center">

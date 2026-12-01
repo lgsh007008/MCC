@@ -9,6 +9,7 @@ import { usePageCrumb } from '@/components/admin/page-breadcrumb';
 import { useCan } from '@/components/auth/permission-context';
 import { buttonVariants } from '@/components/ui/button';
 import { api } from '@/lib/api';
+import { formatDateTime } from '@/lib/format';
 
 // 采购单详情页（product/purchase.md R-采购-001）：与销售单 / 客户详情同构——
 // 横排信息条 + 长文本卡；操作区只放编辑 / 返回列表，删除只在列表行操作。
@@ -111,7 +112,7 @@ export default function PurchaseDetailPage(): React.ReactElement {
             </>
           ) : null}
           <span>
-            创建日期：<strong>{order.createdAt}</strong>
+            创建日期：<strong>{formatDateTime(order.createdAt)}</strong>
           </span>
           {order.note ? <span>备注：{order.note}</span> : null}
         </div>

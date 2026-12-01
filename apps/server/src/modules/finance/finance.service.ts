@@ -162,9 +162,9 @@ interface CashEntryRow {
   occurredDate: Date;
   amount: Prisma.Decimal;
   accountId: string;
-  account: { name: string };
+  accountName: string;
   toAccountId: string | null;
-  toAccount: { name: string } | null;
+  toAccountName: string;
   customerId: string | null;
   customerName: string;
   supplierId: string | null;
@@ -184,9 +184,9 @@ const CASH_ENTRY_SELECT = {
   occurredDate: true,
   amount: true,
   accountId: true,
-  account: { select: { name: true } },
+  accountName: true,
   toAccountId: true,
-  toAccount: { select: { name: true } },
+  toAccountName: true,
   customerId: true,
   customerName: true,
   supplierId: true,
@@ -318,7 +318,7 @@ export class FinanceService {
   ): Promise<void> {
     const account = await tx.financeAccount.findFirst({
       where: { id: input.accountId, deletedAt: null },
-      select: { channel: true },
+      select: { channel: true, name: true },
     });
     if (!account) {
       throw problem(400, 'ACCOUNT_NOT_FOUND', '资金账户不存在');
@@ -328,7 +328,9 @@ export class FinanceService {
       occurredDate: toDate(input.occurredDate),
       amount: input.amount,
       accountId: input.accountId,
+      accountName: account.name,
       toAccountId: null,
+      toAccountName: '',
       customerId: input.customerId ?? null,
       customerName: input.customerName ?? '',
       supplierId: input.supplierId ?? null,
@@ -534,9 +536,9 @@ export class FinanceService {
       occurredDate: isoDate(row.occurredDate),
       amount: money(row.amount),
       accountId: row.accountId,
-      accountName: row.account.name,
+      accountName: row.accountName,
       toAccountId: row.toAccountId,
-      toAccountName: row.toAccount?.name ?? null,
+      toAccountName: row.toAccountName || null,
       customerId: row.customerId,
       customerName: row.customerName,
       supplierId: row.supplierId,
@@ -610,30 +612,36 @@ export class FinanceService {
     };
   }
 
-  private async accountChannel(id: string): Promise<DbAccountChannel> {
+  private async accountSnapshot(
+    id: string,
+  ): Promise<{ channel: DbAccountChannel; name: string }> {
     const account = await this.prisma.client.financeAccount.findFirst({
       where: { id, deletedAt: null },
-      select: { channel: true },
+      select: { channel: true, name: true },
     });
     if (!account) {
       throw problem(400, 'ACCOUNT_NOT_FOUND', '资金账户不存在');
     }
-    return account.channel;
+    return account;
   }
 
-  // 仅销售回款挂客户、仅采购付款挂供应商，并快照名称；方式由资金账户渠道推导
+  // 仅销售回款挂客户、仅采购付款挂供应商，并快照名称；方式由资金账户渠道推导；
+  // 账户名同时快照到流水，账户后续改名 / 删除不影响历史展示。
   private async resolveCashParties(input: FinanceCashEntryInput): Promise<{
     customerId: string | null;
     customerName: string;
     supplierId: string | null;
     supplierName: string;
     method: DbCashMethod;
+    accountName: string;
+    toAccountName: string;
   }> {
-    const channel = await this.accountChannel(input.accountId);
+    const account = await this.accountSnapshot(input.accountId);
+    let toAccountName = '';
     if (input.direction === 'transfer' && input.toAccountId) {
-      await this.accountChannel(input.toAccountId);
+      toAccountName = (await this.accountSnapshot(input.toAccountId)).name;
     }
-    const method = CHANNEL_TO_METHOD[channel];
+    const method = CHANNEL_TO_METHOD[account.channel];
     let customerId: string | null = null;
     let customerName = '';
     let supplierId: string | null = null;
@@ -658,7 +666,15 @@ export class FinanceService {
       supplierId = supplier.id;
       supplierName = supplier.name;
     }
-    return { customerId, customerName, supplierId, supplierName, method };
+    return {
+      customerId,
+      customerName,
+      supplierId,
+      supplierName,
+      method,
+      accountName: account.name,
+      toAccountName,
+    };
   }
 
   async cashEntryDetail(id: string): Promise<FinanceCashEntryDto> {
@@ -686,7 +702,9 @@ export class FinanceService {
               occurredDate: toDate(input.occurredDate),
               amount: input.amount,
               accountId: input.accountId,
+              accountName: parties.accountName,
               toAccountId: input.direction === 'transfer' ? input.toAccountId ?? null : null,
+              toAccountName: input.direction === 'transfer' ? parties.toAccountName : '',
               customerId: parties.customerId,
               customerName: parties.customerName,
               supplierId: parties.supplierId,
@@ -732,7 +750,9 @@ export class FinanceService {
         occurredDate: toDate(input.occurredDate),
         amount: input.amount,
         accountId: input.accountId,
+        accountName: parties.accountName,
         toAccountId: input.direction === 'transfer' ? input.toAccountId ?? null : null,
+        toAccountName: input.direction === 'transfer' ? parties.toAccountName : '',
         customerId: parties.customerId,
         customerName: parties.customerName,
         supplierId: parties.supplierId,

@@ -110,12 +110,12 @@ export function MobileCustomerForm({
             </MobileField>
 
             <MobileField label="联系信息" htmlFor="mobileCustomerContact">
-              <Input
+              <Textarea
                 id="mobileCustomerContact"
                 value={contact}
                 onChange={(event) => setContact(event.target.value)}
                 placeholder="电话等，可分行填写"
-                className="h-12 text-mobile-body"
+                className="min-h-12 text-mobile-body"
               />
             </MobileField>
 

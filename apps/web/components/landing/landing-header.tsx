@@ -62,7 +62,7 @@ export function LandingHeader({
               className="size-7"
             />
             <span className="text-landing-brand font-semibold tracking-wide text-foreground">
-              万木客
+              合拍
             </span>
           </Link>
 

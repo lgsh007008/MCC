@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Patch, Post, Put } from '@nestjs/common';
 import {
   ApiBody,
   ApiCreatedResponse,
@@ -14,8 +14,12 @@ import {
   type PackageStatusInput,
   type PackageUpdateInput,
 } from '@mcc/shared';
+import type { PlatformAuthUser } from '../../common/decorators/current-user.decorator.js';
+import { CurrentPlatformUser } from '../../common/decorators/current-user.decorator.js';
 import { PlatformAuditAction } from '../../common/decorators/platform-audit-action.decorator.js';
 import { RequirePlatformScopes } from '../../common/decorators/require-platform-scopes.decorator.js';
+import { withIdempotency } from '../../common/idempotency.js';
+import { RedisService } from '../../common/redis.service.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import {
   PackageCreateBodyDto,
@@ -31,7 +35,10 @@ import { TenantService } from './tenant.service.js';
 @ApiTags('ops-packages')
 @Controller('ops/packages')
 export class PackageController {
-  constructor(private readonly tenantService: TenantService) {}
+  constructor(
+    private readonly tenantService: TenantService,
+    private readonly redis: RedisService,
+  ) {}
 
   @Get()
   @RequirePlatformScopes('platform:tenant:view')
@@ -44,13 +51,17 @@ export class PackageController {
   @Post()
   @RequirePlatformScopes('platform:tenant:manage')
   @PlatformAuditAction({ domain: 'package', action: 'create-package', label: '新建行业包', objectType: 'industry_package' })
-  @ApiOperation({ summary: '新建行业包（包标识须已在代码注册表中声明成员模块）' })
+  @ApiOperation({ summary: '新建行业包（包标识须已在代码注册表中声明成员模块）；重复提交防抖：Idempotency-Key' })
   @ApiBody({ type: PackageCreateBodyDto })
   @ApiCreatedResponse({ type: PackageDto })
   create(
+    @CurrentPlatformUser() user: PlatformAuthUser,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Body(new ZodValidationPipe(packageCreateSchema)) body: PackageCreateInput,
   ): Promise<PackageDto> {
-    return this.tenantService.createPackage(body);
+    return withIdempotency(this.redis, user.userId, 'ops-packages', idempotencyKey, () =>
+      this.tenantService.createPackage(body),
+    );
   }
 
   @Put(':id')

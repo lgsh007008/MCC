@@ -15,6 +15,7 @@ import {
   deriveCrateOuter,
   deriveCrateParts,
   deriveExpakOuter,
+  deriveExpakParts,
   deriveDividerParts,
   deriveDunnageParts,
   deriveFrameParts,
@@ -62,6 +63,7 @@ import {
   historyReducer,
   isProjectEditable,
   parseDraft,
+  productionQuantityOf,
   projectPayload,
   serializeDraft,
   validateUnit,
@@ -107,7 +109,8 @@ const toMaterials = (items: PackagingMaterialDto[] | undefined): PalletMaterialL
     code: item.code,
     name: item.name,
     densityKgM3: item.densityKgM3,
-    pricePerM3: Number(item.pricePerM3),
+    pricePerM3: Number(item.unitPrice),
+    wastePct: item.wastePct,
     fumigation: item.fumigation,
     color: item.color,
   }));
@@ -217,7 +220,9 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
               ? '垫木'
               : unit.unitType === 'STEEL_STRAP'
                 ? '钢带箱'
-                : '木箱';
+                : unit.unitType === 'EXPAK'
+                  ? 'ExPak 箱'
+                  : '木箱';
   const derivedParts = React.useMemo(
     () =>
       unit.unitType === 'DUNNAGE'
@@ -226,13 +231,15 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
           ? deriveDividerParts(dividerParamsOf(unit))
           : unit.unitType === 'FRAME'
             ? deriveFrameParts(frameParamsOf(unit))
-            : unit.unitType !== 'PALLET'
-              ? deriveCrateParts(crateParamsOf(unit))
-              : palletTemplateComponents(
-                  unit.templateCode as PalletTemplateType,
-                  unit.lengthMm,
-                  unit.widthMm,
-                ),
+            : unit.unitType === 'EXPAK'
+              ? deriveExpakParts(expakParamsOf(unit))
+              : unit.unitType !== 'PALLET'
+                ? deriveCrateParts(crateParamsOf(unit))
+                : palletTemplateComponents(
+                    unit.templateCode as PalletTemplateType,
+                    unit.lengthMm,
+                    unit.widthMm,
+                  ),
     [unit],
   );
   const manualDeckRoles = React.useMemo(() => {
@@ -407,7 +414,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
   // 切换单元 / 模板时回到装配态，避免旧爆炸程度套到新结构。
   React.useEffect(() => {
     setExplode(0);
-  }, [unit.key]);
+  }, [unit.key, unit.templateCode]);
 
   React.useEffect(() => {
     setViewBox(fitViewBox());
@@ -879,6 +886,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
         {
           unitName: unit.name,
           unitType: unitTypeLabel,
+          productionQuantity: productionQuantityOf(unit),
           bom,
         },
       ]),

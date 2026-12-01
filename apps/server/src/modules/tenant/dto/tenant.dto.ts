@@ -35,6 +35,12 @@ export class TenantDetailDto {
   @ApiProperty({ type: String }) id!: string;
   @ApiProperty({ type: String }) code!: string;
   @ApiProperty({ type: String }) name!: string;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: '租户子域前缀（R-租户-006）；开通时可选设置，创建后锁定',
+  })
+  subdomain?: string | null;
   @ApiProperty({ type: String }) planId!: string;
   @ApiProperty({ type: String }) planName!: string;
   @ApiProperty({ type: String, enum: ['active', 'suspended'] }) status!: string;
@@ -75,7 +81,7 @@ export class TenantPlanChangeDto {
 }
 
 export class TenantCreateBodyDto {
-  @ApiProperty({ type: String, description: '租户名称', example: '万木客' })
+  @ApiProperty({ type: String, description: '租户名称', example: '合拍' })
   name!: string;
 
   @ApiProperty({ type: String, description: '套餐 id' })

@@ -24,6 +24,7 @@ import { api } from '@/lib/api';
 // 表格行 = 契约审计日志，非手写 DTO
 type AuditRow = ApiSchemas['AuditLogItemDto'];
 type AuditLogList = ApiSchemas['AuditLogListDto'];
+type AuditDomainList = ApiSchemas['AuditDomainListDto'];
 
 interface Filters {
   dateFrom: string;
@@ -96,6 +97,24 @@ export default function AuditLogsPage(): React.ReactElement {
     },
   });
 
+  // 领域筛选选项来自服务端聚合（租户扩展记录 ∪ 审计记录中出现过的领域），不维护固定清单
+  const domainsQuery = useQuery({
+    queryKey: ['audit-domains'],
+    queryFn: async (): Promise<AuditDomainList> => {
+      const { data, response } = await api.GET('/api/v1/audit-logs/domains');
+      if (!response.ok || !data) {
+        throw new Error('领域选项加载失败');
+      }
+      return data;
+    },
+  });
+  const domainOptions = [
+    { value: '', label: '全部' },
+    ...(domainsQuery.data?.items ?? []),
+  ];
+  const domainLabel = (value: string): string =>
+    domainsQuery.data?.items.find((item) => item.value === value)?.label ?? value;
+
   const data = logsQuery.data ?? EMPTY_LIST;
   const rows: AuditRow[] = data.items;
   const total = data.total;
@@ -148,14 +167,7 @@ export default function AuditLogsPage(): React.ReactElement {
           <Select
             value={filters.domain}
             onChange={(value) => setFilters({ ...filters, domain: value })}
-            options={[
-              { value: '', label: '全部' },
-              { value: 'auth', label: '账号与权限' },
-              { value: 'order', label: '订单' },
-              { value: 'customer', label: '客户' },
-              { value: 'finance', label: '财务' },
-              { value: 'audit', label: '审计' },
-            ]}
+            options={domainOptions}
             className="w-32"
           />
         </div>
@@ -228,7 +240,7 @@ export default function AuditLogsPage(): React.ReactElement {
                   <TableCell>{row.actorUsername || '—'}</TableCell>
                   <TableCell>{roleLabel(row.actorRole)}</TableCell>
                   <TableCell>
-                    {row.actionLabel ?? `${row.domain} / ${row.action}`}
+                    {row.actionLabel ?? `${domainLabel(row.domain)} / ${row.action}`}
                   </TableCell>
                   <TableCell>
                     {row.objectCode || row.objectType || '—'}

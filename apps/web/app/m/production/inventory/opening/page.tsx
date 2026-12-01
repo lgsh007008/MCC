@@ -7,6 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ApiSchemas } from '@mcc/shared';
 import { Button } from '@/components/ui/button';
 import { useCan } from '@/components/auth/permission-context';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -85,6 +86,7 @@ function OpeningReadOnly({ opening }: { opening: OpeningDetail }): React.ReactEl
 
 export default function MobileInventoryOpeningPage(): React.ReactElement {
   const canManage = useCan('inventory:manage');
+  const confirm = useConfirm();
   const router = useRouter();
   const queryClient = useQueryClient();
   const openingQuery = useQuery({
@@ -173,6 +175,14 @@ export default function MobileInventoryOpeningPage(): React.ReactElement {
       }));
     if (!rawQuantity && timberItems.length === 0) {
       setError('期初库存不能全为 0');
+      return;
+    }
+    const ok = await confirm({
+      title: '确认保存期初库存',
+      description: '期初库存只能设置一次，保存后不可修改；如需修正只能通过库存盘点调整。',
+      confirmText: '确认保存',
+    });
+    if (!ok) {
       return;
     }
     setSaving(true);

@@ -168,9 +168,11 @@ describe('账号管理与 RBAC（契约/集成）', () => {
     expect(disabled.status).toBe(200);
     expect(disabled.body.status).toBe('inactive');
 
+    // 停用账号与凭证错误统一提示（R-账号与权限-001 防枚举），不暴露账号状态
     const rejected = await login(workerPhone, password);
     expect(rejected.status).toBe(401);
-    expect(rejected.body.code).toBe('ACCOUNT_INACTIVE');
+    expect(rejected.body.code).toBe('INVALID_CREDENTIALS');
+    expect(rejected.body.message).toBe('手机号或密码错误');
   });
 
   it('重置密码：旧密码失效、新密码首次登录需改密；改角色后按新角色授权', async () => {

@@ -100,6 +100,17 @@ describe('菜单可见性', () => {
     ]);
   });
 
+  it('扩展菜单顺序按运营设置的 defaultSort 排列，而非代码登记顺序', () => {
+    const groups = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [
+      extensionOf('customer', '客户档案', 5),
+      extensionOf('order', '销售单', 10),
+    ]);
+    expect(groups.find((group) => group.label === '销售')?.items.map((item) => item.title)).toEqual([
+      '客户档案',
+      '销售单',
+    ]);
+  });
+
   it('工人没有客户权限：无订单扩展时无可见菜单，有扩展时只看到销售单', () => {
     const worker = MIGRATION_ROLE_TEMPLATES.find((role) => role.code === 'WORKER')!;
     expect(visibleNavGroups(worker.scopes)).toEqual([]);

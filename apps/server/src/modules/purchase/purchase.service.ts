@@ -62,7 +62,8 @@ const toDto = (row: PurchaseRow): PurchaseOrderDto => ({
   settleAccountId: row.settleAccountId,
   paidAmount: row.paidAmount === null ? null : money(row.paidAmount),
   note: row.note,
-  createdAt: isoDate(row.createdAt),
+  // 创建时间保留时分：同日多单需要可区分（列表排序仍按 purchase_date + created_at）
+  createdAt: row.createdAt.toISOString(),
 });
 
 const PURCHASE_SELECT = {

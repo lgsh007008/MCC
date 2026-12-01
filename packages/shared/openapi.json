@@ -18,6 +18,28 @@
         ]
       }
     },
+    "/api/v1/audit-logs/domains": {
+      "get": {
+        "operationId": "AuditController_domains",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditDomainListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "审计领域筛选选项：租户扩展记录与审计记录中出现过的领域（动态，不维护固定清单）",
+        "tags": [
+          "audit-logs"
+        ]
+      }
+    },
     "/api/v1/audit-logs": {
       "get": {
         "operationId": "AuditController_list",
@@ -927,7 +949,7 @@
             }
           }
         },
-        "summary": "新建套餐（名称唯一；功能只含可售功能；账号额度）",
+        "summary": "新建套餐（名称唯一；功能只含可售功能；账号额度）；重复提交防抖：Idempotency-Key",
         "tags": [
           "ops-plans"
         ]
@@ -1061,7 +1083,7 @@
             }
           }
         },
-        "summary": "新建行业包（包标识须已在代码注册表中声明成员模块）",
+        "summary": "新建行业包（包标识须已在代码注册表中声明成员模块）；重复提交防抖：Idempotency-Key",
         "tags": [
           "ops-packages"
         ]
@@ -1306,6 +1328,28 @@
         "summary": "子域前缀可用性校验（格式、保留词、唯一性）",
         "tags": [
           "ops-tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/branding": {
+      "get": {
+        "operationId": "TenantSelfBrandingController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantBrandingDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "当前登录租户的品牌（显示名 / logo / 子域）",
+        "tags": [
+          "tenant"
         ]
       }
     },
@@ -4010,6 +4054,28 @@
             }
           },
           {
+            "name": "batchId",
+            "required": false,
+            "in": "query",
+            "description": "生产批次 id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "settlementStatus",
+            "required": false,
+            "in": "query",
+            "description": "结转状态",
+            "schema": {
+              "enum": [
+                "pending",
+                "settled"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "dateTo",
             "required": false,
             "in": "query",
@@ -4220,6 +4286,15 @@
             "description": "页码，默认 1",
             "schema": {
               "type": "number"
+            }
+          },
+          {
+            "name": "batchId",
+            "required": false,
+            "in": "query",
+            "description": "生产批次 id",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -5664,7 +5739,7 @@
   },
   "info": {
     "title": "MCC 业务 API",
-    "description": "万木客统一业务 API（ADR-002：人与 Agent 平级消费同一套接口）",
+    "description": "合拍统一业务 API（ADR-002：人与 Agent 平级消费同一套接口）",
     "version": "v1",
     "contact": {}
   },
@@ -5685,6 +5760,37 @@
       }
     },
     "schemas": {
+      "AuditDomainOptionDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "领域标识"
+          },
+          "label": {
+            "type": "string",
+            "description": "领域显示名（模块名称 / 内核领域名 / 原始标识）"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ]
+      },
+      "AuditDomainListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditDomainOptionDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "AuditLogItemDto": {
         "type": "object",
         "properties": {
@@ -6001,6 +6107,11 @@
           },
           "name": {
             "type": "string"
+          },
+          "subdomain": {
+            "type": "string",
+            "nullable": true,
+            "description": "租户子域前缀（R-租户-006）；开通时可选设置，创建后锁定"
           },
           "planId": {
             "type": "string"
@@ -6344,7 +6455,7 @@
           "name": {
             "type": "string",
             "description": "租户名称",
-            "example": "万木客"
+            "example": "合拍"
           },
           "planId": {
             "type": "string",
@@ -6991,6 +7102,11 @@
           "tenantActive": {
             "type": "boolean",
             "description": "命中子域时，对应租户是否启用"
+          },
+          "mainSiteUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "主站地址（基域或 TENANT_PUBLIC_BASE_URL 拼出）；未配置时为空"
           }
         },
         "required": [
@@ -7117,7 +7233,7 @@
           "companyName": {
             "type": "string",
             "description": "企业名称",
-            "example": "万木客"
+            "example": "合拍"
           },
           "username": {
             "type": "string",
@@ -8596,9 +8712,10 @@
               "other_revenue",
               "purchase_expense",
               "labor_cost",
-              "operating_expense"
+              "operating_expense",
+              "net_amount"
             ],
-            "description": "经营收支项（固定五项输出）"
+            "description": "经营收支项（固定六项输出，含净额）"
           },
           "amount": {
             "type": "string",
@@ -8638,7 +8755,7 @@
             "description": "计入经营收支的流水条数"
           },
           "categories": {
-            "description": "分类小计（五项固定输出）",
+            "description": "分类小计（六项固定输出，含净额）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FinanceCategorySubtotalDto"
@@ -10732,6 +10849,14 @@
             "type": "string",
             "nullable": true,
             "description": "现结收款账户 id"
+          },
+          "materialCostStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "final"
+            ],
+            "description": "材料成本状态（待补 / 已锁定）；不依赖 profit:view，销售可直接用于保存前提示"
           }
         },
         "required": [
@@ -10746,7 +10871,8 @@
           "totalAmount",
           "note",
           "settlementMode",
-          "receivedAmount"
+          "receivedAmount",
+          "materialCostStatus"
         ]
       },
       "SaleOrderListDto": {
@@ -11056,6 +11182,14 @@
             "nullable": true,
             "description": "现结收款账户 id"
           },
+          "materialCostStatus": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "final"
+            ],
+            "description": "材料成本状态（待补 / 已锁定）；不依赖 profit:view，销售可直接用于保存前提示"
+          },
           "customerCode": {
             "type": "string",
             "nullable": true,
@@ -11086,6 +11220,7 @@
           "note",
           "settlementMode",
           "receivedAmount",
+          "materialCostStatus",
           "customerDeleted",
           "items"
         ]
@@ -12107,7 +12242,7 @@
               "domestic"
             ],
             "description": "使用范围",
-            "default": "domestic"
+            "default": "export"
           },
           "note": {
             "type": "string",
@@ -12227,9 +12362,23 @@
             "type": "number",
             "description": "密度（kg/m³）"
           },
-          "pricePerM3": {
+          "pricingUnit": {
             "type": "string",
-            "description": "采购单价（元/m³）"
+            "enum": [
+              "m3",
+              "m2",
+              "m",
+              "piece"
+            ],
+            "description": "计价单位；本期固定 m3（m² / 件计价待价格数据）"
+          },
+          "unitPrice": {
+            "type": "string",
+            "description": "单价（按计价单位）"
+          },
+          "wastePct": {
+            "type": "number",
+            "description": "默认损耗率（0–1）"
           },
           "fumigation": {
             "type": "boolean",
@@ -12251,7 +12400,9 @@
           "code",
           "name",
           "densityKgM3",
-          "pricePerM3",
+          "pricingUnit",
+          "unitPrice",
+          "wastePct",
           "fumigation",
           "color",
           "applicableUnitTypes"

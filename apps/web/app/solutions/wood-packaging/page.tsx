@@ -12,11 +12,11 @@ import { StickyCta } from '@/components/landing/sticky-cta';
 // 木包装行业方案页（product/落地页.md R-落地页-001 / design/落地页.md）：
 // 单页、无需登录；承载全链路叙事、在线试算与 3D 演示，从平台首页导航进入。
 export const metadata: Metadata = {
-  title: '万木客｜木包装行业方案',
+  title: '合拍｜木包装行业方案',
   description:
     '上线期免费：木箱、托盘的方案、图纸与料单在线生成，从包装设计贯通订单、生产与出货。',
   openGraph: {
-    title: '万木客｜木包装行业方案',
+    title: '合拍｜木包装行业方案',
     description:
       '上线期免费：木箱、托盘的方案、图纸与料单在线生成，从包装设计贯通订单、生产与出货。',
     type: 'website',

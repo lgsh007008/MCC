@@ -7,6 +7,7 @@ import {
   normalizeScopes,
   roleCreateSchema,
   roleUpdateSchema,
+  SCOPE_DOMAIN_MODULE,
   type ApiSchemas,
   type Scope,
   type ScopeDomain,
@@ -55,19 +56,8 @@ const EMPTY_DRAFT: RoleDraft = {
   scopes: [],
 };
 
-// 权限目录领域 → 业务模块（ADR-017：未启用扩展的模块在编辑器标注「未开通」，角色仍可先配置）
-const DOMAIN_MODULES: Record<string, string> = {
-  order: 'order',
-  customer: 'customer',
-  purchase: 'purchase',
-  supplier: 'supplier',
-  production: 'production',
-  inventory: 'production',
-  finance: 'finance',
-  packaging: 'packaging',
-  profit: 'order',
-};
-
+// 权限目录领域 → 业务模块的映射由共享层唯一维护（ADR-017）：
+// 未启用扩展的模块在编辑器标注「未开通」，角色仍可先配置。
 const roleTypeLabel = (role: RoleRow): string => {
   if (role.isSystem) {
     return '系统';
@@ -123,8 +113,8 @@ function ScopeMatrix({
   return (
     <div className="grid gap-3 xl:grid-cols-2">
       {domains.map((domain) => {
-        const moduleKey = DOMAIN_MODULES[domain.domain];
-        const notOpened = moduleKey !== undefined && modules !== null && !modules.includes(moduleKey);
+        const moduleKey = SCOPE_DOMAIN_MODULE[domain.domain];
+        const notOpened = moduleKey != null && modules !== null && !modules.includes(moduleKey);
         return (
           <div key={domain.domain} className="rounded-lg border border-border p-3">
             <div className="mb-2 flex items-center gap-2 text-sm font-medium">

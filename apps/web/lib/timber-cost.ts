@@ -16,9 +16,10 @@ export async function hasNoValidTimberCost(): Promise<boolean> {
   }
 }
 
+// 保存前提示走订单详情（不要求 profit:view）：销售角色也能看到「成本待补」二次确认。
 export async function isMaterialCostPending(orderId: string): Promise<boolean> {
   try {
-    const { data, response } = await api.GET('/api/v1/sale-orders/{id}/profit', {
+    const { data, response } = await api.GET('/api/v1/sale-orders/{id}', {
       params: { path: { id: orderId } },
     });
     return response.ok && data?.materialCostStatus === 'pending';

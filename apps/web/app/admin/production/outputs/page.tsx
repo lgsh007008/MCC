@@ -21,7 +21,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { api } from '@/lib/api';
-import { formatAmount, formatQuantity } from '@/lib/format';
+import { formatAmount, formatVolume } from '@/lib/format';
 import { OutputCostHelpDialog } from '@/components/production/output-cost-help-dialog';
 
 // 方木产出列表（product/生产与库存.md R-生产-005；页面模式规范见 product/平台布局.md）。
@@ -301,7 +301,7 @@ export default function ProductionOutputsPage(): React.ReactElement {
                   </TableCell>
                   <TableCell>{row.outputDate}</TableCell>
                   <TableCell className="text-right tabular-nums">{row.lineCount}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatQuantity(row.totalVolume)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatVolume(row.totalVolume)}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatAmount(row.settledAmount)}</TableCell>
                   <TableCell className="max-w-48 truncate" title={row.note}>{row.note}</TableCell>
                   <TableCell>{row.createdAt.slice(0, 19).replace('T', ' ')}</TableCell>
@@ -329,7 +329,7 @@ export default function ProductionOutputsPage(): React.ReactElement {
           <TableFooter className="sticky bottom-0 [&_td]:bg-muted">
             <TableRow>
               <TableCell colSpan={canManage ? 5 : 4} className="text-right font-medium">合计</TableCell>
-              <TableCell className="text-right tabular-nums">{formatQuantity(data.summary.totalVolume)}</TableCell>
+              <TableCell className="text-right tabular-nums">{formatVolume(data.summary.totalVolume)}</TableCell>
               <TableCell colSpan={4} />
             </TableRow>
           </TableFooter>

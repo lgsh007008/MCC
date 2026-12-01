@@ -14,6 +14,7 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
 import { apiErrorMessage } from '@/lib/api-error';
+import { settlementAmountValue } from '@/lib/settlement';
 import { randomUuid } from '@/lib/uuid';
 
 // 采购单表单（product/purchase.md R-采购-001）：新建与编辑共用。
@@ -86,6 +87,7 @@ export function PurchaseForm({
   );
   const [settleAccountId, setSettleAccountId] = useState(initial?.settleAccountId ?? '');
   const [paidAmount, setPaidAmount] = useState(initial?.paidAmount ?? '');
+  const [paidTouched, setPaidTouched] = useState(false);
   const [note, setNote] = useState(initial?.note ?? '');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -141,10 +143,19 @@ export function PurchaseForm({
     return calcPurchaseTotal(subtotal, otherAmount);
   }, [subtotal, otherAmount]);
 
+  const settled = settlementMode === 'settled';
+  // 编辑态未改过实付时沿用已保存金额，新建态默认等于合计
+  const effectivePaid = settlementAmountValue({
+    mode: settlementMode,
+    total,
+    initialAmount: initial?.paidAmount,
+    touched: paidTouched,
+    inputAmount: paidAmount,
+  });
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError(null);
-    const settled = settlementMode === 'settled';
     const payload = {
       supplierId,
       purchaseDate,
@@ -154,7 +165,7 @@ export function PurchaseForm({
       otherAmount,
       settlementMode,
       settleAccountId: settled ? settleAccountId || null : null,
-      paidAmount: settled ? paidAmount || total : null,
+      paidAmount: settled ? effectivePaid : null,
       note,
     };
     const parsed = purchaseInputSchema.safeParse(payload);
@@ -255,8 +266,11 @@ export function PurchaseForm({
                   <Field label="实付金额" htmlFor="paidAmount">
                     <Input
                       id="paidAmount"
-                      value={paidAmount}
-                      onChange={(e) => setPaidAmount(e.target.value)}
+                      value={effectivePaid}
+                      onChange={(e) => {
+                        setPaidTouched(true);
+                        setPaidAmount(e.target.value);
+                      }}
                       inputMode="decimal"
                       placeholder={total}
                       className="h-8 w-40"

@@ -9,6 +9,9 @@ export function apiErrorMessage(error: unknown, status: number): string {
         return item.message.trim();
       }
     }
+    if (typeof error.detail === 'string' && error.detail.trim()) {
+      return error.detail.trim();
+    }
     if (typeof error.message === 'string' && error.message.trim()) {
       return error.message.trim();
     }

@@ -132,7 +132,8 @@ export function calcPalletBom(
     const quantity = Math.max(1, Math.round(component.quantity));
     const materialKind = materialKindOf(material);
     const netVolumeM3 = (component.lengthMm * component.widthMm * component.heightMm * quantity) / 1e9;
-    const grossVolumeM3 = netVolumeM3 * (1 + Math.max(0, component.wastePct));
+    const wastePct = Math.max(0, component.wastePct ?? material.wastePct ?? 0);
+    const grossVolumeM3 = netVolumeM3 * (1 + wastePct);
     const pricePerM3 = component.priceOverride > 0 ? component.priceOverride : material.pricePerM3;
     const source = describePartSource(sources?.[componentIndex]);
     return {

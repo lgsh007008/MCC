@@ -61,6 +61,9 @@ describe('客户接口（契约/集成）', () => {
   afterAll(async () => {
     await db.saleOrder.deleteMany({ where: { customerName: { startsWith: 'it-customer-' } } });
     await db.customer.deleteMany({ where: { name: { startsWith: 'it-customer-' } } });
+    // 旧版边界用例曾用 it-customer-boundary- 前缀，会导致列表筛选用例误命中，一并清理
+    await db.customer.deleteMany({ where: { name: { startsWith: 'it-boundary-' } } });
+    await db.customer.deleteMany({ where: { name: { startsWith: 'it-customer-boundary-' } } });
     await db.user.deleteMany({ where: { username: { startsWith: 'it-customer-user-' } } });
     await db.eventLog.deleteMany({ where: { actorUsername: username } });
     await app.close();
@@ -81,6 +84,23 @@ describe('客户接口（契约/集成）', () => {
     expect(res.body.status).toBe('active');
     expect(res.body.name).toBe(customerName);
     customerId = res.body.id as string;
+  });
+
+  it('编号跨 5 位边界：已有 CT-99999 时仍能生成更大编号', async () => {
+    const boundaryName = `it-boundary-${Date.now()}`;
+    const existing = await db.customer.findFirst({ where: { code: 'CT-99999' } });
+    if (!existing) {
+      await db.customer.create({
+        data: { tenantId: TEST_TENANT_ID, code: 'CT-99999', name: boundaryName },
+      });
+    }
+    const res = await auth(http().post(`/${API_PREFIX}/customers`)).send({
+      ...body(),
+      name: boundaryName,
+    });
+    expect(res.status).toBe(201);
+    expect(String(res.body.code)).toMatch(/^CT-\d{6,}$/);
+    expect(Number(String(res.body.code).slice(3))).toBeGreaterThan(99999);
   });
 
   it('新建幂等：同 Idempotency-Key 不再重复建档（技术方案 §6.3）', async () => {

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Patch, Post, Put } from '@nestjs/common';
 import {
   ApiBody,
   ApiCreatedResponse,
@@ -14,8 +14,12 @@ import {
   type PlanStatusInput,
   type PlanUpdateInput,
 } from '@mcc/shared';
+import type { PlatformAuthUser } from '../../common/decorators/current-user.decorator.js';
+import { CurrentPlatformUser } from '../../common/decorators/current-user.decorator.js';
 import { PlatformAuditAction } from '../../common/decorators/platform-audit-action.decorator.js';
 import { RequirePlatformScopes } from '../../common/decorators/require-platform-scopes.decorator.js';
+import { withIdempotency } from '../../common/idempotency.js';
+import { RedisService } from '../../common/redis.service.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { PlanCreateBodyDto, PlanDto, PlanListDto, PlanStatusBodyDto } from './dto/plan.dto.js';
 import { TenantService } from './tenant.service.js';
@@ -24,7 +28,10 @@ import { TenantService } from './tenant.service.js';
 @ApiTags('ops-plans')
 @Controller('ops/plans')
 export class PlanController {
-  constructor(private readonly tenantService: TenantService) {}
+  constructor(
+    private readonly tenantService: TenantService,
+    private readonly redis: RedisService,
+  ) {}
 
   @Get()
   @RequirePlatformScopes('platform:tenant:view')
@@ -37,13 +44,17 @@ export class PlanController {
   @Post()
   @RequirePlatformScopes('platform:tenant:manage')
   @PlatformAuditAction({ domain: 'plan', action: 'create-plan', label: '新建套餐', objectType: 'plan' })
-  @ApiOperation({ summary: '新建套餐（名称唯一；功能只含可售功能；账号额度）' })
+  @ApiOperation({ summary: '新建套餐（名称唯一；功能只含可售功能；账号额度）；重复提交防抖：Idempotency-Key' })
   @ApiBody({ type: PlanCreateBodyDto })
   @ApiCreatedResponse({ type: PlanDto })
   create(
+    @CurrentPlatformUser() user: PlatformAuthUser,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Body(new ZodValidationPipe(planCreateSchema)) body: PlanCreateInput,
   ): Promise<PlanDto> {
-    return this.tenantService.createPlan(body);
+    return withIdempotency(this.redis, user.userId, 'ops-plans', idempotencyKey, () =>
+      this.tenantService.createPlan(body),
+    );
   }
 
   @Put(':id')

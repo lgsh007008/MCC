@@ -95,6 +95,7 @@ interface ListRow {
   settlementMode: 'CREDIT' | 'SETTLED';
   receivedAmount: Prisma.Decimal;
   settleAccountId: string | null;
+  materialCostStatus: 'PENDING' | 'FINAL';
 }
 
 interface DetailOrder extends ListRow {
@@ -155,6 +156,7 @@ export class OrderService {
       settlementMode: row.settlementMode === 'SETTLED' ? 'settled' : 'credit',
       receivedAmount: money(row.receivedAmount.toString()),
       settleAccountId: row.settleAccountId,
+      materialCostStatus: row.materialCostStatus === 'FINAL' ? 'final' : 'pending',
     };
   }
 
@@ -225,6 +227,7 @@ export class OrderService {
           settlementMode: true,
           receivedAmount: true,
           settleAccountId: true,
+          materialCostStatus: true,
         },
       }),
       // 合计行：对筛选全量 aggregate（排除分页），由接口返回而非前端本地加（页面模式规范）

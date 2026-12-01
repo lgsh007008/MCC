@@ -126,6 +126,13 @@ export class PublicTenantHostDto {
 
   @ApiProperty({ type: Boolean, description: '命中子域时，对应租户是否启用' })
   tenantActive!: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: '主站地址（基域或 TENANT_PUBLIC_BASE_URL 拼出）；未配置时为空',
+  })
+  mainSiteUrl?: string | null;
 }
 
 export class PublicTenantBrandingDto {

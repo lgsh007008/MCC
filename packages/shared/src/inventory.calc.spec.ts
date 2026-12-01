@@ -553,8 +553,9 @@ describe('材料成本快照与毛利', () => {
     expect(calcMaterialMargin('-100.00', '1800.00')).toBe('-5.56');
   });
 
-  it('库存总值 = 原木金额 + 方木金额', () => {
+  it('库存总值 = max(0, 原木金额 + 方木金额)', () => {
     expect(calcInventoryTotalAmount('2500.00', '1500.00')).toBe('4000.00');
     expect(calcInventoryTotalAmount('-500.00', '1500.00')).toBe('1000.00');
+    expect(calcInventoryTotalAmount('-2000.00', '500.00')).toBe('0.00');
   });
 });

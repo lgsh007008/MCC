@@ -24,6 +24,7 @@ describe('资金收付（契约/集成）', () => {
   const date = '2030-02-05';
   let customerId: string;
   let corporateId: string;
+  let corporateName: string;
   let personalId: string;
   let receiptId: string;
 
@@ -78,8 +79,9 @@ describe('资金收付（契约/集成）', () => {
   const auth = (req: request.Test): request.Test => req.set('Authorization', `Bearer ${accessToken}`);
 
   it('新建资金账户：编号 AC-#####，余额等于期初', async () => {
+    corporateName = `it-cash-corporate-${Date.now()}`;
     const corporate = await auth(http().post(`/${API_PREFIX}/finance/accounts`)).send({
-      name: `it-cash-corporate-${Date.now()}`,
+      name: corporateName,
       kind: 'corporate',
       channel: 'bank',
       openingBalance: '1000.00',
@@ -185,6 +187,33 @@ describe('资金收付（契约/集成）', () => {
       receipts: '200.00',
       payments: '50.00',
       net: '150.00',
+    });
+  });
+
+  it('账户改名：历史流水保留登记时的账户名快照', async () => {
+    const before = await auth(http().get(`/${API_PREFIX}/finance/cash-entries/${receiptId}`));
+    expect(before.body.accountName).toBe(corporateName);
+
+    const renamedName = `${corporateName}-改名`;
+    const renamed = await auth(http().put(`/${API_PREFIX}/finance/accounts/${corporateId}`)).send({
+      name: renamedName,
+      kind: 'corporate',
+      channel: 'bank',
+      openingBalance: '1000.00',
+      active: true,
+    });
+    expect(renamed.status).toBe(200);
+
+    const after = await auth(http().get(`/${API_PREFIX}/finance/cash-entries/${receiptId}`));
+    expect(after.body.accountName).toBe(corporateName);
+
+    // 还原名称，避免影响后续用例
+    await auth(http().put(`/${API_PREFIX}/finance/accounts/${corporateId}`)).send({
+      name: corporateName,
+      kind: 'corporate',
+      channel: 'bank',
+      openingBalance: '1000.00',
+      active: true,
     });
   });
 

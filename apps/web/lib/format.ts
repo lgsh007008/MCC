@@ -1,5 +1,5 @@
 // 展示精度（product/生产与库存.md R-生产-002）：
-// 金额展示 2 位；其余数字（吨数 / 方数 / 平均成本）展示 3 位。
+// 金额 2 位；方量 4 位；吨数与平均成本 3 位。
 // 服务端返回十进制字符串，这里用 BigInt 放大整数做四舍五入，避免浮点误差。
 
 function formatDecimal(value: string | null | undefined, scale: number): string {
@@ -36,7 +36,27 @@ export function formatAmount(value: string | null | undefined): string {
   return formatDecimal(value, 2);
 }
 
-/** 数量 / 单价（吨数、方数、平均成本）：3 位小数 */
+/** 吨数与平均成本：3 位小数 */
 export function formatQuantity(value: string | null | undefined): string {
   return formatDecimal(value, 3);
+}
+
+/** 方量 / 方数（m³）：4 位小数 */
+export function formatVolume(value: string | null | undefined): string {
+  return formatDecimal(value, 4);
+}
+
+/** 日期时间（本地时区）：YYYY-MM-DD HH:mm，用于创建时间等同日需区分的场景 */
+export function formatDateTime(value: string | null | undefined): string {
+  if (!value) {
+    return '—';
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  const pad = (input: number): string => String(input).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
+    date.getHours(),
+  )}:${pad(date.getMinutes())}`;
 }

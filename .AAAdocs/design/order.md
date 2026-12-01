@@ -70,8 +70,8 @@ modules/order/
 
 | 接口 | 路径 | 用途 |
 | --- | --- | --- |
-| list | `GET /api/v1/sale-orders` | 列表（筛选：销售日期区间、客户 id、客户名称快照模糊 `customerName`；排序：saleDate / totalVolume / totalAmount，asc / desc，默认日期倒序；分页；响应含 `summary` 汇总——对筛选全量、排除分页） |
-| detail | `GET /api/v1/sale-orders/:id` | 详情（含明细）；客户编号经 customer 公开接口读取（含已删档案），并返回 `customerDeleted` 供界面标注「已删除」 |
+| list | `GET /api/v1/sale-orders` | 列表（筛选：销售日期区间、客户 id、客户名称快照模糊 `customerName`；排序：saleDate / totalVolume / totalAmount，asc / desc，默认日期倒序；分页；响应含 `summary` 汇总——对筛选全量、排除分页；每行含 `materialCostStatus` = `pending` / `final`） |
+| detail | `GET /api/v1/sale-orders/:id` | 详情（含明细）；客户编号经 customer 公开接口读取（含已删档案），并返回 `customerDeleted` 供界面标注「已删除」；含 `materialCostStatus`，供保存前「成本待补」提示读取（不要求 `profit:view`） |
 | create | `POST /api/v1/sale-orders` | 新建（幂等见 §6.3 Idempotency-Key；保存前经 customer 公开接口校验客户存在且启用，并按客户当前名称写入 `customer_name` 快照；可带 `settlementMode` / `settleAccountId` / `receivedAmount`，现结时同事务生成收款流水） |
 | update | `PUT /api/v1/sale-orders/:id` | 更新（整单提交：明细重算落账；客户未变更时不校验启用态，允许历史单保存；变更客户时重取名称快照；结算字段同步收款流水） |
 | remove | `DELETE /api/v1/sale-orders/:id` | 删除（软删除，编号不回收） |
@@ -89,13 +89,13 @@ modules/order/
 
 - **多端变更清单**：修改销售单的字段、校验、计算或交互时，按序核对——`packages/shared`（schema / 计算纯函数）→ `apps/server`（DTO / service）→ 重建契约（`gen:openapi` / `gen:client`）→ PC 表单 / 列表 / 详情（`components/order/sale-order-form.tsx`、`app/admin/sale-orders/**`）→ 移动端表单 / 列表 / 详情（`components/mobile/sale-order-form.tsx`、`app/m/sale-orders/**`）→ PC 与移动 E2E；移动端不展示编号等差异按 `product/order.md` 移动页口径处理，不可直接照搬 PC。
 - **PC 页面骨架**：新建 / 编辑 / 详情统一用 `components/admin/page-frame.tsx`——标题区与底部操作区固定、中间内容区滚动；表单的 `<form>` 包裹 `PageFrame`，保存按钮 `type="submit"` 放操作区；详情标题含单号 + 客户括注，编辑 / 打印 / 返回列表放操作区；详情明细表 `containerClassName="max-h-[420px] overflow-y-auto"` + 表头 sticky。
-- 列表页（`/admin/sale-orders`）：筛选 / 多选 / 排序 / 分页按列表页模式（组件拼装见 `design/平台布局.md` §1.5）；客户筛选项为下拉（数据源 customer 列表接口，含停用客户，按 `customerId` 下发），列显示 `customerName` 快照；排序参数随请求下发（sortBy / sortOrder），批量删除调 batch-delete；菜单入口随租户扩展动态挂载（`design/平台布局.md` §1.3、`product/平台布局.md` R-平台布局-003），不在静态菜单重复登记
-- 表单页：客户为下拉选择（数据源 customer 列表接口，只列启用客户；编辑历史单且其客户已停用或已删除时，用单据自带的 `customerId + customerName` 快照补一个选项并保持选中，不再请求客户档案，否则单据无法保存）；新增结算区 = 结算方式（赊销 / 现结，默认赊销）+ 现结时的收款账户（只列启用账户）与实收金额（默认合计、可改，显示差额）；明细行动态增删（行操作 = 复制 / 删除，图标按钮）；复制为深拷贝当前行（去行 id，追加末尾，达 200 行禁用，新增行滚动到可见）；尺寸列顺序为长度、宽度、高度，均用文本输入 + `inputMode="numeric"`（整数毫米、不显示步进器），根数同样文本输入，计价方式下拉（按方量 / 按根数，最小宽度 `w-24`），单价标签随计价方式切换为「元/m³」或「元/根」；小计金额两种方式下均只读；输入时实时调用 `packages/shared` 计算纯函数显示方量 / 小计 / 合计（与服务端落账同源）；面包屑标识经 `usePageCrumb` 注入壳（新建 =「新建」；编辑 =「单号 / 编辑」，单号链接回详情）
-- 保存前成本提示：`apps/web/lib/timber-cost.ts` 的 `hasNoValidTimberCost()`（库存汇总未设期初或方木单位成本为 0）与 `isMaterialCostPending(orderId)`（材料毛利状态待补）；新建单直接检查，编辑单仅在待补时检查；命中后 `useConfirm` 二次确认（标题「当前无有效方木成本」、确认按钮「仍然保存」），取消中止保存；PC 与移动表单共用，不改后端接口
+- 列表页（`/admin/sale-orders`）：筛选 / 多选 / 排序 / 分页按列表页模式（组件拼装见 `design/平台布局.md` §1.5）；客户筛选项为下拉（数据源 customer 列表接口，含停用客户，按 `customerId` 下发；按 `pageSize=100` 循环取全量后再拼选项，避免客户超过 100 个时下拉不全），列显示 `customerName` 快照；排序参数随请求下发（sortBy / sortOrder），批量删除调 batch-delete；菜单入口随租户扩展动态挂载（`design/平台布局.md` §1.3、`product/平台布局.md` R-平台布局-003），不在静态菜单重复登记
+- 表单页：客户为下拉选择（数据源 customer 列表接口，只列启用客户；同样循环分页取全量，不只取第一页 100 条；编辑历史单且其客户已停用或已删除时，用单据自带的 `customerId + customerName` 快照补一个选项并保持选中，不再请求客户档案，否则单据无法保存）；新增结算区 = 结算方式（赊销 / 现结，默认赊销）+ 现结时的收款账户（只列启用账户）与实收金额（新建默认合计、编辑沿用已保存值；可改，显示差额）；明细行动态增删（行操作 = 复制 / 删除，图标按钮）；复制为深拷贝当前行（去行 id，追加末尾，达 200 行禁用，新增行滚动到可见）；尺寸列顺序为长度、宽度、高度，均用文本输入 + `inputMode="numeric"`（整数毫米、不显示步进器），根数同样文本输入，计价方式下拉（按方量 / 按根数，最小宽度 `w-24`），单价标签随计价方式切换为「元/m³」或「元/根」；小计金额两种方式下均只读；输入时实时调用 `packages/shared` 计算纯函数显示方量 / 小计 / 合计（与服务端落账同源）；面包屑标识经 `usePageCrumb` 注入壳（新建 =「新建」；编辑 =「单号 / 编辑」，单号链接回详情）
+- 保存前成本提示：`apps/web/lib/timber-cost.ts` 的 `hasNoValidTimberCost()`（库存汇总未设期初或方木单位成本为 0）与 `isMaterialCostPending(orderId)`（读 `GET /api/v1/sale-orders/{id}` 的 `materialCostStatus === 'pending'`，**不依赖 `profit:view` 与材料毛利接口**，销售角色也能收到提示）；新建单直接检查，编辑单仅在待补时检查；命中后 `useConfirm` 二次确认（标题「当前无有效方木成本」、确认按钮「仍然保存」），取消中止保存；PC 与移动表单共用，不改后端接口
 - 保存：整单提交（主表 + 明细，明细不含 `productType`），服务端固定写入方木、重算校验后落账并回传；服务端经 customer 公开接口校验客户启用态，客户未变更的更新不校验
 - 详情页：只读展示 + 编辑入口；信息条展示客户编号与名称快照、结算方式（现结附实收金额与收款账户）、产品类型（方木）；客户档案已删除时编号后缀标注「已删除」；明细单价按行标注「元/m³」或「元/根」，不单列计价方式；面包屑标识经 `usePageCrumb` 注入壳（单号）
 - **材料毛利卡**：详情页在 `profit:view` 时请求 `GET /api/v1/sale-orders/:id/profit`；展示确认收入、材料成本（下单快照）、材料毛利、毛利率与「下单时成本快照，未含人工与费用」说明；状态 `PENDING` 时毛利与毛利率显示「—」，标「成本待补」并在徽标旁提示「补录产出后，编辑保存本单即可补上成本」；不提供重算按钮与独立接口，补录只发生在编辑保存销售单时（`OrderService.update` 对 `PENDING` 调 `ProductionService.calcSaleMaterialCost` 并写快照与层明细）；成本来源默认收起，点「展开成本来源」在卡内显示前 3 层，「查看全部（N 层）」打开 `MaterialProfitHelpDialog` 的「本次成本来源」分组；移动详情同口径；打印不展示
-- 移动页（移动 Web `/m`，ADR-011）：路由 `/m`（入口卡片）、`/m/sale-orders`（搜索 + 卡片列表 + 加载更多；搜索按 `customerName` 模糊，回车即查、查询后回第 1 页并清空已加载数据；卡片层级 = 销售日期大号 + 客户名称在上、合计方量 + 合计金额在下；统一使用 `components/mobile/list.tsx` 的搜索框 / 卡片 / 加载更多 / 空态）、`/m/sale-orders/new`、`/m/sale-orders/[id]`（详情）、`/m/sale-orders/[id]/edit`；**移动端支持现结**：结算方式用整行分段按钮（赊销 / 现结，`h-12`、选中实心），现结展开收款账户下拉（取 `/finance/accounts` 启用项，控件 `h-12`；仅一个启用账户时自动选中）与实收金额输入（`inputMode="decimal"`，默认合计，`receivedTouched` 后才采用手填值，与 PC 同逻辑），差额经 `calcSettlementDifference` 计算后转白话文案（正数为「抹零 N 元」、负数为「预收 N 元」）；切回赊销清空账户与实收；提交时按结算方式裁剪 body（非现结时 `settleAccountId` / `receivedAmount` 传 null）；移动详情展示结算方式，现结时附收款账户、实收金额与差额；**移动端不展示销售单编号、客户编号与明细编码**（PC 与打印单据保留，接口字段不删）；详情页在明细下方提供「删除销售单」（`order:manage` 才渲染，`useConfirm` 二次确认，`DELETE /api/v1/sale-orders/{id}` 成功后 `router.replace('/m/sale-orders')`）；壳用 `components/mobile/mobile-shell.tsx`（`data-mode="mobile"`，无侧边栏 / 标签页 / 面包屑），页面自带底部固定操作条；表单组件 `components/mobile/sale-order-form.tsx` 为新建 / 编辑共用，状态与校验沿用 PC 表单口径（`saleOrderUpdateSchema`、`calcVolumeM3` / `calcLineAmount` / `calcOrderTotals` 同源），明细逐行卡片、行内两列栅格、数字字段 `inputMode="numeric"`；保存成功跳 `/m/sale-orders/{id}`；不新增后端接口
+- 移动页（移动 Web `/m`，ADR-011）：路由 `/m`（入口卡片）、`/m/sale-orders`（搜索 + 卡片列表 + 加载更多；搜索按 `customerName` 模糊，回车即查、查询后回第 1 页并清空已加载数据；卡片层级 = 销售日期大号 + 客户名称在上、合计方量 + 合计金额在下；统一使用 `components/mobile/list.tsx` 的搜索框 / 卡片 / 加载更多 / 空态）、`/m/sale-orders/new`、`/m/sale-orders/[id]`（详情）、`/m/sale-orders/[id]/edit`；**移动端支持现结**：结算方式用整行分段按钮（赊销 / 现结，`h-12`、选中实心），现结展开收款账户下拉（取 `/finance/accounts` 启用项，控件 `h-12`；仅一个启用账户时自动选中）与实收金额输入（`inputMode="decimal"`，新建默认合计、编辑沿用已保存值，改过后才采用手填值，与 PC 同逻辑），差额经 `calcSettlementDifference` 计算后转白话文案（正数为「抹零 N 元」、负数为「预收 N 元」）；切回赊销清空账户与实收；提交时按结算方式裁剪 body（非现结时 `settleAccountId` / `receivedAmount` 传 null）；移动详情展示结算方式，现结时附收款账户、实收金额与差额；**移动端不展示销售单编号、客户编号与明细编码**（PC 与打印单据保留，接口字段不删）；详情页在明细下方提供「删除销售单」（`order:manage` 才渲染，`useConfirm` 二次确认，`DELETE /api/v1/sale-orders/{id}` 成功后 `router.replace('/m/sale-orders')`）；壳用 `components/mobile/mobile-shell.tsx`（`data-mode="mobile"`，无侧边栏 / 标签页 / 面包屑），页面自带底部固定操作条；表单组件 `components/mobile/sale-order-form.tsx` 为新建 / 编辑共用（客户下拉与 PC 一致，循环分页取全量启用客户），状态与校验沿用 PC 表单口径（`saleOrderUpdateSchema`、`calcVolumeM3` / `calcLineAmount` / `calcOrderTotals` 同源），明细逐行卡片、行内两列栅格、数字字段 `inputMode="numeric"`；保存成功跳 `/m/sale-orders/{id}`；不新增后端接口
 
 ## 8. 打印实现（web）
 
@@ -208,6 +208,15 @@ modules/order/
 | 位置 | 类型 | 原本 | 现在 | 原因 |
 | --- | --- | --- | --- | --- |
 | 头部需求清单 | 修改 | 只列 R-订单-001 | 补 R-订单-002 / R-订单-003 | 正文已覆盖打印与材料毛利，头部漏列 |
+
+### v20261201
+
+| 位置 | 类型 | 原本 | 现在 | 原因 |
+| --- | --- | --- | --- | --- |
+| 7 前端实现节 · 表单页 / 移动页 | 修改 | 实收金额默认合计，未改过即取合计 | 新建默认合计；编辑沿用已保存实收，未改过不再取合计；PC 与移动共用同一结算金额初值纯函数 | 修复编辑保存覆盖已保存实收的缺陷，并统一两端取值逻辑 |
+| 5 接口清单 · list / detail | 修改 | 列表与详情不返回成本状态，前端只能调材料毛利接口（要求 `profit:view`）判断是否待补 | 列表与详情 DTO 增加 `materialCostStatus`（`pending` / `final`）；详情供保存前提示读取 | 销售角色没有 `profit:view`，原实现永远查不到待补状态，保存提示形同虚设 |
+| 7 前端实现节 · 保存前成本提示 | 修改 | `isMaterialCostPending` 依赖材料毛利接口 | 改为读 `GET /api/v1/sale-orders/{id}` 的 `materialCostStatus`，不要求 `profit:view` | 与上一行同因：成本待补提示面向所有可开单角色 |
+| 7 前端实现节 · 列表 / 表单客户下拉 | 修改 | 客户下拉只请求一页（`pageSize=100`） | 按 `pageSize=100` 循环分页取全量后再渲染选项 | 客户超过 100 个时下拉与筛选缺项，历史客户无法选 |
 
 ---
 

@@ -9,7 +9,7 @@ import { PageFrame } from '@/components/admin/page-frame';
 import { usePageCrumb } from '@/components/admin/page-breadcrumb';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { api } from '@/lib/api';
-import { formatAmount, formatQuantity } from '@/lib/format';
+import { formatAmount, formatQuantity, formatVolume } from '@/lib/format';
 
 // 盘点详情（product/生产与库存.md R-生产-003）：只读；一张单只盘一类库存；无编辑 / 删除。
 
@@ -126,13 +126,13 @@ export default function InventoryCountDetailPage(): React.ReactElement {
                       </>
                     ) : null}
                     <TableCell className="text-right tabular-nums">
-                      {formatQuantity(item.bookQuantity)}
+                      {isTimber ? formatVolume(item.bookQuantity) : formatQuantity(item.bookQuantity)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatQuantity(item.actualQuantity)}
+                      {isTimber ? formatVolume(item.actualQuantity) : formatQuantity(item.actualQuantity)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatQuantity(item.differenceQuantity)}
+                      {isTimber ? formatVolume(item.differenceQuantity) : formatQuantity(item.differenceQuantity)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {formatQuantity(item.unitCost)}

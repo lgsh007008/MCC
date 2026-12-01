@@ -30,6 +30,7 @@ import { PlatformAuditAction } from '../../common/decorators/platform-audit-acti
 import { resolveRequestHost } from '../../common/request-host.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { RequirePlatformScopes } from '../../common/decorators/require-platform-scopes.decorator.js';
+import { currentTenantId } from '../../common/prisma-tenant.extension.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import {
   PublicTenantBrandingDto,
@@ -122,6 +123,20 @@ export class TenantSubdomainController {
   @ApiOkResponse({ type: TenantSubdomainCheckDto })
   check(@Query('subdomain') subdomain: string | undefined): Promise<TenantSubdomainCheckDto> {
     return this.branding.checkSubdomain(subdomain ?? '');
+  }
+}
+
+// 登录态读取「当前租户」品牌（R-租户-006 白标）：后台壳按 logo / 显示名渲染，不再固定平台品牌。
+@ApiTags('tenant')
+@Controller('tenant')
+export class TenantSelfBrandingController {
+  constructor(private readonly branding: TenantBrandingService) {}
+
+  @Get('branding')
+  @ApiOperation({ summary: '当前登录租户的品牌（显示名 / logo / 子域）' })
+  @ApiOkResponse({ type: TenantBrandingDto })
+  get(): Promise<TenantBrandingView> {
+    return this.branding.getBranding(currentTenantId());
   }
 }
 

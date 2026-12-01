@@ -116,11 +116,20 @@ const numberParam = (value: unknown, fallback: number): number =>
 const numberParamZero = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
 
+// 制作数量：单元 params.productionQuantity（默认 1）；只放大项目合计，不改单件单元合计。
+const productionQuantityOf = (params: Record<string, unknown>): number => {
+  const value = params.productionQuantity;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1
+    ? Math.round(value)
+    : 1;
+};
+
 const toMaterialLike = (row: MaterialRow): PalletMaterialLike => ({
   code: row.code,
   name: row.name,
   densityKgM3: row.densityKgM3,
-  pricePerM3: Number(row.pricePerM3),
+  pricePerM3: Number(row.unitPrice),
+  wastePct: Number(row.wastePct),
   fumigation: row.fumigation,
   color: row.color,
 });
@@ -313,7 +322,9 @@ export class PackagingService {
       code: row.code,
       name: row.name,
       densityKgM3: row.densityKgM3,
-      pricePerM3: row.pricePerM3.toFixed(2),
+      pricingUnit: row.pricingUnit.toLowerCase() as 'm3' | 'm2' | 'm' | 'piece',
+      unitPrice: row.unitPrice.toFixed(2),
+      wastePct: Number(row.wastePct),
       fumigation: row.fumigation,
       color: row.color,
       applicableUnitTypes: row.applicableUnitTypes,
@@ -331,17 +342,36 @@ export class PackagingService {
     }));
   }
 
+  // 模板必须是已启用、类型匹配的记录（product/包装设计.md R-009 / R-006）
+  private assertUnitTemplates(units: PackagingUnitInput[], templates: TemplateRow[]): void {
+    const byCode = new Map(templates.map((template) => [template.code, template]));
+    for (const unit of units) {
+      const template = byCode.get(unit.templateCode);
+      if (!template || !template.active || String(template.unitType) !== unit.unitType) {
+        throw problem(
+          400,
+          'PACKAGING_TEMPLATE_NOT_FOUND',
+          `模板 ${unit.templateCode} 不存在、未启用或与单元类型不匹配`,
+        );
+      }
+    }
+  }
+
   async create(input: PackagingProjectInput): Promise<PackagingProjectDto> {
     const materials = await this.ensureMaterials();
-    await this.ensureTemplates();
+    const templates = await this.ensureTemplates();
+    this.assertUnitTemplates(input.units, templates);
     const calcs = input.units.map((unit) => this.calcUnit(unit, materials));
     const totals = calcs.reduce(
-      (acc, calc) => ({
-        totalVolumeM3: acc.totalVolumeM3 + calc.netVolumeM3,
-        totalWeightKg: acc.totalWeightKg + calc.weightKg,
-        materialCost: acc.materialCost + calc.materialCost,
-        processingCost: acc.processingCost + calc.processCost,
-      }),
+      (acc, calc, unitIndex) => {
+        const quantity = productionQuantityOf(input.units[unitIndex]!.params);
+        return {
+          totalVolumeM3: acc.totalVolumeM3 + calc.netVolumeM3 * quantity,
+          totalWeightKg: acc.totalWeightKg + calc.weightKg * quantity,
+          materialCost: acc.materialCost + calc.materialCost * quantity,
+          processingCost: acc.processingCost + calc.processCost * quantity,
+        };
+      },
       { totalVolumeM3: 0, totalWeightKg: 0, materialCost: 0, processingCost: 0 },
     );
 
@@ -428,15 +458,35 @@ export class PackagingService {
     }
 
     const materials = await this.ensureMaterials();
-    await this.ensureTemplates();
+    const templates = await this.ensureTemplates();
+    this.assertUnitTemplates(input.units, templates);
+    // 首次保存后单元类型锁定：已保存方案只能同类型换模板（product/包装设计.md R-006）
+    const existingUnits = await this.prisma.client.packagingUnit.findMany({
+      where: { projectId: id, deletedAt: null },
+      orderBy: { seq: 'asc' },
+      select: { seq: true, unitType: true },
+    });
+    for (const [index, unit] of input.units.entries()) {
+      const previous = existingUnits[index];
+      if (previous && String(previous.unitType) !== unit.unitType) {
+        throw problem(
+          400,
+          'PACKAGING_UNIT_TYPE_LOCKED',
+          '已保存方案不能修改单元类型；请在同类单元内更换模板',
+        );
+      }
+    }
     const calcs = input.units.map((unit) => this.calcUnit(unit, materials));
     const totals = calcs.reduce(
-      (acc, calc) => ({
-        totalVolumeM3: acc.totalVolumeM3 + calc.netVolumeM3,
-        totalWeightKg: acc.totalWeightKg + calc.weightKg,
-        materialCost: acc.materialCost + calc.materialCost,
-        processingCost: acc.processingCost + calc.processCost,
-      }),
+      (acc, calc, unitIndex) => {
+        const quantity = productionQuantityOf(input.units[unitIndex]!.params);
+        return {
+          totalVolumeM3: acc.totalVolumeM3 + calc.netVolumeM3 * quantity,
+          totalWeightKg: acc.totalWeightKg + calc.weightKg * quantity,
+          materialCost: acc.materialCost + calc.materialCost * quantity,
+          processingCost: acc.processingCost + calc.processCost * quantity,
+        };
+      },
       { totalVolumeM3: 0, totalWeightKg: 0, materialCost: 0, processingCost: 0 },
     );
 
@@ -922,7 +972,9 @@ export class PackagingService {
         code: material.code,
         name: material.name,
         densityKgM3: material.densityKgM3,
-        pricePerM3: material.pricePerM3.toFixed(2),
+        pricingUnit: 'M3' as const,
+        unitPrice: material.pricePerM3.toFixed(2),
+        wastePct: '0.0800',
         fumigation: material.fumigation,
         color: material.color,
         applicableUnitTypes: [],

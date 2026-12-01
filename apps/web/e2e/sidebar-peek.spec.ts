@@ -113,11 +113,11 @@ test('展开态仍显示完整菜单树', async ({ page }) => {
 
 test('头部只显示图标，选中态只用底色与字重区分', async ({ page }) => {
   const header = page.locator('[data-sidebar="header"]');
-  await expect(header.getByRole('link', { name: '万木客' })).toHaveAttribute(
+  await expect(header.getByRole('link', { name: '合拍' })).toHaveAttribute(
     'href',
     '/admin/packaging-design',
   );
-  await expect(header.getByRole('img', { name: '万木客' })).toBeVisible();
+  await expect(header.getByRole('img', { name: '合拍' })).toBeVisible();
   await expect(header).toHaveText(/^\s*$/);
 
   await collapseSidebar(page);

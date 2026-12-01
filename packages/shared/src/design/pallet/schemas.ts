@@ -68,7 +68,7 @@ export const palletProjectInputSchema = z.object({
   name: z.string().trim().min(1, '项目名称必填').max(100, '项目名称最多 100 字'),
   customerName: z.string().trim().max(100, '客户名称最多 100 字').default(''),
   templateType: palletTemplateTypeSchema,
-  destination: palletDestinationSchema.default('domestic'),
+  destination: palletDestinationSchema.default('export'),
   entryDirection: palletEntryDirectionSchema.default('4'),
   lengthMm: z.number().int('长度须为整数毫米').positive('长度须大于 0').max(10000),
   widthMm: z.number().int('宽度须为整数毫米').positive('宽度须大于 0').max(10000),
@@ -91,6 +91,8 @@ export interface PalletMaterialLike {
   name: string;
   densityKgM3: number;
   pricePerM3: number;
+  /** 材料默认损耗率（0–1）；构件未单独指定时使用 */
+  wastePct?: number;
   fumigation: boolean;
   color: string;
   /** 材料类型：实木 / 板材 / 工程木 / 五金·其他；缺省时按编码归类 */

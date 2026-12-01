@@ -898,9 +898,12 @@ model FinanceCashEntry {
   amount       Decimal              @map("amount") @db.Decimal(18, 2)
   accountId    String               @map("account_id") @db.Uuid
   account      FinanceAccount       @relation("CashEntryAccount", fields: [accountId], references: [id])
+  // 账户名快照：登记时写入，账户改名 / 软删不影响历史流水展示
+  accountName  String               @default("") @map("account_name")
   // 内部转账的转入账户
-  toAccountId  String?              @map("to_account_id") @db.Uuid
-  toAccount    FinanceAccount?      @relation("CashEntryToAccount", fields: [toAccountId], references: [id])
+  toAccountId    String?            @map("to_account_id") @db.Uuid
+  toAccount      FinanceAccount?    @relation("CashEntryToAccount", fields: [toAccountId], references: [id])
+  toAccountName  String             @default("") @map("to_account_name")
   // 收款挂客户、付款挂供应商（均不挂单据）；对象名称快照保留当时的名称
   customerId   String?              @map("customer_id") @db.Uuid
   customerName String               @default("") @map("customer_name")
@@ -1142,6 +1145,16 @@ enum PackagingUnitType {
   @@map("packaging_unit_type")
 }
 
+/// 材料计价单位：本期固定 M3（X-19 暂缓 m² / 件计价），保留枚举供后续扩展
+enum PackagingPricingUnit {
+  M3
+  M2
+  M
+  PIECE
+
+  @@map("packaging_pricing_unit")
+}
+
 enum PackagingProjectStatus {
   DRAFT
   /// 已废弃：保留枚举值以兼容历史数据，服务端与 API 不再使用
@@ -1319,7 +1332,11 @@ model PackagingMaterial {
   code                String   @map("code")
   name                String   @map("name")
   densityKgM3         Int      @map("density_kg_m3")
-  pricePerM3          Decimal  @map("price_per_m3") @db.Decimal(12, 2)
+  // 计价单位：本期固定 M3（X-19 暂缓 m² / 件计价），保留枚举供后续扩展
+  pricingUnit         PackagingPricingUnit @default(M3) @map("pricing_unit")
+  unitPrice           Decimal  @map("unit_price") @db.Decimal(12, 2)
+  // 默认损耗率：构件未单独指定时取该值
+  wastePct            Decimal  @default(0.08) @map("waste_pct") @db.Decimal(5, 4)
   fumigation          Boolean  @default(false) @map("fumigation")
   color               String   @default("#b9824e") @map("color")
   // 空数组 = 全部单元类型可用

@@ -4,6 +4,7 @@ import { PlanController } from './plan.controller.js';
 import {
   PublicTenantBrandingController,
   TenantBrandingController,
+  TenantSelfBrandingController,
   TenantSubdomainController,
 } from './branding.controller.js';
 import { TenantBrandingService } from './branding.service.js';
@@ -20,6 +21,7 @@ import { TenantService } from './tenant.service.js';
     PackageController,
     TenantBrandingController,
     TenantSubdomainController,
+    TenantSelfBrandingController,
     PublicTenantBrandingController,
   ],
   providers: [TenantService, TenantBrandingService],

@@ -1,0 +1,47 @@
+# 入口代理样例（技术方案 §9.5 · 租户子域上线清单）
+#
+# 用途：域名 + HTTPS 就绪后，由 Caddy 承接 80/443，按 Host 反代到 web:3000；
+#       主站 example.com 与租户子域 *.example.com 共用同一入口。
+# 用法：复制为服务器上的 /opt/mcc/Caddyfile，把 example.com / 邮箱换成真实值；
+#       泛域名证书需要 DNS-01 挑战（含 DNS 插件的 Caddy 镜像）或改用已有通配证书。
+# 注意：本文件是样例，不随 docker-compose.prod.yml 自动启用；启用时另加 caddy 服务（见文末）。
+
+{
+	email admin@example.com
+}
+
+# 主站 + 租户子域：同一后端，Host 原样透传，由 Next 中间件识别子域
+example.com, *.example.com {
+	encode zstd gzip
+
+	reverse_proxy web:3000 {
+		# 保留浏览器原始 Host；X-Forwarded-* 由 Next 中间件按真实请求重写
+		header_up Host {host}
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-For {remote_host}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+}
+
+# 启用入口代理时，在 docker-compose.prod.yml 追加（web 不再直接暴露 WEB_PORT）：
+#
+#   caddy:
+#     image: caddy:2-alpine
+#     ports:
+#       - "80:80"
+#       - "443:443"
+#     volumes:
+#       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+#       - caddy_data:/data
+#       - caddy_config:/config
+#     depends_on:
+#       - web
+#     restart: unless-stopped
+#
+# volumes 追加：caddy_data:、caddy_config:
+# 切到 HTTPS 后，同时把 .env.prod 的 COOKIE_SECURE 改为 true 并重启 server。

@@ -13,7 +13,7 @@ import {
   MobileListState,
 } from '@/components/mobile/list';
 import { api } from '@/lib/api';
-import { formatAmount, formatQuantity } from '@/lib/format';
+import { formatAmount, formatVolume } from '@/lib/format';
 
 // 移动生产批次列表（product/生产与库存.md R-生产-006）。
 
@@ -77,7 +77,7 @@ export default function MobileProductionBatchesPage(): React.ReactElement {
           topLeft={row.batchDate}
           topRight={row.status === 'open' ? '进行中' : row.kind === 'opening' ? '期初' : '已关闭'}
           title={row.code}
-          amount={`${formatQuantity(row.timberVolume)} m³`}
+          amount={`${formatVolume(row.timberVolume)} m³`}
           subtitle={`批次金额 ${formatAmount(row.timberAmount)} 元 · 待结转 ${formatAmount(row.pendingAmount)} 元`}
           note={row.note || undefined}
         />

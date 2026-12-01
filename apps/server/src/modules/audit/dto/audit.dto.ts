@@ -62,3 +62,17 @@ export class AuditLogListDto {
   @ApiProperty({ type: () => [AuditLogItemDto] })
   items!: AuditLogItemDto[];
 }
+
+// 领域筛选选项（design/审计日志.md §6）：动态生成，不维护固定领域清单。
+export class AuditDomainOptionDto {
+  @ApiProperty({ type: String, description: '领域标识' })
+  value!: string;
+
+  @ApiProperty({ type: String, description: '领域显示名（模块名称 / 内核领域名 / 原始标识）' })
+  label!: string;
+}
+
+export class AuditDomainListDto {
+  @ApiProperty({ type: () => [AuditDomainOptionDto] })
+  items!: AuditDomainOptionDto[];
+}

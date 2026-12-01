@@ -27,6 +27,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { opsApi } from '@/lib/ops/api';
 import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
+import { randomUuid } from '@/lib/uuid';
 import { useTransientMessage } from '@/lib/use-transient-message';
 
 // 套餐管理（design/租户.md §7）：列表 + 新建 / 编辑弹窗 + 启停；套餐只承载账号额度，无可售功能可配。
@@ -105,7 +106,10 @@ export default function OpsPlansPage(): React.ReactElement {
             params: { path: { id: target.id } },
             body: parsed.data,
           })
-        : await opsApi.POST('/api/v1/ops/plans', { body: parsed.data });
+        : await opsApi.POST('/api/v1/ops/plans', {
+            headers: { 'Idempotency-Key': randomUuid() },
+            body: parsed.data,
+          });
       if (!result.response.ok) {
         setDialogError(apiErrorMessage(result.error, result.response.status));
         return;

@@ -748,6 +748,10 @@ export default function OpsTenantDetailPage({
               <dd className="tabular-nums">{detail.code}</dd>
             </div>
             <div>
+              <dt className="text-xs text-muted-foreground">子域前缀</dt>
+              <dd className="tabular-nums">{detail.subdomain || '未设置'}</dd>
+            </div>
+            <div>
               <dt className="text-xs text-muted-foreground">套餐</dt>
               <dd>{detail.planName}</dd>
             </div>

@@ -12,7 +12,7 @@ const PRODUCTS = [
   {
     name: '托盘',
     icon: PackageCheck,
-    description: '九墩块、纵梁、开槽、滑木、胶合板五种结构，长宽可调。',
+    description: '九墩块、纵梁、开槽、滑木、胶合板与四种翼式 / 可逆结构共九种，长宽可调。',
     status: '设计已上线',
   },
 ] as const;

@@ -12,7 +12,7 @@ import { ProductionBatchDialog } from '@/components/production/batch-dialog';
 import { MobileInfoRow } from '@/components/mobile/info-row';
 import { MobileActionBar, MobileHeader } from '@/components/mobile/mobile-shell';
 import { api } from '@/lib/api';
-import { formatAmount, formatQuantity } from '@/lib/format';
+import { formatAmount, formatQuantity, formatVolume } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 // 移动生产批次详情（product/生产与库存.md R-生产-006）。
@@ -103,7 +103,7 @@ export default function MobileProductionBatchDetailPage(): React.ReactElement {
           <MobileInfoRow label="批次日期" value={batch.batchDate} />
           <MobileInfoRow label="类型" value={batch.kind === 'opening' ? '期初库存' : '生产批次'} />
           <MobileInfoRow label="状态" value={batch.status === 'open' ? '进行中' : '已关闭'} />
-          <MobileInfoRow label="方木方数" value={`${formatQuantity(batch.timberVolume)} m³`} />
+          <MobileInfoRow label="方木方数" value={`${formatVolume(batch.timberVolume)} m³`} />
           <MobileInfoRow label="方木金额" value={`${formatAmount(batch.timberAmount)} 元`} />
           <MobileInfoRow label="平均成本" value={`${formatQuantity(batch.timberUnitCost)} 元/m³`} />
           <MobileInfoRow label="待结转" value={`${formatAmount(batch.pendingAmount)} 元`} />
@@ -144,7 +144,7 @@ export default function MobileProductionBatchDetailPage(): React.ReactElement {
               >
                 <span className="text-primary">{output.code}</span>
                 <span className="tabular-nums text-muted-foreground">
-                  {formatQuantity(output.totalVolume)} m³ · 结转 {formatAmount(output.settledAmount)} 元
+                  {formatVolume(output.totalVolume)} m³ · 结转 {formatAmount(output.settledAmount)} 元
                 </span>
               </Link>
             ))
@@ -163,7 +163,7 @@ export default function MobileProductionBatchDetailPage(): React.ReactElement {
               >
                 <span>{line.lengthMm}×{line.widthMm}×{line.heightMm}</span>
                 <span className="tabular-nums text-muted-foreground">
-                  {formatQuantity(line.quantity)} m³ · {formatAmount(line.amount)} 元
+                  {formatVolume(line.quantity)} m³ · {formatAmount(line.amount)} 元
                 </span>
               </div>
             ))

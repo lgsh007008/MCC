@@ -1636,6 +1636,15 @@ export class ProductionService {
           continue;
         }
         const key = timberKey(line.lengthMm, line.widthMm, line.heightMm);
+        // 只能盘当前库存已有规格（product/生产与库存.md R-生产-003）：
+        // 盘盈新规格必须先做方木产出或期初，不允许在盘点单里凭空新增。
+        if (!timberBook.has(key)) {
+          throw problem(
+            400,
+            'COUNT_UNKNOWN_SPEC',
+            '盘点规格不存在于当前库存；盘盈新规格请先做方木产出或期初',
+          );
+        }
         const book = timberBook.get(key) ?? '0.0000';
         const actual = volume(line.actualQuantity);
         const diff = diffQuantity(actual, book, 4);

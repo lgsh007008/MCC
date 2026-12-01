@@ -33,7 +33,8 @@ export type BusinessSummaryCategory =
   | 'other_revenue'
   | 'purchase_expense'
   | 'labor_cost'
-  | 'operating_expense';
+  | 'operating_expense'
+  | 'net_amount';
 
 export const BUSINESS_SUMMARY_CATEGORIES: BusinessSummaryCategory[] = [
   'sales_revenue',
@@ -41,6 +42,7 @@ export const BUSINESS_SUMMARY_CATEGORIES: BusinessSummaryCategory[] = [
   'purchase_expense',
   'labor_cost',
   'operating_expense',
+  'net_amount',
 ];
 
 export const BUSINESS_SUMMARY_CATEGORY_LABELS: Record<BusinessSummaryCategory, string> = {
@@ -49,6 +51,7 @@ export const BUSINESS_SUMMARY_CATEGORY_LABELS: Record<BusinessSummaryCategory, s
   purchase_expense: '采购支出',
   labor_cost: '工资',
   operating_expense: '费用',
+  net_amount: '净额',
 };
 
 export interface BusinessCashLine {
@@ -65,7 +68,7 @@ export interface BusinessSummary {
 
 // 流水分类 → 经营收支项；销售回款 / 采购付款 / 借款 / 还款 / 资产购置 / 内部转账不计入
 const CASH_CATEGORY_TO_BUSINESS: Partial<
-  Record<FinanceCashCategoryValue, BusinessSummaryCategory>
+  Record<FinanceCashCategoryValue, Exclude<BusinessSummaryCategory, 'net_amount'>>
 > = {
   other_revenue: 'other_revenue',
   labor_cost: 'labor_cost',
@@ -77,8 +80,9 @@ export function calcBusinessSummary(
   purchaseAmounts: string[],
   cashLines: BusinessCashLine[],
 ): BusinessSummary {
-  // 分类桶用 Record 穷举初始化（新增分类时 TS 会报缺键），避免 Map 取值处处兜底 0n
-  const buckets: Record<BusinessSummaryCategory, bigint> = {
+  // 分类桶用 Record 穷举初始化（新增分类时 TS 会报缺键），避免 Map 取值处处兜底 0n；
+  // 净额不是桶，由 totalIncome − totalExpense 单独计算。
+  const buckets: Record<Exclude<BusinessSummaryCategory, 'net_amount'>, bigint> = {
     sales_revenue: 0n,
     other_revenue: 0n,
     purchase_expense: 0n,
@@ -107,7 +111,10 @@ export function calcBusinessSummary(
     netAmount: fromScaled(totalIncome - totalExpense, MONEY_SCALE),
     byCategory: BUSINESS_SUMMARY_CATEGORIES.map((category) => ({
       category,
-      amount: fromScaled(buckets[category], MONEY_SCALE),
+      amount:
+        category === 'net_amount'
+          ? fromScaled(totalIncome - totalExpense, MONEY_SCALE)
+          : fromScaled(buckets[category], MONEY_SCALE),
     })),
   };
 }

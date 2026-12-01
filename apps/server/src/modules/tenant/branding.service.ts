@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
@@ -101,13 +101,22 @@ const normalizeHost = (host: string | undefined): string | null => {
 };
 
 @Injectable()
-export class TenantBrandingService {
+export class TenantBrandingService implements OnModuleInit {
   private readonly logger = new Logger(TenantBrandingService.name);
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
   ) {}
+
+  // 基域是部署配置（ADR-019）：非空但不是合法域名（含 IP）时启动即失败，
+  // 不再静默关闭子域能力，避免线上出现「配了域名却全部回退主站」的隐性故障。
+  onModuleInit(): void {
+    const raw = (process.env.TENANT_BASE_DOMAIN ?? '').trim();
+    if (raw && !this.baseDomain()) {
+      throw new Error(`TENANT_BASE_DOMAIN 配置非法（必须是域名，不能是 IP）：${raw}`);
+    }
+  }
 
   // ── 运营配置（/ops/tenants/:id/branding）───────────────────────────
 
@@ -136,7 +145,7 @@ export class TenantBrandingService {
       throw problem(404, 'NOT_FOUND', '租户不存在');
     }
 
-    const nextSubdomain = await this.resolveSubdomain(tenantId, parsed.subdomain);
+    const nextSubdomain = await this.resolveSubdomain(tenantId, parsed.subdomain, tenant.subdomain);
     const data = {
       displayName: parsed.displayName,
       logoPath: parsed.logoPath,
@@ -387,16 +396,33 @@ export class TenantBrandingService {
 
   /** 供登录页判断当前 Host 是否为租户子域，以及该子域是否对应启用中的租户。
    *  主站 / 未配置基域返回 { isTenantHost:false }；未知 / 停用子域返回 isTenantHost:true + tenantActive:false。 */
-  async getHostContext(host: string | undefined): Promise<{ isTenantHost: boolean; tenantActive: boolean }> {
+  async getHostContext(
+    host: string | undefined,
+  ): Promise<{ isTenantHost: boolean; tenantActive: boolean; mainSiteUrl: string | null }> {
+    const mainSiteUrl = this.mainSiteUrl();
     const prefix = this.extractSubdomain(host);
     if (!prefix) {
-      return { isTenantHost: false, tenantActive: false };
+      return { isTenantHost: false, tenantActive: false, mainSiteUrl };
     }
     const row = await this.prisma.client.tenant.findFirst({
       where: { subdomain: { equals: prefix, mode: 'insensitive' } },
       select: { status: true },
     });
-    return { isTenantHost: true, tenantActive: row?.status === 'ACTIVE' };
+    return { isTenantHost: true, tenantActive: row?.status === 'ACTIVE', mainSiteUrl };
+  }
+
+  /** 主站地址：优先 TENANT_PUBLIC_BASE_URL（含协议 / 端口），否则按基域拼 https。 */
+  private mainSiteUrl(): string | null {
+    const publicBase = (process.env.TENANT_PUBLIC_BASE_URL ?? '').trim();
+    if (publicBase) {
+      try {
+        return new URL(publicBase).origin;
+      } catch {
+        return null;
+      }
+    }
+    const base = this.baseDomain();
+    return base ? `https://${base}` : null;
   }
 
   /** 部署基域（已校验）；为空或非法时子域能力整体关闭。 */
@@ -438,8 +464,16 @@ export class TenantBrandingService {
   private async resolveSubdomain(
     tenantId: string,
     raw: string | null,
+    currentSubdomain: string | null,
   ): Promise<string | null> {
     const value = (raw ?? '').trim();
+    // 子域前缀创建后锁定（R-租户-006）：已设置时只允许原值提交，不支持清空或改前缀。
+    if (currentSubdomain) {
+      if (value !== currentSubdomain) {
+        throw problem(400, 'SUBDOMAIN_LOCKED', '子域前缀创建后不可修改');
+      }
+      return currentSubdomain;
+    }
     if (!value) {
       return null;
     }

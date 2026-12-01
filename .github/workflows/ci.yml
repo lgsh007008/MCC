@@ -77,7 +77,7 @@ jobs:
           pnpm --filter @mcc/shared run gen:client
           git diff --exit-code -- packages/shared/openapi.json packages/shared/src/gen/api.d.ts
 
-      - name: Lint（含 §4.2 模块边界规则）
+      - name: Lint（含 §4.2 模块边界与 §4.4 跨域只读白名单规则）
         run: pnpm lint
 
       - name: 类型检查（server / shared / db）

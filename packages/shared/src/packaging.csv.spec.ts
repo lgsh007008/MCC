@@ -22,6 +22,16 @@ describe('CSV 导出', () => {
     expect(csv.split('\r\n')[0]!.split(',')).toHaveLength(17);
   });
 
+  it('BOM CSV 制作数量放大制作合计', () => {
+    const csv = bomToCsv([{ unitName: '托盘', unitType: '托盘', productionQuantity: 3, bom }]);
+    const row = csv.split('\r\n').find((line) => line.includes('制作合计'));
+    expect(row).toBeDefined();
+    const cells = row!.split(',');
+    expect(cells[2]).toBe('3');
+    expect(cells[10]).toBe((bom.netVolumeM3 * 3).toFixed(5));
+    expect(cells[12]).toBe((bom.weightKg * 3).toFixed(1));
+  });
+
   it('开料 CSV 按损耗计算采购数量', () => {
     const csv = cuttingToCsv([{ unitName: '托盘', unitType: '托盘', parts }]);
     expect(csv).toContain('采购数量');

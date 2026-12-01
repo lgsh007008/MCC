@@ -12,7 +12,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { MobileInfoRow } from '@/components/mobile/info-row';
 import { MobileActionBar, MobileHeader } from '@/components/mobile/mobile-shell';
 import { api } from '@/lib/api';
-import { formatAmount, formatQuantity } from '@/lib/format';
+import { formatAmount, formatVolume } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 // 移动方木产出详情（product/生产与库存.md R-生产-005）：只读明细 + 编辑 / 删除。
@@ -101,7 +101,7 @@ export default function MobileProductionOutputDetailPage(): React.ReactElement {
               </Link>
             }
           />
-          <MobileInfoRow label="产出总方数" value={`${formatQuantity(output.totalVolume)} m³`} />
+          <MobileInfoRow label="产出总方数" value={`${formatVolume(output.totalVolume)} m³`} />
           <MobileInfoRow label="本次结转金额" value={`${formatAmount(output.settledAmount)} 元`} />
           <MobileInfoRow
             label="来源领用单"
@@ -118,7 +118,7 @@ export default function MobileProductionOutputDetailPage(): React.ReactElement {
             <MobileInfoRow label="宽度" value={`${line.widthMm} mm`} />
             <MobileInfoRow label="高度" value={`${line.heightMm} mm`} />
             <MobileInfoRow label="根数" value={String(line.pieces)} />
-            <MobileInfoRow label="方量" value={`${formatQuantity(line.volumeM3)} m³`} />
+            <MobileInfoRow label="方量" value={`${formatVolume(line.volumeM3)} m³`} />
             <MobileInfoRow label="备注" value={line.note || '—'} />
           </section>
         ))}

@@ -151,7 +151,7 @@ function PlatformPanel({ testId }: { testId?: string }): React.ReactElement {
     >
       <Image src="/icon.svg" alt="" width={56} height={56} unoptimized className="size-14" />
       <div>
-        <p className="text-2xl font-semibold tracking-tight text-foreground">万木客</p>
+        <p className="text-2xl font-semibold tracking-tight text-foreground">合拍</p>
         <p className="mt-3 text-base font-medium text-foreground">
           一个平台，装下每家企业自己的流程
         </p>
@@ -225,7 +225,7 @@ export function AuthShell({
               className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
             >
               <Image src="/icon.svg" alt="" width={32} height={32} unoptimized className="size-8" />
-              万木客
+              合拍
             </Link>
           )}
           <Link
@@ -287,7 +287,7 @@ export function AuthShell({
         {brand ? (
           <footer className="mt-6 space-y-1 text-[11px] leading-5 text-muted-foreground">
             {brand.footerText ? <p>{brand.footerText}</p> : null}
-            <p>技术支持：万木客</p>
+            <p>技术支持：合拍</p>
             {brand.supportPhone || brand.supportEmail ? (
               <p className="flex flex-wrap gap-x-3">
                 {brand.supportPhone ? <span>客服电话：{brand.supportPhone}</span> : null}
@@ -296,7 +296,7 @@ export function AuthShell({
             ) : null}
           </footer>
         ) : (
-          <p className="hidden text-[11px] text-muted-foreground lg:block">© 2026 万木客</p>
+          <p className="hidden text-[11px] text-muted-foreground lg:block">© 2026 合拍</p>
         )}
       </section>
 

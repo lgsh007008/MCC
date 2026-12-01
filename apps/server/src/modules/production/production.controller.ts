@@ -204,6 +204,13 @@ export class ProductionController {
   @ApiOperation({ summary: '原木领用列表：领用日期区间 + 分页；含领用吨数合计' })
   @ApiQuery({ name: 'dateFrom', required: false, type: String, description: '领用日期起（YYYY-MM-DD）' })
   @ApiQuery({ name: 'dateTo', required: false, type: String, description: '领用日期止（YYYY-MM-DD）' })
+  @ApiQuery({
+    name: 'settlementStatus',
+    required: false,
+    enum: ['pending', 'settled'],
+    description: '结转状态',
+  })
+  @ApiQuery({ name: 'batchId', required: false, type: String, description: '生产批次 id' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: '页码，默认 1' })
   @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页条数，默认 20（最大 100）' })
   @ApiOkResponse({ type: MaterialIssueListDto })
@@ -300,6 +307,7 @@ export class ProductionController {
   @ApiOperation({ summary: '方木产出列表：产出日期区间 + 分页；含产出总方数合计' })
   @ApiQuery({ name: 'dateFrom', required: false, type: String, description: '产出日期起（YYYY-MM-DD）' })
   @ApiQuery({ name: 'dateTo', required: false, type: String, description: '产出日期止（YYYY-MM-DD）' })
+  @ApiQuery({ name: 'batchId', required: false, type: String, description: '生产批次 id' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: '页码，默认 1' })
   @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页条数，默认 20（最大 100）' })
   @ApiOkResponse({ type: ProductionOutputListDto })

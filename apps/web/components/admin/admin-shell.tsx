@@ -165,6 +165,30 @@ function RailGroupButton({
 
 // 折叠态侧栏 + 当前分组悬浮层（product/平台布局.md R-平台布局-001 /
 // design/平台布局.md §1.3 / §1.5）。展开态仍是原来的完整菜单树。
+function useTenantBrand(): { name: string; logo: string } {
+  // 白标（R-租户-006）：后台壳优先使用当前租户的显示名与 logo，未配置时回退平台品牌。
+  const [brand, setBrand] = useState<{ name: string; logo: string } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void api
+      .GET('/api/v1/tenant/branding')
+      .then(({ data, response }) => {
+        if (cancelled || !response.ok || !data) {
+          return;
+        }
+        setBrand({
+          name: data.displayName || '合拍',
+          logo: data.logoPath || '/icon.svg',
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return brand ?? { name: '合拍', logo: '/icon.svg' };
+}
+
 function AdminSidebar({
   groups,
   currentGroupLabel,
@@ -176,6 +200,7 @@ function AdminSidebar({
 }): React.ReactElement {
   const pathname = usePathname();
   const { state, isMobile } = useSidebar();
+  const brand = useTenantBrand();
   const sidebarCollapsed = state === 'collapsed';
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [peekLabel, setPeekLabel] = useState<string | null>(null);
@@ -303,18 +328,18 @@ function AdminSidebar({
       <Sidebar collapsible="icon">
         <SidebarHeader className="h-14 flex-row items-center border-b border-border px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           <Link
-            href="/admin/packaging-design"
-            aria-label="万木客"
-            title="万木客"
+            href="/admin"
+            aria-label={brand.name}
+            title={brand.name}
             className="flex size-8 items-center justify-center rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset"
           >
             <Image
-              src="/icon.svg"
-              alt="万木客"
+              src={brand.logo}
+              alt={brand.name}
               width={28}
               height={28}
               unoptimized
-              className="size-7"
+              className="size-7 rounded object-cover"
             />
           </Link>
         </SidebarHeader>

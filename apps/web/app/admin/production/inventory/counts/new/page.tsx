@@ -16,7 +16,7 @@ import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
-import { formatAmount, formatQuantity } from '@/lib/format';
+import { formatAmount, formatQuantity, formatVolume } from '@/lib/format';
 import { randomUuid } from '@/lib/uuid';
 
 // 新建库存盘点（product/生产与库存.md R-生产-003）：
@@ -348,7 +348,7 @@ export default function NewInventoryCountPage(): React.ReactElement {
                         <TableCell className="tabular-nums">{row.lengthMm}</TableCell>
                         <TableCell className="tabular-nums">{row.widthMm}</TableCell>
                         <TableCell className="tabular-nums">{row.heightMm}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatQuantity(book)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{formatVolume(book)}</TableCell>
                         <TableCell className="text-right">
                           <Input
                             value={row.actual}
@@ -365,7 +365,7 @@ export default function NewInventoryCountPage(): React.ReactElement {
                           />
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
-                          {filled ? formatQuantity(difference) : '—'}
+                          {filled ? formatVolume(difference) : '—'}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {formatQuantity(summary.timber.unitCost)}

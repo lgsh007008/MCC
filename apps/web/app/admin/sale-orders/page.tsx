@@ -85,13 +85,22 @@ export default function SaleOrdersPage(): React.ReactElement {
   const customersQuery = useQuery({
     queryKey: ['customers', 'options'],
     queryFn: async (): Promise<CustomerOption[]> => {
-      const { data: res, response } = await api.GET('/api/v1/customers', {
-        params: { query: { page: 1, pageSize: 100 } },
-      });
-      if (!response.ok || !res) {
-        throw new Error('加载客户失败');
-      }
-      return res.items;
+      // 分页取全量客户（含停用），避免筛选下拉只覆盖前 100 个
+      const rows: CustomerOption[] = [];
+      let page = 1;
+      let total = 0;
+      do {
+        const { data: res, response } = await api.GET('/api/v1/customers', {
+          params: { query: { page, pageSize: 100 } },
+        });
+        if (!response.ok || !res) {
+          throw new Error('加载客户失败');
+        }
+        rows.push(...res.items);
+        total = res.total;
+        page += 1;
+      } while (rows.length < total);
+      return rows;
     },
   });
 

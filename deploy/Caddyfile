@@ -1,0 +1,28 @@
+# 入口代理生产配置（香港内测 · hepaios.cn）
+#
+# 与 deploy/Caddyfile.example 的区别：本文件是**线上实际使用**的配置，
+# 域名、证书路径已按香港环境填实；example 只作模板与说明。
+# 用法：放到服务器 /opt/mcc/Caddyfile，配合 docker-compose.caddy.yml 启用。
+# 证书由 acme.sh（DNS-01）签发，落在 /opt/mcc/certs/，挂载进容器 /certs。
+#
+# 迁回境内时：域名换成 hepaios.com、证书按同一 acme.sh 流程重签、
+# 证书文件名改成 hepaios.com.crt/.key，本文件的域名与 tls 两行同步修改。
+
+hepaios.cn, *.hepaios.cn {
+	encode zstd gzip
+
+	reverse_proxy web:3000 {
+		# 保留浏览器原始 Host；X-Forwarded-* 由 Next 中间件按真实请求重写
+		header_up Host {host}
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-For {remote_host}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	tls /certs/hepaios.cn.crt /certs/hepaios.cn.key
+}

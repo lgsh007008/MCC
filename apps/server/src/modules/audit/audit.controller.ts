@@ -4,13 +4,23 @@ import { auditLogQuerySchema, type AuditLogQuery } from '@mcc/shared';
 import { RequireScopes } from '../../common/decorators/require-scopes.decorator.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import { AuditService } from './audit.service.js';
-import { AuditLogListDto } from './dto/audit.dto.js';
+import { AuditDomainListDto, AuditLogListDto } from './dto/audit.dto.js';
 
 // 审计日志只读查询（design/审计日志.md §6）：内核治理能力（ADR-017），仅 `audit:view` 可访问；无修改 / 删除接口。
 @ApiTags('audit-logs')
 @Controller('audit-logs')
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}
+
+  @Get('domains')
+  @RequireScopes('audit:view')
+  @ApiOperation({
+    summary: '审计领域筛选选项：租户扩展记录与审计记录中出现过的领域（动态，不维护固定清单）',
+  })
+  @ApiOkResponse({ type: AuditDomainListDto })
+  domains(): Promise<AuditDomainListDto> {
+    return this.auditService.listDomains();
+  }
 
   @Get()
   @RequireScopes('audit:view')

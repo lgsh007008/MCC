@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { PalletBom, PalletIssue } from '@mcc/shared';
+import { MATERIAL_KIND_LABELS, type PalletBom, type PalletIssue } from '@mcc/shared';
 import {
   Table,
   TableBody,
@@ -62,18 +62,20 @@ export function BomSummary({
           <TableRow>
             <TableHead>构件</TableHead>
             <TableHead>材料</TableHead>
+            <TableHead>材料类型</TableHead>
             <TableHead className="text-right">净用量</TableHead>
             <TableHead className="text-right">净体积</TableHead>
             <TableHead className="text-right">采购体积</TableHead>
             <TableHead className="text-right">重量</TableHead>
             <TableHead className="text-right">材料费</TableHead>
-            <TableHead>来源 / 依据</TableHead>
+            <TableHead>来源</TableHead>
+            <TableHead>依据</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {bom.items.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={8} className="text-center text-muted-foreground">
+              <TableCell colSpan={10} className="text-center text-muted-foreground">
                 暂无构件
               </TableCell>
             </TableRow>
@@ -82,6 +84,7 @@ export function BomSummary({
               <TableRow key={`${item.componentIndex}-${item.name}`}>
                 <TableCell>{item.name}</TableCell>
                 <TableCell>{item.materialName}</TableCell>
+                <TableCell>{MATERIAL_KIND_LABELS[item.materialKind]}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {item.usageNet.toFixed(2)} {item.usageUnit}
                 </TableCell>
@@ -104,12 +107,11 @@ export function BomSummary({
                         ? 'rounded bg-warning-bg px-1.5 py-0.5 text-wb-meta text-warning'
                         : 'text-wb-meta text-muted-foreground'
                     }
-                    title={item.basisText}
                   >
                     {item.sourceText}
                   </span>
-                  <span className="ml-2 text-wb-meta text-muted-foreground">{item.basisText}</span>
                 </TableCell>
+                <TableCell className="text-wb-meta text-muted-foreground">{item.basisText}</TableCell>
               </TableRow>
             ))
           )}

@@ -1,6 +1,9 @@
-# 生产发布（技术方案 §9.5）：单人阶段单机单环境。
-# 打 v* tag（或手动指定 tag）→ 构建 server/web 镜像推送阿里云 ACR → 服务器拉镜像发布。
+# 生产发布（技术方案 §9.5）：打 v* tag（或手动指定 tag）→ 构建 server/web 镜像推送阿里云 ACR → 服务器拉镜像发布。
 # 服务器上的 /opt/mcc 是仓库的 git clone，发布前先 checkout 到目标 tag（编排与脚本随仓库走）。
+#
+# 部署目标由仓库变量 DEPLOY_TARGET（hk / prod）决定，对应同名的 GitHub Environment；
+# 每个 Environment 各自配置 SSH_HOST / SSH_USER / SSH_PRIVATE_KEY。
+# 当前阶段（香港内测）设为 hk；迁回境内后改成 prod 即可，workflow 与密钥均无需改动。
 name: Deploy
 
 on:
@@ -11,6 +14,10 @@ on:
       tag:
         description: 要部署的 tag（如 v0.1.0）
         required: true
+      target:
+        description: 覆盖部署目标（留空则用仓库变量 DEPLOY_TARGET）
+        required: false
+        default: ''
 
 concurrency:
   group: deploy-prod
@@ -69,8 +76,11 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # environment 与 DEPLOY_TARGET 同名，secrets 从该环境读取：
+    # hk → 香港 ECS；prod → 内地 ECS。切换只改变量，不动本文件。
+    environment: ${{ github.event.inputs.target || vars.DEPLOY_TARGET }}
     steps:
-      - name: 发布到服务器
+      - name: 发布到目标服务器
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.SSH_HOST }}

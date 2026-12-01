@@ -7,6 +7,8 @@ export * from './customer.schemas';
 export * from './supplier.schemas';
 export * from './purchase.schemas';
 export * from './audit.schemas';
+export * from './audit.domains';
+export * from './module-keys';
 export * from './order.calc';
 export * from './purchase.calc';
 export * from './order.schemas';

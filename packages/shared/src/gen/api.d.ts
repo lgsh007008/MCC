@@ -24,6 +24,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-logs/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 审计领域筛选选项：租户扩展记录与审计记录中出现过的领域（动态，不维护固定清单） */
+        get: operations["AuditController_domains"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-logs": {
         parameters: {
             query?: never;
@@ -273,7 +290,7 @@ export interface paths {
         /** 套餐列表（含使用该套餐的租户数） */
         get: operations["PlanController_list"];
         put?: never;
-        /** 新建套餐（名称唯一；功能只含可售功能；账号额度） */
+        /** 新建套餐（名称唯一；功能只含可售功能；账号额度）；重复提交防抖：Idempotency-Key */
         post: operations["PlanController_create"];
         delete?: never;
         options?: never;
@@ -325,7 +342,7 @@ export interface paths {
         /** 行业包列表（含代码注册表反推的成员模块） */
         get: operations["PackageController_list"];
         put?: never;
-        /** 新建行业包（包标识须已在代码注册表中声明成员模块） */
+        /** 新建行业包（包标识须已在代码注册表中声明成员模块）；重复提交防抖：Idempotency-Key */
         post: operations["PackageController_create"];
         delete?: never;
         options?: never;
@@ -411,6 +428,23 @@ export interface paths {
         };
         /** 子域前缀可用性校验（格式、保留词、唯一性） */
         get: operations["TenantSubdomainController_check"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenant/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前登录租户的品牌（显示名 / logo / 子域） */
+        get: operations["TenantSelfBrandingController_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1903,6 +1937,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AuditDomainOptionDto: {
+            /** @description 领域标识 */
+            value: string;
+            /** @description 领域显示名（模块名称 / 内核领域名 / 原始标识） */
+            label: string;
+        };
+        AuditDomainListDto: {
+            items: components["schemas"]["AuditDomainOptionDto"][];
+        };
         AuditLogItemDto: {
             id: string;
             /** @description ISO 时间 */
@@ -2002,6 +2045,8 @@ export interface components {
             id: string;
             code: string;
             name: string;
+            /** @description 租户子域前缀（R-租户-006）；开通时可选设置，创建后锁定 */
+            subdomain?: string | null;
             planId: string;
             planName: string;
             /** @enum {string} */
@@ -2099,7 +2144,7 @@ export interface components {
         TenantCreateBodyDto: {
             /**
              * @description 租户名称
-             * @example 万木客
+             * @example 合拍
              */
             name: string;
             /** @description 套餐 id */
@@ -2342,6 +2387,8 @@ export interface components {
             isTenantHost: boolean;
             /** @description 命中子域时，对应租户是否启用 */
             tenantActive: boolean;
+            /** @description 主站地址（基域或 TENANT_PUBLIC_BASE_URL 拼出）；未配置时为空 */
+            mainSiteUrl?: string | null;
         };
         LoginBodyDto: {
             /**
@@ -2391,7 +2438,7 @@ export interface components {
         RegisterBodyDto: {
             /**
              * @description 企业名称
-             * @example 万木客
+             * @example 合拍
              */
             companyName: string;
             /**
@@ -2975,10 +3022,10 @@ export interface components {
         };
         FinanceCategorySubtotalDto: {
             /**
-             * @description 经营收支项（固定五项输出）
+             * @description 经营收支项（固定六项输出，含净额）
              * @enum {string}
              */
-            category: "sales_revenue" | "other_revenue" | "purchase_expense" | "labor_cost" | "operating_expense";
+            category: "sales_revenue" | "other_revenue" | "purchase_expense" | "labor_cost" | "operating_expense" | "net_amount";
             /** @description 金额（正数，无数据为 0.00） */
             amount: string;
         };
@@ -2995,7 +3042,7 @@ export interface components {
             purchaseCount: number;
             /** @description 计入经营收支的流水条数 */
             cashEntryCount: number;
-            /** @description 分类小计（五项固定输出） */
+            /** @description 分类小计（六项固定输出，含净额） */
             categories: components["schemas"]["FinanceCategorySubtotalDto"][];
         };
         FinanceAccountDto: {
@@ -3734,6 +3781,11 @@ export interface components {
             receivedAmount: string;
             /** @description 现结收款账户 id */
             settleAccountId?: string | null;
+            /**
+             * @description 材料成本状态（待补 / 已锁定）；不依赖 profit:view，销售可直接用于保存前提示
+             * @enum {string}
+             */
+            materialCostStatus: "pending" | "final";
         };
         SaleOrderListDto: {
             /** @description 总数 */
@@ -3849,6 +3901,11 @@ export interface components {
             receivedAmount: string;
             /** @description 现结收款账户 id */
             settleAccountId?: string | null;
+            /**
+             * @description 材料成本状态（待补 / 已锁定）；不依赖 profit:view，销售可直接用于保存前提示
+             * @enum {string}
+             */
+            materialCostStatus: "pending" | "final";
             /** @description 客户编号（取自客户档案当前记录） */
             customerCode?: string | null;
             /** @description 客户档案是否已删除（历史单据仍可读） */
@@ -4330,7 +4387,7 @@ export interface components {
             customerName: string;
             /**
              * @description 使用范围
-             * @default domestic
+             * @default export
              * @enum {string}
              */
             destination: "export" | "domestic";
@@ -4383,8 +4440,15 @@ export interface components {
             name: string;
             /** @description 密度（kg/m³） */
             densityKgM3: number;
-            /** @description 采购单价（元/m³） */
-            pricePerM3: string;
+            /**
+             * @description 计价单位；本期固定 m3（m² / 件计价待价格数据）
+             * @enum {string}
+             */
+            pricingUnit: "m3" | "m2" | "m" | "piece";
+            /** @description 单价（按计价单位） */
+            unitPrice: string;
+            /** @description 默认损耗率（0–1） */
+            wastePct: number;
             /** @description 出口是否通常需要熏蒸 */
             fumigation: boolean;
             /** @description 图纸颜色 */
@@ -4416,6 +4480,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    AuditController_domains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditDomainListDto"];
+                };
             };
         };
     };
@@ -5162,6 +5245,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantSubdomainCheckDto"];
+                };
+            };
+        };
+    };
+    TenantSelfBrandingController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantBrandingDto"];
                 };
             };
         };
@@ -6910,6 +7012,10 @@ export interface operations {
                 pageSize?: number;
                 /** @description 页码，默认 1 */
                 page?: number;
+                /** @description 生产批次 id */
+                batchId?: string;
+                /** @description 结转状态 */
+                settlementStatus?: "pending" | "settled";
                 /** @description 领用日期止（YYYY-MM-DD） */
                 dateTo?: string;
                 /** @description 领用日期起（YYYY-MM-DD） */
@@ -7049,6 +7155,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description 页码，默认 1 */
                 page?: number;
+                /** @description 生产批次 id */
+                batchId?: string;
                 /** @description 产出日期止（YYYY-MM-DD） */
                 dateTo?: string;
                 /** @description 产出日期起（YYYY-MM-DD） */

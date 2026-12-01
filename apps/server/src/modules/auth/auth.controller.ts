@@ -1,4 +1,4 @@
-﻿﻿import {
+import {
   Body,
   Controller,
   Get,
@@ -30,7 +30,7 @@ import { AuditAction, SkipAudit } from '../../common/decorators/audit-action.dec
 import { auditRequestMeta } from '../../common/audit.util.js';
 import { resolveRequestHost } from '../../common/request-host.js';
 import { RateLimit } from '../../common/decorators/rate-limit.decorator.js';
-import { AuditService } from '../audit/index.js';
+import { AuditService, PlatformAuditService } from '../audit/index.js';
 import {
   changePasswordSchema,
   joinContextQuerySchema,
@@ -51,6 +51,7 @@ import {
   AUTH_COOKIE_NAME,
   AUTH_COOKIE_PATH,
   REFRESH_REMEMBER_TTL_DAYS,
+  refreshCookieSecure,
 } from './auth.constants.js';
 import { AuthService } from './auth.service.js';
 import { ChangePasswordBodyDto } from './dto/change-password.dto.js';
@@ -77,6 +78,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly audit: AuditService,
+    private readonly platformAudit: PlatformAuditService,
     private readonly branding: TenantBrandingService,
     private readonly invites: InviteService,
   ) {}
@@ -151,10 +153,30 @@ export class AuthController {
         typeof (response as { code?: unknown }).code === 'string'
           ? (response as { code: string }).code
           : null;
-      // 手机号命中时可按其租户归属审计；未命中无法归属租户，不落库。
+      // 手机号命中时可按其租户归属审计；未命中无法归属租户，写入平台审计（脱敏手机号），
+      // 用于识别撞库式失败，不暴露手机号是否已注册。
       const context = await this.authService
         .findLoginAuditContext(body.phone)
         .catch(() => null);
+      if (!context) {
+        const maskedPhone = `${body.phone.slice(0, 3)}****${body.phone.slice(-4)}`;
+        void this.platformAudit.write({
+          actorUsername: maskedPhone,
+          domain: 'auth',
+          action: 'login',
+          actionLabel: '租户登录',
+          objectType: 'user',
+          result: 'failed',
+          statusCode,
+          errorCode,
+          method: req.method,
+          path: req.path,
+          ip: requestMeta.ip,
+          userAgent: requestMeta.userAgent,
+          requestId: requestMeta.requestId,
+          payload: { method: req.method, path: req.path },
+        });
+      }
       if (context) {
         void runWithTenant(context.tenantId, () =>
           this.audit.write({
@@ -425,8 +447,8 @@ export class AuthController {
     res.cookie(AUTH_COOKIE_NAME, refreshToken, {
       httpOnly: true,
       sameSite: 'lax',
-      // 本地开发为 http；生产全站 HTTPS（技术方案 §8.1）后改由环境控制
-      secure: false,
+      // 环境驱动（技术方案 §8.1 / §9.5）：HTTPS 部署后 COOKIE_SECURE=true
+      secure: refreshCookieSecure(),
       path: AUTH_COOKIE_PATH,
       maxAge: rememberMe ? REFRESH_REMEMBER_TTL_DAYS * DAY_MS : undefined,
     });

@@ -631,6 +631,9 @@ test('包装设计：铺板自动 / 手动、上限提示与木箱参数联动',
   await unitPanel.getByRole('button', { name: 'ExPak 箱 · ExPak-P 套筒箱' }).click();
   await expect(toolPanel.getByLabel('舌槽')).toContainText('有');
   await expect(toolPanel.getByLabel('折叠钢边')).toContainText('有');
+  // 构件来源按 ExPak 派生判定：全部为自动，不应被木箱派生误判为手动覆盖
+  await toolPanel.getByRole('tab', { name: '构件', exact: true }).click();
+  await expect(toolPanel.locator('table').getByText('手动', { exact: true })).toHaveCount(0);
   await toolPanel.getByRole('tab', { name: '料单', exact: true }).click();
   await expect(toolPanel.getByText('铰链（折叠钢带）')).toBeVisible();
   await page

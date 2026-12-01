@@ -21,7 +21,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { api } from '@/lib/api';
-import { formatAmount, formatQuantity } from '@/lib/format';
+import { formatAmount, formatQuantity, formatVolume } from '@/lib/format';
 
 // 生产批次列表（product/生产与库存.md R-生产-006）。
 
@@ -293,7 +293,7 @@ export default function ProductionBatchesPage(): React.ReactElement {
                   <TableCell>{row.batchDate}</TableCell>
                   <TableCell>{KIND_LABELS[row.kind] ?? row.kind}</TableCell>
                   <TableCell>{STATUS_LABELS[row.status] ?? row.status}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatQuantity(row.timberVolume)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatVolume(row.timberVolume)}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatAmount(row.timberAmount)}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatQuantity(row.timberUnitCost)}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatAmount(row.pendingAmount)}</TableCell>

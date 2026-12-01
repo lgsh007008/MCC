@@ -59,6 +59,20 @@ describe('供应商列表排序（契约/集成）', () => {
   const http = () => request(app.getHttpServer());
   const auth = (req: request.Test): request.Test => req.set('Authorization', `Bearer ${accessToken}`);
 
+  it('编号跨 5 位边界：已有 SP-99999 时仍能生成更大编号', async () => {
+    const boundaryName = `it-supplier-boundary-${Date.now()}`;
+    const existing = await db.supplier.findFirst({ where: { code: 'SP-99999' } });
+    if (!existing) {
+      await db.supplier.create({
+        data: { tenantId: TEST_TENANT_ID, code: 'SP-99999', name: boundaryName },
+      });
+    }
+    const res = await auth(http().post(`/${API_PREFIX}/suppliers`)).send({ name: boundaryName });
+    expect(res.status).toBe(201);
+    expect(String(res.body.code)).toMatch(/^SP-\d{6,}$/);
+    expect(Number(String(res.body.code).slice(3))).toBeGreaterThan(99999);
+  });
+
   it('sortOrder 按创建日期正 / 倒序返回，默认倒序', async () => {
     const older = await auth(http().post(`/${API_PREFIX}/suppliers`)).send({ name: olderName });
     const newer = await auth(http().post(`/${API_PREFIX}/suppliers`)).send({ name: newerName });

@@ -20,7 +20,7 @@ import {
   MobileListState,
 } from '@/components/mobile/list';
 import { api } from '@/lib/api';
-import { formatAmount, formatQuantity } from '@/lib/format';
+import { formatAmount, formatQuantity, formatVolume } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 // 移动盘点记录列表（product/生产与库存.md R-生产-003）：
@@ -183,7 +183,7 @@ function MobileInventoryCountsPageInner(): React.ReactElement {
           note={row.note || undefined}
           footer={
             row.targetType === 'timber'
-              ? `方木差异 ${formatQuantity(row.timberDifferenceVolume)} m³`
+              ? `方木差异 ${formatVolume(row.timberDifferenceVolume)} m³`
               : `原木差异 ${formatQuantity(row.rawDifferenceTons)} 吨`
           }
         />

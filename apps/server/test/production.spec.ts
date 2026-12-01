@@ -604,6 +604,28 @@ describe('生产与库存接口（契约/集成）', () => {
       });
     expect(empty.status).toBe(400);
     expect(empty.body.code).toBe('COUNT_NO_LINES');
+
+    // 盘点只能盘当前库存已有规格：凭空新增规格应拒绝
+    const unknownSpec = await http()
+      .post(`/${API_PREFIX}/inventory/counts`)
+      .set(auth(token))
+      .set('Idempotency-Key', `count-unknown-spec-${stamp}`)
+      .send({
+        targetType: 'timber',
+        countDate: '2026-01-07',
+        note: '',
+        timber: [
+          {
+            lengthMm: 1234,
+            widthMm: 56,
+            heightMm: 7,
+            actualQuantity: '1.0000',
+            reason: 'other',
+          },
+        ],
+      });
+    expect(unknownSpec.status).toBe(400);
+    expect(unknownSpec.body.code).toBe('COUNT_UNKNOWN_SPEC');
   });
 
   it('生产批次：关闭时结清剩余待结转，并锁定领用与产出', async () => {

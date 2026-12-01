@@ -32,6 +32,7 @@ import {
   OPS_AUTH_COOKIE_NAME,
   OPS_AUTH_COOKIE_PATH,
   REFRESH_REMEMBER_TTL_DAYS,
+  refreshCookieSecure,
 } from './auth.constants.js';
 import { ChangePasswordBodyDto } from './dto/change-password.dto.js';
 import {
@@ -93,7 +94,7 @@ export class PlatformAuthController {
       res.cookie(OPS_AUTH_COOKIE_NAME, result.refreshToken, {
         httpOnly: true,
         sameSite: 'lax',
-        secure: false,
+        secure: refreshCookieSecure(),
         path: OPS_AUTH_COOKIE_PATH,
         maxAge: result.rememberMe ? REFRESH_REMEMBER_TTL_DAYS * DAY_MS : undefined,
       });

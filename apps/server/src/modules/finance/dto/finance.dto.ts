@@ -8,8 +8,15 @@ import { ApiProperty } from '@nestjs/swagger';
 export class FinanceCategorySubtotalDto {
   @ApiProperty({
     type: String,
-    enum: ['sales_revenue', 'other_revenue', 'purchase_expense', 'labor_cost', 'operating_expense'],
-    description: '经营收支项（固定五项输出）',
+    enum: [
+      'sales_revenue',
+      'other_revenue',
+      'purchase_expense',
+      'labor_cost',
+      'operating_expense',
+      'net_amount',
+    ],
+    description: '经营收支项（固定六项输出，含净额）',
   })
   category!: string;
 
@@ -30,6 +37,6 @@ export class FinanceSummaryDto {
   purchaseCount!: number;
   @ApiProperty({ type: Number, description: '计入经营收支的流水条数' })
   cashEntryCount!: number;
-  @ApiProperty({ type: () => [FinanceCategorySubtotalDto], description: '分类小计（五项固定输出）' })
+  @ApiProperty({ type: () => [FinanceCategorySubtotalDto], description: '分类小计（六项固定输出，含净额）' })
   categories!: FinanceCategorySubtotalDto[];
 }

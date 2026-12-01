@@ -1,0 +1,8 @@
+# Shell 脚本强制 LF：在 Windows 检出后若为 CRLF，容器/服务器上的 bash 会报
+# syntax error near unexpected token `$'{\r'`，发布直接中断（2026-12-01 实际发生）。
+*.sh text eol=lf
+
+# 部署资产按文本处理，保持 LF 便于服务器直接读取
+deploy/Caddyfile text eol=lf
+deploy/docker-compose.caddy.yml text eol=lf
+*.yml text eol=lf

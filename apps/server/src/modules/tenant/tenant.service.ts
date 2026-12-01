@@ -7,6 +7,7 @@ import {
   normalizeOverrides,
   resolveEffectiveFeatures,
   type FeatureCode,
+  type ModuleKey,
   type PackageCreateInput,
   type PackageStatusInput,
   type PackageUpdateInput,
@@ -27,6 +28,7 @@ import {
   type TenantPlanInput,
   type TenantStatusInput,
   type TenantUpdateInput,
+  tenantSubdomainSchema,
 } from '@mcc/shared';
 import { problem } from '../../common/http-problem.js';
 import { PrismaService } from '../../common/prisma.service.js';
@@ -65,7 +67,7 @@ type ExtensionAvailability =
   | { scope: 'pending' };
 
 const EXTENSION_MODULES: Record<
-  string,
+  ModuleKey,
   {
     name: string;
     defaultGroup: string;
@@ -695,7 +697,7 @@ export class TenantService {
     const skipped: string[] = [];
     await this.prisma.client.$transaction(async (tx) => {
       for (const moduleKey of selected) {
-        const meta = EXTENSION_MODULES[moduleKey]!;
+        const meta = EXTENSION_MODULES[moduleKey as ExtensionModuleKey]!;
         const active = await tx.tenantFeatureDefinition.findFirst({
           where: { tenantId, moduleKey, status: 'ACTIVE' },
           select: { id: true },
@@ -798,11 +800,13 @@ export class TenantService {
       throw problem(400, 'PLAN_INACTIVE', '套餐已停用，不能用于开通租户');
     }
 
+    const subdomain = await this.resolveCreateSubdomain(input.subdomain);
     const id = await this.insertTenant({
       name: input.name,
       planId: input.planId,
       note: input.note,
       source: 'OPS',
+      subdomain,
     });
     return this.detailOf(id);
   }
@@ -992,11 +996,36 @@ export class TenantService {
 
   // 编号生成：事务内取 TN- 前缀最大流水 + 1，唯一约束兜底并发冲突（design/租户.md §4）。
   // 运营开通与自助注册共用；source 只在此处按入口写入，创建后不可编辑。
+  // 开通时的子域前缀（R-租户-006）：可选、需过格式 / 保留词 / 唯一性校验；创建后锁定。
+  private async resolveCreateSubdomain(raw: string | null): Promise<string | null> {
+    const value = (raw ?? '').trim();
+    if (!value) {
+      return null;
+    }
+    const parsed = tenantSubdomainSchema.safeParse(value);
+    if (!parsed.success) {
+      throw problem(
+        400,
+        'SUBDOMAIN_INVALID',
+        parsed.error.issues[0]?.message ?? '子域前缀不合法',
+      );
+    }
+    const conflict = await this.prisma.client.tenant.findFirst({
+      where: { subdomain: { equals: parsed.data, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (conflict) {
+      throw problem(409, 'SUBDOMAIN_TAKEN', '该子域前缀已被占用');
+    }
+    return parsed.data;
+  }
+
   private async insertTenant(input: {
     name: string;
     planId: string;
     note: string;
     source: 'OPS' | 'SELF_REGISTER';
+    subdomain?: string | null;
   }): Promise<string> {
     const maxAttempts = 3;
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -1017,6 +1046,7 @@ export class TenantService {
               planId: input.planId,
               note: input.note,
               source: input.source,
+              subdomain: input.subdomain ?? null,
             },
           });
         });
@@ -1105,6 +1135,7 @@ export class TenantService {
       id: row.id,
       code: row.code,
       name: row.name,
+      subdomain: row.subdomain,
       planId: row.planId,
       planName: row.plan.name,
       status: row.status === 'ACTIVE' ? 'active' : 'suspended',

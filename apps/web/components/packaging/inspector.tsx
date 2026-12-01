@@ -31,7 +31,12 @@ import { Select } from '@/components/ui/select';
 import { CuttingView } from './cutting-view';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import type { ProjectState, UnitDraft, UnitIssues } from '@/lib/packaging/document';
+import {
+  productionQuantityOf,
+  type ProjectState,
+  type UnitDraft,
+  type UnitIssues,
+} from '@/lib/packaging/document';
 import { BomSummary } from './bom-summary';
 import { PanelHandle } from './panel-handle';
 import { PartTable } from './part-table';
@@ -250,7 +255,7 @@ function NumberField({
 
 function TotalsList({ bom }: { bom: PalletBom }): React.ReactElement {
   const rows = [
-    { label: '采购体积', value: `${bom.grossVolumeM3.toFixed(3)} m³` },
+    { label: '采购体积', value: `${bom.grossVolumeM3.toFixed(4)} m³` },
     { label: '估算重量', value: `${bom.weightKg.toFixed(1)} kg` },
     { label: '材料费', value: `¥${bom.materialCost.toFixed(2)}` },
     { label: '加工费', value: `¥${bom.processCost.toFixed(2)}` },
@@ -653,6 +658,7 @@ export function Inspector({
             </div>
             <BomSummary
               bom={bom}
+              productionQuantity={productionQuantityOf(unit)}
               issues={[]}
               showIssues={false}
               showMetrics={false}

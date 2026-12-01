@@ -11,7 +11,7 @@ import { useCan } from '@/components/auth/permission-context';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
-import { formatAmount, formatQuantity } from '@/lib/format';
+import { formatAmount, formatQuantity, formatVolume } from '@/lib/format';
 
 // 库存页（product/生产与库存.md R-生产-002）：
 // 原木 / 方木两个页内 Tab，URL ?tab=timber；期初入口始终显示；盘点入口只走「库存盘点」菜单。
@@ -170,7 +170,7 @@ export default function InventoryPage(): React.ReactElement {
                 <div className="rounded-lg border border-border bg-card p-4">
                   <p className="text-xs text-muted-foreground">方木库存（m³）</p>
                   <p className={`mt-1 text-2xl tabular-nums ${data.timber.negative ? 'text-destructive' : ''}`}>
-                    {formatQuantity(data.timber.quantity)}
+                    {formatVolume(data.timber.quantity)}
                   </p>
                 </div>
                 <div className="rounded-lg border border-border bg-card p-4">
@@ -204,7 +204,7 @@ export default function InventoryPage(): React.ReactElement {
                           <TableCell className="tabular-nums">{line.lengthMm}</TableCell>
                           <TableCell className="tabular-nums">{line.widthMm}</TableCell>
                           <TableCell className="tabular-nums">{line.heightMm}</TableCell>
-                          <TableCell className={`text-right tabular-nums ${line.negative ? 'text-destructive' : ''}`}>{formatQuantity(line.quantity)}</TableCell>
+                          <TableCell className={`text-right tabular-nums ${line.negative ? 'text-destructive' : ''}`}>{formatVolume(line.quantity)}</TableCell>
                           <TableCell className="text-right tabular-nums">{formatQuantity(line.unitCost)}</TableCell>
                           <TableCell className="text-right tabular-nums">{formatAmount(line.amount)}</TableCell>
                           <TableCell>{line.negative ? '负库存' : '正常'}</TableCell>
@@ -243,7 +243,7 @@ export default function InventoryPage(): React.ReactElement {
                           </TableCell>
                           <TableCell>{batch.batchDate}</TableCell>
                           <TableCell>{batch.status === 'open' ? '进行中' : batch.kind === 'opening' ? '期初' : '已关闭'}</TableCell>
-                          <TableCell className="text-right tabular-nums">{formatQuantity(batch.timberVolume)}</TableCell>
+                          <TableCell className="text-right tabular-nums">{formatVolume(batch.timberVolume)}</TableCell>
                           <TableCell className="text-right tabular-nums">{formatAmount(batch.timberAmount)}</TableCell>
                           <TableCell className="text-right tabular-nums">{formatQuantity(batch.timberUnitCost)}</TableCell>
                           <TableCell className="text-right tabular-nums">{formatAmount(batch.pendingAmount)}</TableCell>
@@ -255,7 +255,7 @@ export default function InventoryPage(): React.ReactElement {
                         <TableCell>负库存缺口</TableCell>
                         <TableCell>—</TableCell>
                         <TableCell>不计入批次</TableCell>
-                        <TableCell className="text-right tabular-nums text-destructive">{formatQuantity(data.shortfallVolume)}</TableCell>
+                        <TableCell className="text-right tabular-nums text-destructive">{formatVolume(data.shortfallVolume)}</TableCell>
                         <TableCell className="text-right tabular-nums text-destructive">{formatAmount(data.shortfallAmount)}</TableCell>
                         <TableCell className="text-right">—</TableCell>
                         <TableCell className="text-right">—</TableCell>

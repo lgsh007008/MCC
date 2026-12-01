@@ -31,7 +31,7 @@ modules/customer/
 
 | 表 | 字段要点 | 备注 |
 | --- | --- | --- |
-| `customer` | 编号（唯一）、名称、联系信息、期初欠款、状态、备注 | 通用字段（主键、`tenant_id`、`created_at/updated_at`、`deleted_at`）按技术方案 §5.1；编号唯一约束按租户复合 `(tenant_id, code)` |
+| `customer` | 编号（唯一）、名称（≤100）、联系信息（≤200）、期初欠款、状态、备注（≤500） | 通用字段（主键、`tenant_id`、`created_at/updated_at`、`deleted_at`）按技术方案 §5.1；编号唯一约束按租户复合 `(tenant_id, code)`；长度限制由 `@mcc/shared` 的 `customerInputSchema` 统一校验 |
 
 - 客户名称**不建唯一索引**（需求：只做重名提示）；重名为服务层查询，命中即回提示，不阻断写入
 - 状态存可读字符串枚举 `active` / `inactive`（§6.5 禁魔法数字）
@@ -41,7 +41,10 @@ modules/customer/
 
 ## 3. 编号生成
 
-- 客户编号 `CT-#####`：保存时事务内取 `CT-` 前缀的最大流水 +1 生成（不含日期）；唯一约束兜底并发冲突，冲突重试
+- 客户编号 `CT-#####`：保存时事务内按**数值**取 `CT-` 前缀的最大流水 +1 生成（不含日期）：
+  `SELECT MAX(CAST(SUBSTRING("code" FROM 4) AS INTEGER)) FROM "customers" WHERE "code" ~ '^CT-[0-9]+$' AND "tenant_id" = <当前租户>`（`tenant_id` 为 TEXT，不做 uuid 转换）
+- 不得按 `code` 字符串倒序取最大：字典序下 `CT-99999` 大于 `CT-100000`，第 10 万个客户会取到重复编号
+- 唯一约束兜底并发冲突，冲突重试
 - 全局格式见 `1-产品文档.md`「五、全局编号规范」，本域常量只登记前缀与位数
 - 租户内递增，超出 5 位自然进位；只读、永不复用，停用不回收
 
@@ -55,6 +58,10 @@ modules/customer/
 - 状态切换记审计（技术方案 §8.5 全量写操作）
 - 停用不做「在途单据」校验：本轮无在途概念，历史单照常可查
 
+## 4.1 审计
+
+- **全量写操作审计**：新建、更新、启用 / 停用、批量启用 / 停用、删除、批量删除全部经全局 `AuditInterceptor` 写 `event_logs`，`domain = customer`、`objectType = customer`；批量动作各记一条，payload 含 `ids` 条数与目标状态，不展开逐条。
+
 ## 5. 接口清单
 
 > 契约由 NestJS 装饰器代码生成 OpenAPI（技术方案 §6.1 / ADR-006），本文不手写参数与响应细节，只列清单。
@@ -63,7 +70,7 @@ modules/customer/
 | --- | --- | --- |
 | list | `GET /api/v1/customers` | 列表（筛选：名称模糊、状态；排序：createdAt；分页） |
 | detail | `GET /api/v1/customers/:id` | 详情 |
-| create | `POST /api/v1/customers` | 新建（编号自动生成；重名仅回提示不阻断） |
+| create | `POST /api/v1/customers` | 新建（编号自动生成；重名仅回提示不阻断；支持 `Idempotency-Key`，同键返回首请求结果） |
 | update | `PUT /api/v1/customers/:id` | 更新（名称、联系信息、期初欠款、备注） |
 | set-status | `PATCH /api/v1/customers/:id/status` | 启用 / 停用（单条，行内操作） |
 | batch-status | `POST /api/v1/customers/batch-status` | 批量启用 / 停用：body `{ ids, status }`，只更新状态与目标不同的未删行，返回实际变更条数 `updated`；已处于目标状态或不存在/已删的静默跳过 |
@@ -81,6 +88,7 @@ modules/customer/
 
 - 列表页（`/admin/customers`）：筛选 / 排序 / 分页按列表页模式（组件拼装见 `design/平台布局.md` §1.5）；首列多选与表头本页全选，翻页 / 改筛选 / 改排序清空选择；行操作 = 查看 / 编辑 / 停用（启用）/ 删除；选中后批量操作区出现批量启用 / 批量停用 / 批量删除，按钮可用性按「将有变更的行数」计算（为 0 时禁用），动作经 `useConfirm` 确认并在弹层内执行（design/平台布局.md §1.7）；单条停用与删除确认、单条启用直接执行；删除确认文案中的销售单数量取自 order 方量汇总接口的 `orderCount`，历史保留与编号不回收写入正文
 - **应收取数（引用 finance）**：与方量同一批 id 并行调用 `GET /api/v1/finance/receivables?customerIds=`（每批 ≤200）；列表只取 `outstanding` 一列（右对齐，负数显示「金额（预收）」），详情取 `sales` / `receipts` / `outstanding` 三项（期初欠款直接取客户本体字段，非 0 时展示）；不参与排序、不改变分页策略；接口失败时显示 `0.00`，不阻断列表加载
+- **派生列权限**：`useCan('order:view')` 为假时累计方量显示「—」且排序头禁用（`disabledHint` =「无订单查看权限」），删除 / 批量删除确认中的销售单数改为「销售单数不可见（无订单查看权限）」；`useCan('finance:view')` 为假时欠款列显示「—」；派生接口失败或无权限（403）时该列保持「—」，不把缺失数据当 0 展示
 - **累计方量排序的取数策略（受控例外，技术方案 §6.3）**：
   - 适用范围：仅客户列表页的「累计下单方量」列；其余列表页仍走服务端分页
   - 规模阈值：客户总数 ≤ 500 时，前端先探总数，再并行取全部页（每页 100），方量按每批 ≤200 个 id 调 order 汇总接口，合并后**客户端排序 + 客户端分页（20/页）**；排序对筛选后全量生效
@@ -89,7 +97,7 @@ modules/customer/
   - 退出方案：达到阈值后改由 order 域（数据主人）提供「客户方量排行」查询接口——接收 customer 域给出的筛选后 id 集合，返回按方量排序的一页数据与总数；customer 页面只取当前页 20 条明细，客户端分页与本例外一并删除
 - 表单页：新建与编辑共用；名称失焦调 `name-check`，命中则显示「已存在同名客户」提示，不阻断保存；编号字段始终渲染，新建时只读显示占位「系统生成」，编辑时只读显示真实编号；PC 页面用 `components/admin/page-frame.tsx`，标题由页面传入（新建客户 / 编辑客户 + 编号），保存 / 取消与错误提示放固定操作区，中间内容独立滚动
 - 详情页：只读展示 + 编辑入口；不嵌销售单列表（需求明确不做）；累计下单方量同列表页取数方式（单 id 调汇总接口），应收三项单 id 调 finance 批量应收接口（负数为预收）；PC 页面用 `PageFrame`，标题 = 名称 + 编号括注，编辑 / 返回列表放固定操作区，信息条与主体随内容区滚动
-- 移动页（移动 Web `/m`，ADR-011）：路由 `/m/customers`（列表）、`/m/customers/new`、`/m/customers/[id]`（详情）、`/m/customers/[id]/edit`；列表用 `components/mobile/list.tsx` 的 `MobileListPage` 骨架与共用件（搜索框按 `name` 模糊、卡片、加载更多、空态），`customer:manage` 时底部固定「新建客户」主按钮（与销售单同位置同形态）；详情复用 `GET /api/v1/customers/{id}`，启停用调 `PATCH /api/v1/customers/{id}/status`（停用 `useConfirm` 确认、启用直接执行），删除前调 `GET /api/v1/sale-orders/customer-volume-summary?customerIds=` 取 `orderCount` 写入确认文案，删除调 `DELETE /api/v1/customers/{id}` 后 `router.replace('/m/customers')`；表单组件 `components/mobile/customer-form.tsx` 新建 / 编辑共用，名称失焦调 `name-check` 提示重名但不阻断；**移动端不展示编号（累计四项展示：并发调 `sale-orders/customer-volume-summary` 取方量、`finance/receivables` 取销售 / 收款 / 欠款，与 PC 同源，失败降级为 0 且不阻塞页面）、不解析拨号、不做批量**；权限：查看 `customer:view`、写操作 `customer:manage`
+- 移动页（移动 Web `/m`，ADR-011）：路由 `/m/customers`（列表）、`/m/customers/new`、`/m/customers/[id]`（详情）、`/m/customers/[id]/edit`；列表用 `components/mobile/list.tsx` 的 `MobileListPage` 骨架与共用件（搜索框按 `name` 模糊、卡片、加载更多、空态），`customer:manage` 时底部固定「新建客户」主按钮（与销售单同位置同形态）；详情复用 `GET /api/v1/customers/{id}`，启停用调 `PATCH /api/v1/customers/{id}/status`（停用 `useConfirm` 确认、启用直接执行），删除前调 `GET /api/v1/sale-orders/customer-volume-summary?customerIds=` 取 `orderCount` 写入确认文案，删除调 `DELETE /api/v1/customers/{id}` 后 `router.replace('/m/customers')`；表单组件 `components/mobile/customer-form.tsx` 新建 / 编辑共用，名称失焦调 `name-check` 提示重名但不阻断，联系信息用 `Textarea`（`min-h-12`，可分行填写）；**移动端不展示编号（累计四项展示：并发调 `sale-orders/customer-volume-summary` 取方量、`finance/receivables` 取销售 / 收款 / 欠款，与 PC 同源，失败降级为 0 且不阻塞页面）、不解析拨号、不做批量**；权限：查看 `customer:view`、写操作 `customer:manage`
 - 菜单与路由：`/admin/customers` 登记入 `product/平台布局.md` 菜单表，并在 `apps/web/lib/nav.ts` 增「客户」分组；路由与守卫结构见 `design/平台布局.md` §1.2
 
 ## 7. 与其他领域的边界
@@ -148,6 +156,15 @@ modules/customer/
 | 位置 | 类型 | 原本 | 现在 | 原因 |
 | --- | --- | --- | --- | --- |
 | 头部声明 | 新增 | 头部无模块标识、适用范围与启用方式声明 | 头部增补三项声明：模块标识 `customer`、适用范围（TN-00001）、启用方式（租户扩展登记，module + scope 双闸门，无 feature 门） | ADR-017 采纳：扩展成为业务模块唯一启用源 |
+
+### v20261201
+
+| 位置 | 类型 | 原本 | 现在 | 原因 |
+| --- | --- | --- | --- | --- |
+| 3 编号生成 | 修改 | 事务内取 `CT-` 前缀的最大流水 +1（按 `code` 排序） | 改为 raw SQL 按 `code` 数值后缀取最大 +1（`MAX(CAST(SUBSTRING("code" FROM 4) AS INTEGER))`，限定 `^CT-[0-9]+$`）；明确禁止字符串倒序取最大 | 字符串字典序下 `CT-99999 > CT-100000`，跨 5 位边界会生成重复编号 |
+| 6 前端实现节 · 列表 | 新增 | 派生列始终展示 | 无 `order:view` 时累计方量显示「—」、排序头禁用、删除确认销售单数提示不可见；无 `finance:view` 时欠款显示「—」；派生接口失败或无权限时保持「—」 | 派生值来自订单 / 财务接口，无权限角色不应看到，也不能用 0 误导 |
+| 6 前端实现节 · 移动页 | 修改 | 联系信息为单行 `Input` | 改为 `Textarea`（`min-h-12`），支持分行填写多值 | 现场录入电话、微信、地址等混合信息单行不便 |
+| 2 数据模型 / 4.1 审计 / 5 接口清单 | 修改 | 表概览未记字段长度；审计只写状态切换；新建接口未写幂等键 | 表概览补名称 ≤100 / 联系信息 ≤200 / 备注 ≤500；新增「4.1 审计」覆盖全部写操作（含批量）；create 标注 `Idempotency-Key` | 代码已有、设计文档未记，补齐文档债 |
 
 ---
 

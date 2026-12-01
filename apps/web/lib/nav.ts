@@ -159,14 +159,18 @@ export function visibleNavGroups(
   }));
   const byLabel = new Map(groups.map((group) => [group.label, group]));
 
-  // 分组与菜单顺序按代码侧 EXTENSION_NAV 的登记顺序（设计 → 销售 → 采购 → 生产 → 财务），
-  // 不依赖服务端返回顺序：落地页与折叠图标栏都需要稳定次序。
+  // 分组内菜单顺序按运营菜单设置（扩展 defaultSort，服务端已按设置覆盖并排序）；
+  // 未配置排序的扩展回退代码侧 EXTENSION_NAV 登记顺序，保证落地页与图标栏次序稳定。
   const extensionByModule = new Map(
     (extensions ?? []).map((extension) => [extension.moduleKey, extension] as const),
   );
-  for (const [moduleKey, meta] of Object.entries(EXTENSION_NAV)) {
+  const orderedModuleKeys = (extensions ?? []).length
+    ? (extensions ?? []).map((extension) => extension.moduleKey)
+    : Object.keys(EXTENSION_NAV);
+  for (const moduleKey of orderedModuleKeys) {
+    const meta = EXTENSION_NAV[moduleKey];
     const extension = extensionByModule.get(moduleKey);
-    if (!extension) {
+    if (!meta || !extension) {
       continue;
     }
     const items = meta.items
@@ -194,7 +198,16 @@ export function visibleNavGroups(
     group.items.push(...items);
   }
 
-  return groups.filter((group) => group.items.length > 0);
+  // 分组顺序固定（设计 → 销售 → 采购 → 生产 → 财务），运营排序只影响分组内菜单；
+  // 未知分组排在最后，避免新增模块打乱既有分组次序。
+  const GROUP_ORDER = ['设计', '销售', '采购', '生产', '财务'];
+  const groupRank = (label: string): number => {
+    const index = GROUP_ORDER.indexOf(label);
+    return index === -1 ? GROUP_ORDER.length : index;
+  };
+  return groups
+    .filter((group) => group.items.length > 0)
+    .sort((a, b) => groupRank(a.label) - groupRank(b.label));
 }
 
 /** 租户配置的默认落地（R-租户-005）：模块标识 → 该模块第一个有权限的菜单。

@@ -471,6 +471,8 @@ describe('包装设计接口（契约/集成）', () => {
     expect(materials.status).toBe(200);
     expect(materials.body.length).toBeGreaterThanOrEqual(11);
     expect(materials.body[0].code).toBe('pine');
+    expect(materials.body[0]).toMatchObject({ pricingUnit: 'm3', wastePct: 0.08 });
+    expect(Number(materials.body[0].unitPrice)).toBeGreaterThan(0);
 
     const templates = await auth(http().get(`/${API_PREFIX}/packaging/templates`)).query({
       unitType: 'PALLET',
@@ -478,6 +480,24 @@ describe('包装设计接口（契约/集成）', () => {
     expect(templates.status).toBe(200);
     expect(templates.body.length).toBeGreaterThanOrEqual(6);
     expect(templates.body[0].code).toBe('block');
+  });
+
+  it('模板校验：不存在或类型不匹配时拒绝保存', async () => {
+    const missing = await auth(http().post(`/${API_PREFIX}/packaging/projects`)).send({
+      ...body(),
+      name: `${projectName}-template-missing`,
+      units: body().units.map((unit) => ({ ...unit, templateCode: 'no-such-template' })),
+    });
+    expect(missing.status).toBe(400);
+    expect(missing.body.code).toBe('PACKAGING_TEMPLATE_NOT_FOUND');
+
+    const mismatched = await auth(http().post(`/${API_PREFIX}/packaging/projects`)).send({
+      ...body(),
+      name: `${projectName}-template-mismatch`,
+      units: body().units.map((unit) => ({ ...unit, templateCode: 'crate-g' })),
+    });
+    expect(mismatched.status).toBe(400);
+    expect(mismatched.body.code).toBe('PACKAGING_TEMPLATE_NOT_FOUND');
   });
 
   it('新建：PD 编号，服务端重算单元总高与体积', async () => {
@@ -490,6 +510,25 @@ describe('包装设计接口（契约/集成）', () => {
     expect(Number(res.body.totalVolumeM3)).toBeCloseTo(0.0267, 4);
     expect(res.body.units[0].parts).toHaveLength(4);
     projectId = res.body.id as string;
+  });
+
+  it('制作数量：项目合计按数量放大，单元合计保持单件', async () => {
+    const source = body();
+    const res = await auth(http().post(`/${API_PREFIX}/packaging/projects`)).send({
+      ...source,
+      name: `${projectName}-quantity`,
+      units: source.units.map((unit) => ({
+        ...unit,
+        params: { ...unit.params, productionQuantity: 3 },
+      })),
+    });
+    expect(res.status).toBe(201);
+    const unitVolume = Number(res.body.units[0].totalVolumeM3);
+    const unitWeight = Number(res.body.units[0].totalWeightKg);
+    expect(Number(res.body.totalVolumeM3)).toBeCloseTo(unitVolume * 3, 4);
+    expect(Number(res.body.totalWeightKg)).toBeCloseTo(unitWeight * 3, 0);
+    expect(Number(res.body.totalVolumeM3)).toBeGreaterThan(unitVolume * 2.5);
+    await db.packagingProject.deleteMany({ where: { name: `${projectName}-quantity` } });
   });
 
   it('木箱 G 型：模板解释、几何与料单', async () => {
@@ -648,6 +687,13 @@ describe('包装设计接口（契约/集成）', () => {
       body(),
     );
     expect(again.status).toBe(200);
+
+    // 首次保存后单元类型锁定：不能把托盘改成木箱（同类型换模板允许）
+    const locked = await auth(http().put(`/${API_PREFIX}/packaging/projects/${projectId}`)).send(
+      crateBody(),
+    );
+    expect(locked.status).toBe(400);
+    expect(locked.body.code).toBe('PACKAGING_UNIT_TYPE_LOCKED');
   });
 
   it('复制：生成新编号', async () => {

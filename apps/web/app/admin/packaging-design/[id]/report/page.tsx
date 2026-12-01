@@ -19,7 +19,9 @@ import {
   expakBoxTypeOf,
   expakDefaultFeatures,
   PACKAGING_CONCLUSION_LABELS,
+  PACKAGING_CONCLUSION_THRESHOLDS,
   PACKAGING_UNIT_TYPE_LABELS,
+  PALLET_ROLE_LABELS,
   resolveSteelBandWidth,
   validateCrateStructure,
   validateDividerStructure,
@@ -64,7 +66,8 @@ const toMaterials = (items: PackagingMaterialDto[] | undefined): PalletMaterialL
     code: item.code,
     name: item.name,
     densityKgM3: item.densityKgM3,
-    pricePerM3: Number(item.pricePerM3),
+    pricePerM3: Number(item.unitPrice),
+    wastePct: item.wastePct,
     fumigation: item.fumigation,
     color: item.color,
   }));
@@ -104,6 +107,48 @@ const toDrawingUnitType = (
 
 const unitTypeLabel = (value: string): string =>
   PACKAGING_UNIT_TYPE_LABELS[value as PackagingUnitType] ?? value;
+
+// 七节报告（product/包装设计.md R-包装设计-008 / design §5.4）：
+// ③ 工况校核为筛查口径，只按单位面积载荷给结论，不替代强度计算；
+// ⑥ 检验与运输测试计划、⑦ 标准与依据为固定建议内容，随报告输出。
+const ROLE_CONTROL_LABELS: Record<string, string> = {
+  topDeck: '板厚 × 铺板数量',
+  endDeck: '板厚 × 端板数量',
+  stringerBoard: '截面与数量',
+  block: '墩块高度与数量',
+  bottomDeck: '板厚 × 底板数量',
+  stringer: '纵梁截面与数量',
+  runner: '滑木截面与数量',
+  plywood: '板厚 × 数量',
+  spacer: '垫块尺寸与数量',
+  panel: '板厚 × 箱板数量',
+  frame: '立柱截面与数量',
+  batten: '木条截面与数量',
+  steelStrap: '钢带宽度 / 道数 / 方向',
+  dunnage: '垫木截面与数量',
+  custom: '构件尺寸与数量',
+};
+
+const entryDirectionLabel = (value: unknown): string => (value === '2' ? '两向' : '四向');
+
+const INSPECTION_PLAN = [
+  ['外观与尺寸', '全检：外形尺寸按图纸，允许偏差 ±5 mm；无开裂、缺件、错装', '合格 / 返工'],
+  ['构件与五金核对', '按 BOM 核对材料、规格与数量', '与 BOM 一致'],
+  ['紧固与钢带', '钢带道数 / 方向 / 扣舌符合图纸；钉接无松动、无露钉', '符合图纸'],
+  ['空箱搬运', '叉车或吊装空箱试搬，观察变形与异响', '无异常'],
+  ['堆码', '按合同堆码层数静置 24 h，观察变形与沉降（方法参考 GB/T 4996 / ISO 8611）', '无异常变形'],
+  ['运输', '按合同做振动或跌落试验；无约定时按实际运输方式确认', '以合同为准'],
+] as const;
+
+const STANDARD_BASIS = [
+  ['托盘尺寸与公差', 'GB/T 4995'],
+  ['托盘试验方法', 'GB/T 4996 / ISO 8611'],
+  ['普通木箱', 'GB/T 12464'],
+  ['滑木箱', 'GB/T 18925'],
+  ['框架木箱', 'GB/T 7284'],
+  ['出口木质包装', 'ISPM 15（热处理 / 熏蒸）'],
+  ['内置规则与模板', '@mcc/shared 派生规则集（随发布版本）'],
+] as const;
 
 export default function PackagingReportPage(): React.ReactElement {
   const params = useParams<{ id: string }>();
@@ -381,7 +426,7 @@ export default function PackagingReportPage(): React.ReactElement {
           <header className="border-b border-neutral-300 pb-4">
             <div className="flex items-end justify-between">
               <div>
-                <div className="text-xs tracking-[0.3em] text-neutral-500">WANMUKE</div>
+                <div className="text-xs tracking-[0.3em] text-neutral-500">HEPAIOS</div>
                 <h1 className="mt-1 text-2xl font-semibold">包装方案结构图与木材料单</h1>
               </div>
               <div className="text-right text-xs text-neutral-500">
@@ -391,7 +436,9 @@ export default function PackagingReportPage(): React.ReactElement {
             </div>
           </header>
 
-          <section className="mt-5 grid grid-cols-2 gap-x-8 gap-y-2 text-sm md:grid-cols-4">
+          <h2 className="mt-5 text-base font-semibold">① 项目摘要</h2>
+
+          <section className="mt-2 grid grid-cols-2 gap-x-8 gap-y-2 text-sm md:grid-cols-4">
             {[
               ['方案名称', project.name],
               ['客户名称', project.customerName || '—'],
@@ -420,6 +467,10 @@ export default function PackagingReportPage(): React.ReactElement {
               </div>
             ))}
           </section>
+
+          <p className="mt-3 text-xs text-neutral-500">
+            以上体积、重量与费用为项目制作合计（单件 × 制作数量）；单元页木材料单保持单件数据。
+          </p>
         </article>
 
         {units.map((item) => (
@@ -445,8 +496,10 @@ export default function PackagingReportPage(): React.ReactElement {
               </div>
             </header>
 
+            <h2 className="mt-5 text-base font-semibold">② 结构方案与构件</h2>
+
             <section
-              className={`mt-4 flex flex-wrap items-start justify-between gap-3 rounded border px-4 py-3 ${
+              className={`mt-2 flex flex-wrap items-start justify-between gap-3 rounded border px-4 py-3 ${
                 item.conclusion.level === 'excellent'
                   ? 'border-emerald-300 bg-emerald-50'
                   : item.conclusion.level === 'available'
@@ -462,41 +515,6 @@ export default function PackagingReportPage(): React.ReactElement {
               </div>
               <p className="basis-full text-xs text-neutral-600">
                 {item.conclusion.reasons[0] ?? '结构完整，未发现错误级校验。'}
-              </p>
-            </section>
-
-            <section
-              className={`mt-4 break-inside-avoid rounded border px-4 py-3 ${
-                item.conclusion.level === 'excellent'
-                  ? 'border-emerald-300 bg-emerald-50'
-                  : item.conclusion.level === 'available'
-                    ? 'border-amber-300 bg-amber-50'
-                    : 'border-red-300 bg-red-50'
-              }`}
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <b className="text-sm">
-                  结论：{PACKAGING_CONCLUSION_LABELS[item.conclusion.level]}
-                </b>
-                <span className="font-mono text-xs tabular-nums">
-                  {item.conclusion.areaLoadKgM2 === null
-                    ? '单位面积载荷 未评估'
-                    : `单位面积载荷 ${item.conclusion.areaLoadKgM2.toFixed(1)} kg/m²`}
-                </span>
-              </div>
-              <div className="mt-1 text-xs text-neutral-600">
-                目标载荷 {item.unit.targetLoadKg ?? '—'} kg · 底面积{' '}
-                {item.conclusion.areaM2.toFixed(2)} m²
-              </div>
-              {item.conclusion.reasons.length > 0 ? (
-                <ul className="mt-1 list-disc pl-5 text-xs leading-relaxed">
-                  {item.conclusion.reasons.map((reason) => (
-                    <li key={reason}>{reason}</li>
-                  ))}
-                </ul>
-              ) : null}
-              <p className="mt-1 text-[11px] text-neutral-500">
-                {item.conclusion.disclaimer}
               </p>
             </section>
 
@@ -621,19 +639,213 @@ export default function PackagingReportPage(): React.ReactElement {
               </p>
             </section>
 
-            <section className="mt-4 break-inside-avoid text-xs text-neutral-600">
-              <h3 className="mb-1 text-sm font-semibold text-black">基础校验</h3>
-              {item.issues.length ? (
-                <ul className="list-disc pl-5">
-                  {item.issues.map((issue) => (
-                    <li key={issue.message} className={issue.level === 'error' ? 'text-red-700' : 'text-amber-700'}>
-                      {issue.message}
-                    </li>
+            <section className="mt-5 break-inside-avoid text-xs text-neutral-600">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-base font-semibold text-black">③ 使用工况校核</h2>
+                <span className="text-neutral-500">
+                  {item.conclusion.areaLoadKgM2 === null
+                    ? '可评估工况 0 项'
+                    : `可评估工况 1 项 · 通过 ${
+                        item.conclusion.areaLoadKgM2 <=
+                        PACKAGING_CONCLUSION_THRESHOLDS.availableKgM2
+                          ? 1
+                          : 0
+                      } 项`}
+                </span>
+              </div>
+              <table className="mt-2 w-full border-collapse text-xs">
+                <thead>
+                  <tr className="bg-neutral-100 text-left">
+                    <th className="border border-neutral-300 px-2 py-1.5">工况</th>
+                    <th className="border border-neutral-300 px-2 py-1.5">筛查口径</th>
+                    <th className="border border-neutral-300 px-2 py-1.5">结果</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="border border-neutral-300 px-2 py-1.5">地面静载与堆码</td>
+                    <td className="border border-neutral-300 px-2 py-1.5">
+                      {item.conclusion.areaLoadKgM2 === null
+                        ? '未填写目标载荷，未评估'
+                        : `单位面积载荷 ${item.conclusion.areaLoadKgM2.toFixed(1)} kg/m²（阈值 ≤${PACKAGING_CONCLUSION_THRESHOLDS.availableKgM2}）`}
+                    </td>
+                    <td className="border border-neutral-300 px-2 py-1.5">
+                      {item.conclusion.areaLoadKgM2 === null
+                        ? '未评估'
+                        : item.conclusion.areaLoadKgM2 <=
+                            PACKAGING_CONCLUSION_THRESHOLDS.availableKgM2
+                          ? '筛查通过'
+                          : '需调整'}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="border border-neutral-300 px-2 py-1.5">叉车搬运</td>
+                    <td className="border border-neutral-300 px-2 py-1.5">
+                      进叉方向 {entryDirectionLabel(item.unit.params?.entryDirection)}；动载未校核
+                    </td>
+                    <td className="border border-neutral-300 px-2 py-1.5">提示</td>
+                  </tr>
+                  <tr>
+                    <td className="border border-neutral-300 px-2 py-1.5">货架存放</td>
+                    <td className="border border-neutral-300 px-2 py-1.5">
+                      一期不启用货架梁跨度校核
+                    </td>
+                    <td className="border border-neutral-300 px-2 py-1.5">未评估</td>
+                  </tr>
+                  <tr>
+                    <td className="border border-neutral-300 px-2 py-1.5">起吊与翻转</td>
+                    <td className="border border-neutral-300 px-2 py-1.5">
+                      未校核，按实际吊点与包装标识执行
+                    </td>
+                    <td className="border border-neutral-300 px-2 py-1.5">未评估</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p className="mt-1 text-neutral-500">
+                目标载荷 {item.unit.targetLoadKg ?? '—'} kg · 底面积{' '}
+                {item.conclusion.areaM2.toFixed(2)} m²；未评估工况不计入通过数，本表不做强度校核。
+              </p>
+            </section>
+
+            <section className="mt-5 break-inside-avoid text-xs text-neutral-600">
+              <h2 className="text-base font-semibold text-black">④ 构件能力与控制项</h2>
+              <table className="mt-2 w-full border-collapse text-xs">
+                <thead>
+                  <tr className="bg-neutral-100 text-left">
+                    <th className="border border-neutral-300 px-2 py-1.5">构件</th>
+                    <th className="border border-neutral-300 px-2 py-1.5">类型</th>
+                    <th className="border border-neutral-300 px-2 py-1.5">规格</th>
+                    <th className="border border-neutral-300 px-2 py-1.5 text-right">数量</th>
+                    <th className="border border-neutral-300 px-2 py-1.5">控制项</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {item.components.map((part, partIndex) => (
+                    <tr key={`${part.name}-${partIndex}`}>
+                      <td className="border border-neutral-300 px-2 py-1.5">{part.name}</td>
+                      <td className="border border-neutral-300 px-2 py-1.5">
+                        {PALLET_ROLE_LABELS[part.role] ?? part.role}
+                      </td>
+                      <td className="border border-neutral-300 px-2 py-1.5 tabular-nums">
+                        {part.lengthMm}×{part.widthMm}×{part.heightMm} mm
+                      </td>
+                      <td className="border border-neutral-300 px-2 py-1.5 text-right">
+                        {part.quantity}
+                      </td>
+                      <td className="border border-neutral-300 px-2 py-1.5">
+                        {ROLE_CONTROL_LABELS[part.role] ?? '构件尺寸与数量'}
+                      </td>
+                    </tr>
                   ))}
-                </ul>
-              ) : (
-                <p>基础结构检查通过。</p>
-              )}
+                </tbody>
+              </table>
+              <ul className="mt-2 list-disc pl-5">
+                <li>箱板格间抗弯：筛查级，未做截面校核（未评级）。</li>
+                <li>钉接节点：缺钉型 / 钉距 / 试验数据（未评级）。</li>
+              </ul>
+              <p className="mt-1 text-neutral-500">
+                控制项对应当前派生构件；手工覆盖以工作台构件表为准。
+              </p>
+            </section>
+
+            <section className="mt-5 break-inside-avoid text-xs text-neutral-600">
+              <h2 className="text-base font-semibold text-black">⑤ 使用边界与整改建议</h2>
+              <div className="mt-2 rounded border border-neutral-300 px-4 py-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <b className="text-sm text-black">
+                    结论：{PACKAGING_CONCLUSION_LABELS[item.conclusion.level]}
+                  </b>
+                  <span className="font-mono tabular-nums">
+                    {item.conclusion.areaLoadKgM2 === null
+                      ? '单位面积载荷 未评估'
+                      : `单位面积载荷 ${item.conclusion.areaLoadKgM2.toFixed(1)} kg/m²`}
+                  </span>
+                </div>
+                {item.conclusion.reasons.length > 0 ? (
+                  <ul className="mt-1 list-disc pl-5 leading-relaxed">
+                    {item.conclusion.reasons.map((reason) => (
+                      <li key={reason}>{reason}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                <p className="mt-1 text-[11px] text-neutral-500">
+                  {item.conclusion.disclaimer}
+                </p>
+              </div>
+              <div className="mt-2">
+                <div className="font-semibold text-black">基础校验</div>
+                {item.issues.length ? (
+                  <ul className="list-disc pl-5">
+                    {item.issues.map((issue) => (
+                      <li
+                        key={issue.message}
+                        className={issue.level === 'error' ? 'text-red-700' : 'text-amber-700'}
+                      >
+                        {issue.message}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>基础结构检查通过。</p>
+                )}
+              </div>
+              <ul className="mt-2 list-disc pl-5">
+                {item.unit.loadType === 'concentrated' ? (
+                  <li>集中载荷需确认支承位置与局部加固。</li>
+                ) : null}
+                {project.destination === 'export' ? (
+                  <li>出口包装按 ISPM 15 完成热处理或熏蒸，并加施标识。</li>
+                ) : null}
+                <li>正式生产前结合材料等级、含水率与真实工况确认；筛查结论不替代型式试验。</li>
+              </ul>
+            </section>
+
+            <section className="mt-5 break-inside-avoid text-xs text-neutral-600">
+              <h2 className="text-base font-semibold text-black">⑥ 检验与运输测试计划</h2>
+              <table className="mt-2 w-full border-collapse text-xs">
+                <thead>
+                  <tr className="bg-neutral-100 text-left">
+                    <th className="border border-neutral-300 px-2 py-1.5">项目</th>
+                    <th className="border border-neutral-300 px-2 py-1.5">方法</th>
+                    <th className="border border-neutral-300 px-2 py-1.5">判定</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {INSPECTION_PLAN.map(([name, method, criteria]) => (
+                    <tr key={name}>
+                      <td className="border border-neutral-300 px-2 py-1.5">{name}</td>
+                      <td className="border border-neutral-300 px-2 py-1.5">{method}</td>
+                      <td className="border border-neutral-300 px-2 py-1.5">{criteria}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-1 text-neutral-500">
+                本计划为建议项，具体项目与判定以合同和有效标准为准；试验不替代方案设计。
+              </p>
+            </section>
+
+            <section className="mt-5 break-inside-avoid text-xs text-neutral-600">
+              <h2 className="text-base font-semibold text-black">⑦ 标准与依据</h2>
+              <table className="mt-2 w-full border-collapse text-xs">
+                <thead>
+                  <tr className="bg-neutral-100 text-left">
+                    <th className="border border-neutral-300 px-2 py-1.5">类别</th>
+                    <th className="border border-neutral-300 px-2 py-1.5">标准 / 来源</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {STANDARD_BASIS.map(([category, basis]) => (
+                    <tr key={category}>
+                      <td className="border border-neutral-300 px-2 py-1.5">{category}</td>
+                      <td className="border border-neutral-300 px-2 py-1.5">{basis}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-1 text-neutral-500">
+                标准按现行有效版本执行；本报告不单独记录知识包版本，以系统发布版本为准。
+              </p>
             </section>
           </article>
         ))}

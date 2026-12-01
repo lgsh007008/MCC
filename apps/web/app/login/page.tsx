@@ -38,6 +38,7 @@ export default function LoginPage(): React.ReactElement {
   const [branding, setBranding] = React.useState<PublicBranding | null>(null);
   const [brandingLoaded, setBrandingLoaded] = React.useState(false);
   const [tenantUnavailable, setTenantUnavailable] = React.useState(false);
+  const [mainSiteUrl, setMainSiteUrl] = React.useState<string | null>(null);
 
   // 同源请求：Host 自动带上，服务端按子域返回品牌；404 时再判断是否为未知 / 停用子域。
   React.useEffect(() => {
@@ -57,6 +58,7 @@ export default function LoginPage(): React.ReactElement {
         const host = await api.GET('/api/v1/public/tenant-host');
         if (!cancelled && host.response.ok && host.data?.isTenantHost && !host.data.tenantActive) {
           setTenantUnavailable(true);
+          setMainSiteUrl(host.data.mainSiteUrl ?? null);
         }
       } catch {
         // 网络失败按主站品牌处理
@@ -141,7 +143,19 @@ export default function LoginPage(): React.ReactElement {
         stageTestId="login-stage"
         brand={NEUTRAL_BRAND}
       >
-        <p className="text-sm text-muted-foreground">该企业不存在或已停用，请联系平台运营。</p>
+        <div className="space-y-3 text-sm text-muted-foreground">
+          <p>该企业不存在或已停用，请联系平台运营。</p>
+          {mainSiteUrl ? (
+            <p>
+              <a
+                href={mainSiteUrl}
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                返回主站
+              </a>
+            </p>
+          ) : null}
+        </div>
       </AuthShell>
     );
   }

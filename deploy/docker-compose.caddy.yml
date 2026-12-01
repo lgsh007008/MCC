@@ -1,0 +1,20 @@
+# 入口代理编排（与 docker-compose.prod.yml 叠加使用）：
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml -f deploy/docker-compose.caddy.yml up -d
+# 作用：Caddy 接管 80/443，web 退到 WEB_PORT=8080（容器内仍为 3000）。
+#
+# 注意：Compose 的相对路径以「项目目录」为基准，即第一个 -f 文件所在目录（仓库根 /opt/mcc），
+#       不是本文件所在目录。因此这里写 deploy/Caddyfile 而不是 ./Caddyfile；
+#       调用时必须把 docker-compose.prod.yml 放在第一个 -f 位置。
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # acme.sh 签发的泛证书目录（宿主 /opt/mcc/certs → 容器 /certs）
+      - ./certs:/certs:ro
+    depends_on:
+      - web

@@ -101,6 +101,21 @@ test('销售单现结：实收与差额、自动收款流水、改赊销回退',
     await expect(derivedRow.getByRole('button', { name: '编辑' })).toHaveCount(0);
     await expect(derivedRow.getByRole('button', { name: '删除' })).toHaveCount(0);
 
+    // 只改备注保存：实收与派生流水保持不变，不得被合计覆盖
+    await page.goto(`/admin/sale-orders/${orderId}/edit`);
+    await expect(page.getByLabel('实收金额')).toHaveValue('580.00');
+    await page.getByLabel('备注').first().fill('e2e 编辑备注');
+    await page.getByRole('button', { name: '保存' }).click();
+    await page
+      .getByRole('button', { name: '仍然保存' })
+      .waitFor({ state: 'visible', timeout: 1500 })
+      .then(() => page.getByRole('button', { name: '仍然保存' }).click())
+      .catch(() => {});
+    await expect(page).toHaveURL(/\/admin\/sale-orders\/[0-9a-f-]{36}$/);
+    await expect(page.getByText('实收 580.00', { exact: false })).toBeVisible();
+    await page.goto('/admin/finance/cash');
+    await expect(derivedRow).toContainText('+580.00');
+
     // 改赊销：派生流水回退
     await page.goto(`/admin/sale-orders/${orderId}/edit`);
     await page.getByLabel('结算方式').click();

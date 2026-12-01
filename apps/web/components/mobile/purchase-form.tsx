@@ -20,6 +20,7 @@ import { MobileField } from '@/components/mobile/field';
 import { MobileActionBar, MobileHeader } from '@/components/mobile/mobile-shell';
 import { api } from '@/lib/api';
 import { apiErrorMessage } from '@/lib/api-error';
+import { settlementAmountValue } from '@/lib/settlement';
 import { randomUuid } from '@/lib/uuid';
 
 // 采购单移动表单（product/purchase.md 移动页；ADR-011 适老化基线）：
@@ -162,7 +163,14 @@ export function MobilePurchaseForm({
   }, [subtotal, otherAmount]);
 
   const settled = settlementMode === 'settled';
-  const effectivePaid = settled ? (paidTouched ? paidAmount : total) : '';
+  // 与 PC 同口径：编辑态未改过实付时沿用已保存金额，新建态默认等于合计
+  const effectivePaid = settlementAmountValue({
+    mode: settlementMode,
+    total,
+    initialAmount: initial?.paidAmount,
+    touched: paidTouched,
+    inputAmount: paidAmount,
+  });
   const settlementDiff =
     settled && decimalOk(effectivePaid, 2)
       ? calcSettlementDifference(total, effectivePaid)

@@ -192,6 +192,9 @@ export class AuditInterceptor implements NestInterceptor {
       payload: {
         method: request.method,
         path: request.path,
+        ...(typeof input.resultRecord?.count === 'number'
+          ? { count: input.resultRecord.count }
+          : {}),
         ...pickAuditPayload(request, input.meta?.payloadKeys),
       },
     });

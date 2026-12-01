@@ -42,7 +42,7 @@ modules/finance/
 | 表 | 字段要点 | 备注 |
 | --- | --- | --- |
 | `finance_accounts` | 账户编号（唯一）、名称、类型（对公/对私）、渠道、期初余额、启用状态 | 编号唯一按租户复合；列表不返回已删除账户（软删 `deletedAt`），历史流水保留账户名、编号不回收；余额不落库、按流水实时计算；类型与渠道级联，服务端校验组合 |
-| `finance_cash_entries` | 流水编号（唯一）、方向（进账 / 出账 / 内部转账）、发生日期、金额（正数）、账户 id、转入账户 id（转账）、收支分类、客户 id + 客户名快照、供应商 id + 供应商名快照、方式、备注、源单类型 / id / 编号 | 账户 / 转入账户外键（转出 `RESTRICT`、转入 `SET NULL`）；`occurred_date`、`account_id`、`customer_id`、`supplier_id`、`category` 建索引；软删除；源单唯一 `(tenant_id, source_type, source_id)`，手工流水三列 NULL；方式由账户渠道推导 |
+| `finance_cash_entries` | 流水编号（唯一）、方向（进账 / 出账 / 内部转账）、发生日期、金额（正数）、账户 id + 账户名快照、转入账户 id + 转入账户名快照（转账）、收支分类、客户 id + 客户名快照、供应商 id + 供应商名快照、方式、备注、源单类型 / id / 编号 | 账户 / 转入账户外键；**账户名与转入账户名在登记时快照**，账户改名或软删不改变历史流水展示；`occurred_date`、`account_id`、`customer_id`、`supplier_id`、`category` 建索引；软删除；源单唯一 `(tenant_id, source_type, source_id)`，手工流水三列 NULL；方式由账户渠道推导 |
 | `sale_orders` | 结算方式（`CREDIT` / `SETTLED`）、实收金额（`received_amount`）、收款账户 id 快照 | 合计金额仍为原价；现结时实收默认合计、可改 |
 
 - 枚举 `finance_cash_category`：`SALES_RECEIPT` / `OTHER_REVENUE` / `LOAN_IN` / `PURCHASE_PAYMENT` / `LABOR_COST` / `OPERATING_EXPENSE` / `ASSET_PURCHASE` / `LOAN_REPAY`；接口层用小写（`sales_receipt` 等）；内部转账为 NULL
@@ -58,7 +58,7 @@ modules/finance/
 
 ## 3. 计算规则（纯函数，`packages/shared`）
 
-- 经营收支汇总：销售收入 = 期间销售单（现结取 `received_amount`、赊销取 `total_amount`）；采购支出 = 期间采购单（现结取 `paid_amount`、赊购取 `total_amount`）；其他收入 = `OTHER_REVENUE` 进账流水合计；工资 = `LABOR_COST`、费用 = `OPERATING_EXPENSE` 出账流水合计；总收入 = 销售收入 + 其他收入，总支出 = 采购支出 + 工资 + 费用，净额 = 总收入 − 总支出；分类小计固定输出六项（销售收入、其他收入、采购支出、工资、费用、净额，无数据为 0）
+- 经营收支汇总：销售收入 = 期间销售单（现结取 `received_amount`、赊销取 `total_amount`）；采购支出 = 期间采购单（现结取 `paid_amount`、赊购取 `total_amount`）；其他收入 = `OTHER_REVENUE` 进账流水合计；工资 = `LABOR_COST`、费用 = `OPERATING_EXPENSE` 出账流水合计；总收入 = 销售收入 + 其他收入，总支出 = 采购支出 + 工资 + 费用，净额 = 总收入 − 总支出；分类小计固定输出六项（销售收入、其他收入、采购支出、工资、费用、净额，无数据为 0）；`byCategory` 按该顺序返回六行，净额行金额 = `netAmount`（可为负）
 - 不计入经营收支的分类：`SALES_RECEIPT`、`PURCHASE_PAYMENT`、`LOAN_IN`、`LOAN_REPAY`、`ASSET_PURCHASE`、`TRANSFER`——销售回款与采购付款的损益已由单据计入，再算重复
 - 账户余额 `calcAccountBalance`：期初 + 进账 − 出账 + 转入 − 转出；转账按 `accountId` 减、`toAccountId` 加，**同一笔转账不重复计入同一账户**
 - 应收 `calcReceivable`：期初欠款 + 累计销售 − 累计收款；期初欠款取客户档案录入值（默认 0），累计销售现结取实收、赊销取合计，累计收款只取挂该客户的 `SALES_RECEIPT` 流水，两者都只统计系统内数据；历史回款不补录（补录会流入资金账户、虚增账户余额与资金总额）；负数为预收，不截断
@@ -77,13 +77,13 @@ modules/finance/
 
 | 接口 | 路径 | 用途 |
 | --- | --- | --- |
-| summary | `GET /api/v1/finance/summary?dateFrom&dateTo` | 经营收支汇总：销售收入 / 其他收入 / 采购支出 / 工资 / 费用 / 总收入 / 总支出 / 净额 / 条数 / 分类小计（实时聚合，销售单与采购单按 ADR-014 受控只读聚合 + 流水分类） |
+| summary | `GET /api/v1/finance/summary?dateFrom&dateTo` | 经营收支汇总：销售收入 / 其他收入 / 采购支出 / 工资 / 费用 / 总收入 / 总支出 / 净额 / 条数 / 分类小计（固定六项，含净额行；实时聚合，销售单与采购单按 ADR-014 受控只读聚合 + 流水分类） |
 | accounts | `GET /api/v1/finance/accounts` | 资金账户列表（不分页，含每个账户实时余额与流水条数 `entryCount`） |
 | account-create | `POST /api/v1/finance/accounts` | 新建账户（类型 / 渠道级联 / 期初余额 / 启用状态） |
 | account-update | `PUT /api/v1/finance/accounts/:id` | 更新账户（名称 / 类型 / 渠道 / 期初 / 启用；状态切换由列表行操作提交整行字段） |
 | account-remove | `DELETE /api/v1/finance/accounts/:id` | 删除账户（软删除；历史流水保留账户名，编号不复用） |
-| cash-entries | `GET /api/v1/finance/cash-entries` | 流水列表（筛选：方向、收支分类、账户（含转入）、客户、日期区间；分页；`summary` 含进账 / 出账 / 净额；响应含来源与源单编号） |
-| cash-entries/:id | `GET /api/v1/finance/cash-entries/:id` | 单条流水详情（含来源与 `editable`；移动端详情 / 编辑页使用） |
+| cash-entries | `GET /api/v1/finance/cash-entries` | 流水列表（筛选：方向、收支分类、账户（含转入）、客户、日期区间；分页；`summary` 含进账 / 出账 / 净额）；每行含 `sourceType` / `sourceId` / `sourceCode` / `sourceLabel`（销售单 / 采购单）与 `editable`（源单流水 false、手工流水 true） |
+| cash-entries/:id | `GET /api/v1/finance/cash-entries/:id` | 单条流水详情（字段同列表行，含来源三列、`sourceLabel` 与 `editable`；移动端详情 / 编辑页使用） |
 | cash-create | `POST /api/v1/finance/cash-entries` | 登记手工流水（分类按方向必选；销售回款挂客户，其他收入 / 借款不挂；出账写备注；转账选转入账户；方式由账户渠道推导） |
 | cash-update | `PUT /api/v1/finance/cash-entries/:id` | 更新手工流水（源单流水拒绝，400） |
 | cash-remove | `DELETE /api/v1/finance/cash-entries/:id` | 删除手工流水（软删除，余额回退；源单流水拒绝） |
@@ -129,7 +129,8 @@ modules/finance/
 6. `sale_orders` 的结算字段保持不变；
 7. 删除固定资产模块：`DROP TABLE fixed_assets`、`DROP TYPE fixed_asset_category`、`DROP TYPE fixed_asset_status`（dev 库仅有测试数据，不做备份；购置支出历史值已在流水 `ASSET_PURCHASE` 分类中保留）；
 8. 本轮（采购与应付）：新建 `suppliers`、`purchase_orders` 表；`finance_cash_entries` 增加 `supplier_id`（可空、外键 `SET NULL`）、`supplier_name` 快照与 `(tenant_id, supplier_id)` 索引；系统无历史采购单与采购付款流水，无需回填；
-9. 迁移后重建 Prisma Client、OpenAPI 与 web client。
+9. 本轮（账户名快照）：`finance_cash_entries` 增加 `account_name` / `to_account_name`（非空、默认 `''`），从 `finance_accounts` 按 `account_id` / `to_account_id` 回填（含已软删账户）；无对应账户的历史行保持空串，页面按「—」展示；
+10. 迁移后重建 Prisma Client、OpenAPI 与 web client。
 
 ---
 
@@ -247,6 +248,14 @@ modules/finance/
 | 位置 | 类型 | 原本 | 现在 | 原因 |
 | --- | --- | --- | --- | --- |
 | 头部声明 | 新增 | 头部无模块标识、适用范围与启用方式声明 | 头部增补三项声明：模块标识 `finance`、适用范围（TN-00001）、启用方式（租户扩展登记，module + scope 双闸门，无 feature 门） | ADR-017 采纳：扩展成为业务模块唯一启用源 |
+
+### v20261201
+
+| 位置 | 类型 | 原本 | 现在 | 原因 |
+| --- | --- | --- | --- | --- |
+| 2 数据模型 / 5 接口 / 9 数据迁移 | 修改 | 流水只存账户 id，`accountName` 经账户关系实时取名；账户改名 / 删除会改变历史流水展示 | 流水增加 `account_name` / `to_account_name` 快照（登记时写入，迁移回填），DTO 返回快照；账户改名 / 软删不影响历史流水 | 产品要求「历史流水保留当时的账户名称」，实时关联与需求不符 |
+| 3 计算规则 / 5 接口 | 修改 | 分类小计实现只输出 5 项，与文档「固定六项」不符 | `byCategory` 固定输出六行（销售收入、其他收入、采购支出、工资、费用、净额），净额行取 `netAmount` | 文档与实现漂移，汇总页分类表缺净额行 |
+| 5 接口清单 · cash-entries | 修改 | 只写「响应含来源与源单编号」 | 明确列表与详情均返回 `sourceType/sourceId/sourceCode/sourceLabel` 与 `editable`；`sourceLabel` 为销售单 / 采购单，`editable` 仅手工流水为 true | 代码已有、设计文档未记，补齐文档债 |
 
 ---
 

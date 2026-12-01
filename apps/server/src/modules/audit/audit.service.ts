@@ -1,9 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@mcc/db';
-import type { AuditLogQuery } from '@mcc/shared';
+import { mergeAuditDomains, type AuditLogQuery } from '@mcc/shared';
 import { PrismaService } from '../../common/prisma.service.js';
 import { currentTenantId } from '../../common/prisma-tenant.extension.js';
-import type { AuditLogItemDto, AuditLogListDto } from './dto/audit.dto.js';
+import { TenantService } from '../tenant/index.js';
+import type { AuditDomainListDto, AuditLogItemDto, AuditLogListDto } from './dto/audit.dto.js';
 
 export interface AuditWriteInput {
   actorId?: string | null;
@@ -32,7 +33,10 @@ export interface AuditWriteInput {
 export class AuditService {
   private readonly logger = new Logger(AuditService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenant: TenantService,
+  ) {}
 
   async write(input: AuditWriteInput): Promise<void> {
     try {
@@ -123,5 +127,27 @@ export class AuditService {
       createdAt: row.createdAt.toISOString(),
     }));
     return { total, items };
+  }
+
+  /**
+   * 领域筛选选项（design/审计日志.md §6）：扩展记录（含停用）∪ 审计记录中出现过的领域；
+   * 标签优先取模块名称，其次内核领域名，缺失时用原始标识；不维护固定领域清单。
+   */
+  async listDomains(): Promise<AuditDomainListDto> {
+    const tenantId = currentTenantId();
+    const [extensions, rows] = await Promise.all([
+      this.tenant.listExtensions(tenantId),
+      this.prisma.client.eventLog.findMany({
+        where: { deletedAt: null },
+        distinct: ['domain'],
+        select: { domain: true },
+      }),
+    ]);
+    return {
+      items: mergeAuditDomains(
+        extensions.map((item) => ({ moduleKey: item.moduleKey, name: item.name })),
+        rows.map((row) => row.domain),
+      ),
+    };
   }
 }

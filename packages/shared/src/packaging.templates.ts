@@ -331,6 +331,7 @@ export const PACKAGING_DEFAULT_TEMPLATES: PackagingTemplateSeed[] = [
         { key: 'frameThicknessMm', label: '框架厚度（mm）', group: '箱体尺寸', type: 'int', min: 1, default: 90 },
         { key: 'runnerCount', label: '滑木数量', group: '滑木', type: 'int', min: 2, max: 4, default: 3 },
         { key: 'runnerWidthMm', label: '滑木宽度（mm）', group: '滑木', type: 'int', min: 1, default: 90 },
+        { key: 'baseHeightMm', label: '滑木高度（mm）', group: '滑木', type: 'int', min: 1, default: 90 },
         {
           key: 'entryDirection',
           label: '进叉方向',

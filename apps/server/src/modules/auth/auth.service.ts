@@ -106,8 +106,10 @@ export class AuthService {
       await this.recordFailure(failKey);
       throw problem(401, 'INVALID_CREDENTIALS', '手机号或密码错误');
     }
+    // 防枚举（R-账号与权限-001）：停用账号与凭证错误统一提示，不暴露账号状态。
     if (user.status !== 'ACTIVE') {
-      throw problem(401, 'ACCOUNT_INACTIVE', '账号已停用，请联系管理员');
+      await this.recordFailure(failKey);
+      throw problem(401, 'INVALID_CREDENTIALS', '手机号或密码错误');
     }
 
     await this.redis.del(failKey);

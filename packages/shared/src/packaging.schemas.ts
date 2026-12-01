@@ -76,7 +76,7 @@ export type PackagingUnitInput = z.infer<typeof packagingUnitInputSchema>;
 export const packagingProjectInputSchema = z.object({
   name: z.string().trim().min(1, '方案名称必填').max(100, '方案名称最多 100 字'),
   customerName: z.string().trim().max(100, '客户名称最多 100 字').default(''),
-  destination: packagingDestinationSchema.default('domestic'),
+  destination: packagingDestinationSchema.default('export'),
   note: z.string().trim().max(500, '备注最多 500 字').default(''),
   units: z.array(packagingUnitInputSchema).min(1, '至少需要一个单元').max(20, '单元最多 20 个'),
 });

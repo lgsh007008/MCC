@@ -83,7 +83,7 @@ export class PackagingProjectBodyDto {
   @ApiPropertyOptional({ type: String, description: '客户名称快照', default: '' })
   customerName?: string;
 
-  @ApiPropertyOptional({ type: String, enum: ['export', 'domestic'], description: '使用范围', default: 'domestic' })
+  @ApiPropertyOptional({ type: String, enum: ['export', 'domestic'], description: '使用范围', default: 'export' })
   destination?: 'export' | 'domestic';
 
   @ApiPropertyOptional({ type: String, description: '备注', default: '' })
@@ -288,8 +288,18 @@ export class PackagingMaterialDto {
   @ApiProperty({ type: Number, description: '密度（kg/m³）' })
   densityKgM3!: number;
 
-  @ApiProperty({ type: String, description: '采购单价（元/m³）' })
-  pricePerM3!: string;
+  @ApiProperty({
+    type: String,
+    enum: ['m3', 'm2', 'm', 'piece'],
+    description: '计价单位；本期固定 m3（m² / 件计价待价格数据）',
+  })
+  pricingUnit!: 'm3' | 'm2' | 'm' | 'piece';
+
+  @ApiProperty({ type: String, description: '单价（按计价单位）' })
+  unitPrice!: string;
+
+  @ApiProperty({ type: Number, description: '默认损耗率（0–1）' })
+  wastePct!: number;
 
   @ApiProperty({ type: Boolean, description: '出口是否通常需要熏蒸' })
   fumigation!: boolean;

@@ -178,18 +178,35 @@ describe('租户子域与品牌（契约/集成）', () => {
     expect(tenant?.subdomain).toBe(subdomain);
   });
 
-  it('子域前缀重复与非法格式被拒绝', async () => {
+  it('子域前缀重复、非法格式与已设置后锁定被拒绝', async () => {
+    const plan = await prisma.client.plan.findFirstOrThrow({ where: { status: 'ACTIVE' } });
+    const fresh = await prisma.client.tenant.create({
+      data: {
+        code: `TN-7${String((stamp + 2) % 10000).padStart(4, '0')}`,
+        name: `it-brand-fresh-${stamp}`,
+        planId: plan.id,
+        status: 'ACTIVE',
+      },
+    });
+
     const duplicate = await ops(
-      http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/branding`),
+      http().put(`/${API_PREFIX}/ops/tenants/${fresh.id}/branding`),
     ).send({ subdomain: otherSubdomain });
     expect(duplicate.status).toBe(409);
     expect(duplicate.body.code).toBe('SUBDOMAIN_TAKEN');
 
     const invalid = await ops(
-      http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/branding`),
+      http().put(`/${API_PREFIX}/ops/tenants/${fresh.id}/branding`),
     ).send({ subdomain: 'Bad_Prefix' });
     expect(invalid.status).toBe(400);
     expect(invalid.body.code).toBe('SUBDOMAIN_INVALID');
+
+    // 已设置子域的租户不可改前缀或清空（R-租户-006）
+    const locked = await ops(
+      http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/branding`),
+    ).send({ subdomain: `next${String(stamp).slice(-6)}` });
+    expect(locked.status).toBe(400);
+    expect(locked.body.code).toBe('SUBDOMAIN_LOCKED');
   });
 
   it('公开接口按 Host 返回品牌，且不泄露内部字段', async () => {
@@ -360,16 +377,19 @@ describe('租户子域与品牌（契约/集成）', () => {
       .get(`/${API_PREFIX}/public/tenant-host`)
       .set('Host', `www.${BASE_DOMAIN}`);
     expect(reserved.status).toBe(200);
-    expect(reserved.body).toEqual({ isTenantHost: false, tenantActive: false });
+    const mainSiteUrl = process.env.TENANT_PUBLIC_BASE_URL
+      ? new URL(process.env.TENANT_PUBLIC_BASE_URL).origin
+      : `https://${BASE_DOMAIN}`;
+    expect(reserved.body).toEqual({ isTenantHost: false, tenantActive: false, mainSiteUrl });
 
     const active = await http()
       .get(`/${API_PREFIX}/public/tenant-host`)
       .set('Host', `${subdomain}.${BASE_DOMAIN}`);
-    expect(active.body).toEqual({ isTenantHost: true, tenantActive: true });
+    expect(active.body).toEqual({ isTenantHost: true, tenantActive: true, mainSiteUrl });
 
     const unknown = await http()
       .get(`/${API_PREFIX}/public/tenant-host`)
       .set('Host', `nope.${BASE_DOMAIN}`);
-    expect(unknown.body).toEqual({ isTenantHost: true, tenantActive: false });
+    expect(unknown.body).toEqual({ isTenantHost: true, tenantActive: false, mainSiteUrl });
   });
 });

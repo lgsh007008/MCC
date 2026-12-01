@@ -131,7 +131,7 @@ TENANT_PUBLIC_BASE_URL=http://lvh.me:3000
 2. 启动数据库（容器常驻，镜像已下载过会很快）：
 
 ```
-cd d:\0000MCC
+cd e:\MCC
 docker compose up -d
 ```
 
