@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  countUnavailableScopes,
   isScope,
   normalizeScopes,
   roleCreateSchema,
@@ -56,7 +55,7 @@ const EMPTY_DRAFT: RoleDraft = {
 };
 
 // 权限目录由服务端按当前租户启用扩展计算可用标记：
-// 可用权限正常勾选；已配置但模块未开通的权限单独展示，只可取消、不可新增。
+// 只展示当前租户已开通的域；未开通域中已配置的 scope 不展示，但随草稿原样保存、不丢失。
 const roleTypeLabel = (role: RoleRow): string => {
   if (role.isSystem) {
     return '系统';
@@ -99,31 +98,22 @@ function toggleScope(scopes: Scope[], scope: Scope, checked: boolean): Scope[] {
 function ScopeDomainCard({
   domain,
   scopes,
-  inactive,
   disabled,
   onChange,
 }: {
   domain: ScopeDomainAvailability;
   scopes: readonly Scope[];
-  inactive: boolean;
   disabled: boolean;
   onChange?: (scopes: Scope[]) => void;
 }): React.ReactElement {
   return (
     <div className="rounded-lg border border-border p-3">
-      <div className="mb-2 flex items-center gap-2 text-sm font-medium">
-        {domain.label}
-        {inactive ? (
-          <span className="rounded border border-border px-1 py-0.5 text-[10px] text-muted-foreground">
-            未启用
-          </span>
-        ) : null}
-      </div>
+      <div className="mb-2 text-sm font-medium">{domain.label}</div>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {domain.scopes.map((item) => {
           const assignable = isAssignable(item.scope);
           const checked = scopes.includes(item.scope);
-          const locked = disabled || !assignable || (inactive && !checked);
+          const locked = disabled || !assignable;
           return (
             <label
               key={item.scope}
@@ -159,53 +149,19 @@ function ScopeMatrix({
   disabled: boolean;
   onChange?: (scopes: Scope[]) => void;
 }): React.ReactElement {
-  const availableDomains = domains.filter((domain) => domain.available);
-  const inactiveDomains = domains.filter(
-    (domain) =>
-      !domain.available && domain.scopes.some((item) => scopes.includes(item.scope)),
-  );
-
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 xl:grid-cols-2">
-        {availableDomains.map((domain) => (
+    <div className="grid gap-3 xl:grid-cols-2">
+      {domains
+        .filter((domain) => domain.available)
+        .map((domain) => (
           <ScopeDomainCard
             key={domain.domain}
             domain={domain}
             scopes={scopes}
-            inactive={false}
             disabled={disabled}
             onChange={onChange}
           />
         ))}
-      </div>
-
-      {inactiveDomains.length > 0 ? (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 text-sm font-medium">
-            已配置但当前未启用
-            <span className="rounded border border-border px-1 py-0.5 text-[10px] text-muted-foreground">
-              {inactiveDomains.length}
-            </span>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            模块未开通，以下权限当前不生效，重新启用后自动恢复。
-            {disabled ? null : '可取消勾选移除；未勾选的权限不可新增。'}
-          </p>
-          <div className="grid gap-3 xl:grid-cols-2">
-            {inactiveDomains.map((domain) => (
-              <ScopeDomainCard
-                key={domain.domain}
-                domain={domain}
-                scopes={scopes}
-                inactive
-                disabled={disabled}
-                onChange={onChange}
-              />
-            ))}
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -480,11 +436,7 @@ export default function RolesPage(): React.ReactElement {
           {roles.length === 0 ? (
             <p className="p-3 text-sm text-muted-foreground">还没有自定义角色，先创建一个。</p>
           ) : (
-            roles.map((role) => {
-              const inactiveCount = role.isSystem
-                ? 0
-                : countUnavailableScopes(normalizeScopes(role.scopes), domains);
-              return (
+            roles.map((role) => (
               <button
                 key={role.id}
                 type="button"
@@ -504,14 +456,8 @@ export default function RolesPage(): React.ReactElement {
                 <div className="mt-0.5 w-full truncate text-xs text-muted-foreground">
                   {role.code} · {roleTypeLabel(role)} · {role.assignedUserCount} 人
                 </div>
-                {inactiveCount > 0 ? (
-                  <div className="mt-0.5 text-[10px] text-muted-foreground">
-                    含 {inactiveCount} 项未启用权限
-                  </div>
-                ) : null}
               </button>
-              );
-            })
+            ))
           )}
         </div>
       </aside>
