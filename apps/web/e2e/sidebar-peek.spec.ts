@@ -115,10 +115,8 @@ test('展开态仍显示完整菜单树', async ({ page }) => {
 
 test('头部只显示图标，选中态只用底色与字重区分', async ({ page }) => {
   const header = page.locator('[data-sidebar="header"]');
-  await expect(header.getByRole('link', { name: '合拍' })).toHaveAttribute(
-    'href',
-    '/admin/workbench',
-  );
+  // 品牌名随租户配置变化（未配置时为租户名称），这里只校验落点与图标展示
+  await expect(header.getByRole('link')).toHaveAttribute('href', '/admin/workbench');
   await expect(header.locator('img')).toBeVisible();
   await expect(header).toHaveText(/^\s*$/);
 
