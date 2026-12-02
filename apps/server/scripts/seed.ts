@@ -27,6 +27,22 @@ async function main(): Promise<void> {
     if (!tenant) {
       throw new Error('缺少首个租户（先执行 prisma migrate deploy）');
     }
+    // E2E / 本地开发夹具：packaging 模块仅对 TN-00002 可用（design/租户.md §6.5），
+    // 菜单设置等 E2E 依赖该租户存在；生产发布不执行 seed，不会在线上创建该租户。
+    const packagingTenant = await prisma.tenant.findUnique({ where: { code: 'TN-00002' } });
+    if (!packagingTenant) {
+      await prisma.tenant.create({
+        data: {
+          code: 'TN-00002',
+          name: '包装设计演示租户',
+          planId: tenant.planId,
+          status: 'ACTIVE',
+          note: 'E2E / 本地开发夹具：packaging 模块绑定租户',
+        },
+      });
+      console.log('测试租户 TN-00002 已创建（packaging 模块绑定租户）');
+    }
+
     // 系统 ADMIN 角色由迁移写入（全局行）；seed 不写死 id，按标记取
     const systemRole = await prisma.role.findFirst({
       where: { isSystem: true, code: 'ADMIN', tenantId: null },

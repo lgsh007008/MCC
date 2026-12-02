@@ -140,11 +140,18 @@ test('菜单设置：只展示租户可用模块，键盘下移分组并归一�
       name: `拖动排序：${first.label}`,
     });
     await expect(handle).toBeVisible();
-    // dnd-kit 挂载后才测量可放置区域；dev 首次编译较慢，等布局稳定再按键
-    await page.waitForTimeout(300);
+    // dnd-kit 挂载后才注入 role="button" / aria-roledescription="sortable" 与键盘监听；
+    // dev 首次编译较慢，等属性就绪再按键，避免 Space 落在未绑定的普通按钮上。
+    await expect(handle).toHaveAttribute('aria-roledescription', 'sortable');
     await handle.focus();
     await page.keyboard.press('Space');
+    await expect(handle).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('ArrowDown');
+    // dnd-kit 键盘传感器在 ArrowDown 后异步更新落点并播报；等播报指向下一组再放下，
+    // 否则紧随其后的 Space 可能读到旧落点，分组原地不动。
+    await expect(page.locator('[aria-live]').first()).toContainText(
+      `droppable area ${second.key}`,
+    );
     await page.keyboard.press('Space');
 
     // 放下后先确认页面顺序已经变化，再保存

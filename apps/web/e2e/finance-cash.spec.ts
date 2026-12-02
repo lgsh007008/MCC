@@ -219,6 +219,9 @@ test('资金流水 → 收支汇总资金卡', async ({ page }) => {
     await leftRowA.getByRole('button', { name: '账户操作' }).click();
     await page.getByRole('menuitem', { name: '启用', exact: true }).click();
     await expect(leftRowA).toContainText('启用');
+    // 等上一个菜单的关闭动画结束（duration-100）：否则两个下拉同时挂载，
+    // 下一行的「删除」会被解析到 2 个 menuitem。
+    await expect(page.getByRole('menuitem', { name: '启用', exact: true })).toHaveCount(0);
 
     // 删除：菜单 → 二次确认后账户从列表消失
     const tempRow = page.getByRole('button', { name: new RegExp(tempAccountName) }).locator('..');
