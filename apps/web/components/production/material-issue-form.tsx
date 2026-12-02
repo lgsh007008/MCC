@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { randomUuid } from '@/lib/uuid';
 import { cn } from '@/lib/utils';
 
@@ -109,7 +110,7 @@ export function MaterialIssueForm({
     const body = { issueDate, tons, note, batchId };
     setSaving(true);
     try {
-      const { data, response } = initial
+      const { data, error: apiError, response } = initial
         ? await api.PUT('/api/v1/material-issues/{id}', {
             params: { path: { id: initial.id } },
             body,
@@ -119,14 +120,15 @@ export function MaterialIssueForm({
             body,
           });
       if (!response.ok || !data) {
-        throw new Error('保存失败');
+        setError(apiErrorMessage(apiError, response.status));
+        return;
       }
       await queryClient.invalidateQueries({ queryKey: ['material-issues'] });
       await queryClient.invalidateQueries({ queryKey: ['inventory-summary'] });
       await queryClient.invalidateQueries({ queryKey: ['production-batches'] });
       router.push(`/admin/production/issues/${data.id}`);
     } catch {
-      setError('保存失败，请稍后重试');
+      setError(networkErrorMessage());
     } finally {
       setSaving(false);
     }

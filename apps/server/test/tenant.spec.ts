@@ -201,7 +201,7 @@ describe('平台运营与多租户（契约/集成）', () => {
     expect(notAvailable.body.code).toBe('MODULE_NOT_AVAILABLE');
   });
 
-  it('可登记模块按可用性过滤：非绑定租户为空，绑定租户返回六个模块', async () => {
+  it('可登记模块按可用性过滤：非绑定租户为空，TN-00001 六个，TN-00002 仅包装设计', async () => {
     const none = await ops(
       http().get(`/${API_PREFIX}/ops/tenants/${tenantId}/extension-modules`),
     );
@@ -231,6 +231,32 @@ describe('平台运营与多租户（契约/集成）', () => {
     if (boundCreated) {
       await prisma.client.tenant.deleteMany({ where: { id: boundId } });
     }
+
+    let packagingId = '';
+    let packagingCreated = false;
+    const existingPackaging = await prisma.client.tenant.findUnique({
+      where: { code: 'TN-00002' },
+    });
+    if (existingPackaging) {
+      packagingId = existingPackaging.id;
+    } else {
+      const created = await prisma.client.tenant.create({
+        data: { code: 'TN-00002', name: `it-包装-${stamp}`, planId, status: 'ACTIVE' },
+      });
+      packagingId = created.id;
+      packagingCreated = true;
+    }
+    const packagingAvailable = await ops(
+      http().get(`/${API_PREFIX}/ops/tenants/${packagingId}/extension-modules`),
+    );
+    expect(packagingAvailable.status).toBe(200);
+    expect(
+      packagingAvailable.body.items.map((item: { moduleKey: string }) => item.moduleKey),
+    ).toEqual(['packaging']);
+
+    if (packagingCreated) {
+      await prisma.client.tenant.deleteMany({ where: { id: packagingId } });
+    }
   });
 
   it('订单启用校验客户依赖：缺客户 400，补客户后启用成功；同模块第二启用 409；跨租户不可编辑', async () => {
@@ -245,8 +271,6 @@ describe('平台运营与多租户（契约/集成）', () => {
         moduleKey: 'order',
         name: '销售单',
         status: 'DISABLED',
-        defaultGroup: 'sales',
-        defaultSort: 10,
       },
     });
 
@@ -265,8 +289,6 @@ describe('平台运营与多租户（契约/集成）', () => {
         moduleKey: 'customer',
         name: '客户档案',
         status: 'ACTIVE',
-        defaultGroup: 'sales',
-        defaultSort: 20,
       },
     });
     const enabled = await ops(
@@ -284,8 +306,6 @@ describe('平台运营与多租户（契约/集成）', () => {
         moduleKey: 'order',
         name: '销售单副本',
         status: 'DISABLED',
-        defaultGroup: 'sales',
-        defaultSort: 11,
       },
     });
     const activate = await ops(
@@ -348,14 +368,29 @@ describe('平台运营与多租户（契约/集成）', () => {
     expect((await tenant(http().get(`/${API_PREFIX}/sale-orders`))).status).toBe(200);
   });
 
-  it('菜单设置可隐藏扩展入口，隐藏不影响接口可用性', async () => {
-    const saved = await ops(
-      http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/nav-settings`),
+  it('菜单设置按菜单项配置：隐藏单项不影响接口，登录下发 menuSettings', async () => {
+    const view = await ops(
+      http().get(`/${API_PREFIX}/ops/tenants/${tenantId}/menu-settings`),
+    );
+    expect(view.status).toBe(200);
+    const sales = (view.body.groups as Array<Record<string, unknown>>).find(
+      (group) => group.key === 'sales',
+    );
+    expect(sales).toBeDefined();
+    expect(
+      (sales?.items as Array<Record<string, unknown>>).map((item) => item.key),
+    ).toEqual(['order.list', 'customer.list']);
+
+    const hidden = await ops(
+      http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/menu-settings`),
     ).send({
-      items: [{ itemKey: extensionCode, groupKey: 'sales', sort: 5, visible: false }],
+      groups: [{ key: 'sales', sort: 20, visible: true }],
+      items: [
+        { key: 'order.list', sort: 10, visible: false },
+        { key: 'customer.list', sort: 20, visible: true },
+      ],
     });
-    expect(saved.status).toBe(200);
-    expect(saved.body.items[0]).toMatchObject({ itemKey: extensionCode, visible: false });
+    expect(hidden.status).toBe(200);
 
     const hiddenLogin = await http().post(`/${API_PREFIX}/auth/login`).send({
       phone: tenantAdminPhone,
@@ -363,40 +398,81 @@ describe('平台运营与多租户（契约/集成）', () => {
       rememberMe: false,
     });
     expect(hiddenLogin.status).toBe(200);
-    expect(hiddenLogin.body.extensions).toEqual([
-      expect.objectContaining({ moduleKey: 'customer', name: '客户档案' }),
-    ]);
+    expect(hiddenLogin.body.extensions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ extensionCode, moduleKey: 'order' }),
+        expect.objectContaining({ moduleKey: 'customer' }),
+      ]),
+    );
+    expect(hiddenLogin.body.menuSettings.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ key: 'order.list', sort: 10, visible: false }),
+      ]),
+    );
     const hiddenToken = hiddenLogin.body.accessToken as string;
     expect(
       (await http().get(`/${API_PREFIX}/sale-orders`).set('Authorization', `Bearer ${hiddenToken}`))
         .status,
     ).toBe(200);
 
-    await ops(http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/nav-settings`)).send({
-      items: [{ itemKey: extensionCode, groupKey: 'sales', sort: 5, visible: true }],
+    const invalid = await ops(
+      http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/menu-settings`),
+    ).send({
+      groups: [{ key: 'nope', sort: 1, visible: true }],
+      items: [],
     });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.code).toBe('INVALID_MENU_NODE');
+
+    const shown = await ops(
+      http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/menu-settings`),
+    ).send({
+      groups: [{ key: 'sales', sort: 20, visible: true }],
+      items: [
+        { key: 'order.list', sort: 5, visible: true },
+        { key: 'customer.list', sort: 20, visible: true },
+      ],
+    });
+    expect(shown.status).toBe(200);
+
     const shownLogin = await http().post(`/${API_PREFIX}/auth/login`).send({
       phone: tenantAdminPhone,
       password: tenantAdminPassword,
       rememberMe: false,
     });
     expect(shownLogin.status).toBe(200);
-    expect(shownLogin.body.extensions).toEqual([
-      expect.objectContaining({ extensionCode, defaultSort: 5 }),
-      expect.objectContaining({ moduleKey: 'customer', defaultSort: 20 }),
-    ]);
+    expect(shownLogin.body.menuSettings.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ key: 'order.list', sort: 5, visible: true }),
+      ]),
+    );
+    expect(shownLogin.body.extensions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ extensionCode, moduleKey: 'order' }),
+        expect.objectContaining({ moduleKey: 'customer' }),
+      ]),
+    );
     tenantToken = shownLogin.body.accessToken as string;
   });
 
-  it('行业包列表：成员由代码注册表反推；包作用域模块拒绝手工登记', async () => {
+  it('行业包机制休眠：列表为空、新建 PACKAGE_EMPTY、安装不存在包 404、包装设计拒绝非绑定租户登记', async () => {
     const list = await ops(http().get(`/${API_PREFIX}/ops/packages`));
     expect(list.status).toBe(200);
-    const wood = (list.body.items as Array<Record<string, unknown>>).find(
-      (item) => item.packageKey === 'wood_packaging',
-    );
-    expect(wood).toMatchObject({ status: 'active', moduleKeys: ['packaging'] });
+    expect(list.body.items).toEqual([]);
 
-    // 包装设计已归入行业包：经扩展登记接口一律 400，唯一入口是安装行业包
+    const created = await ops(http().post(`/${API_PREFIX}/ops/packages`)).send({
+      packageKey: 'wood_packaging',
+      name: '木包装全链路包',
+    });
+    expect(created.status).toBe(400);
+    expect(created.body.code).toBe('PACKAGE_EMPTY');
+
+    const install = await ops(
+      http().post(`/${API_PREFIX}/ops/tenants/${tenantId}/packages`),
+    ).send({ packageKey: 'wood_packaging' });
+    expect(install.status).toBe(404);
+
+    // 包装设计归 TN-00002：当前租户经扩展登记接口一律 400
     const prefix = tenantCode.toLowerCase().replace(/[^a-z0-9]/g, '');
     const manual = await ops(
       http().post(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions`),
@@ -407,50 +483,6 @@ describe('平台运营与多租户（契约/集成）', () => {
     });
     expect(manual.status).toBe(400);
     expect(manual.body.code).toBe('MODULE_NOT_AVAILABLE');
-  });
-
-  it('安装行业包：登记扩展并幂等跳过；非成员模块与停用包被拒', async () => {
-    const install = (body: Record<string, unknown>) =>
-      ops(http().post(`/${API_PREFIX}/ops/tenants/${tenantId}/packages`)).send(body);
-
-    const first = await install({ packageKey: 'wood_packaging' });
-    expect(first.status).toBe(201);
-    expect(first.body.installed).toEqual(['packaging']);
-    expect(first.body.skipped).toEqual([]);
-    expect(first.body.extensions).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ moduleKey: 'packaging', status: 'active' }),
-      ]),
-    );
-
-    // 幂等：已有启用中的同模块扩展跳过，不重复登记
-    const again = await install({ packageKey: 'wood_packaging' });
-    expect(again.status).toBe(201);
-    expect(again.body.installed).toEqual([]);
-    expect(again.body.skipped).toEqual(['packaging']);
-
-    // 只允许安装包内成员
-    const notMember = await install({ packageKey: 'wood_packaging', moduleKeys: ['order'] });
-    expect(notMember.status).toBe(400);
-    expect(notMember.body.code).toBe('MODULE_NOT_IN_PACKAGE');
-
-    // 停用只影响新安装；安装接口拒绝停用包，恢复后可用
-    const list = await ops(http().get(`/${API_PREFIX}/ops/packages`));
-    const wood = (list.body.items as Array<{ id: string; packageKey: string }>).find(
-      (item) => item.packageKey === 'wood_packaging',
-    );
-    expect(wood).toBeDefined();
-    const inactive = await ops(
-      http().patch(`/${API_PREFIX}/ops/packages/${wood?.id}/status`),
-    ).send({ status: 'inactive' });
-    expect(inactive.status).toBe(200);
-    expect(inactive.body.status).toBe('inactive');
-    const blocked = await install({ packageKey: 'wood_packaging' });
-    expect(blocked.status).toBe(400);
-    expect(blocked.body.code).toBe('PACKAGE_INACTIVE');
-    await ops(http().patch(`/${API_PREFIX}/ops/packages/${wood?.id}/status`)).send({
-      status: 'active',
-    });
   });
 
   it('登录默认落地：只接受启用中模块，停用后自动清空，登录响应下发', async () => {
@@ -465,9 +497,9 @@ describe('平台运营与多租户（契约/集成）', () => {
     expect(notActive.status).toBe(400);
     expect(notActive.body.code).toBe('MODULE_NOT_ACTIVE');
 
-    const set = await setDefault('packaging');
+    const set = await setDefault('customer');
     expect(set.status).toBe(200);
-    expect(set.body.defaultModuleKey).toBe('packaging');
+    expect(set.body.defaultModuleKey).toBe('customer');
 
     const login = await http().post(`/${API_PREFIX}/auth/login`).send({
       phone: tenantAdminPhone,
@@ -475,16 +507,16 @@ describe('平台运营与多租户（契约/集成）', () => {
       rememberMe: false,
     });
     expect(login.status).toBe(200);
-    expect(login.body.defaultModuleKey).toBe('packaging');
+    expect(login.body.defaultModuleKey).toBe('customer');
 
     // 停用默认落地模块 → 自动清空，避免指向已关闭模块
     const list = await ops(http().get(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions`));
-    const packaging = (list.body.items as Array<{ id: string; moduleKey: string }>).find(
-      (item) => item.moduleKey === 'packaging',
+    const customer = (list.body.items as Array<{ id: string; moduleKey: string }>).find(
+      (item) => item.moduleKey === 'customer',
     );
-    expect(packaging).toBeDefined();
+    expect(customer).toBeDefined();
     const disabled = await ops(
-      http().patch(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions/${packaging?.id}/status`),
+      http().patch(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions/${customer?.id}/status`),
     ).send({ status: 'disabled' });
     expect(disabled.status).toBe(200);
 

@@ -3,6 +3,7 @@ import {
   isFeatureCode,
   normalizeScopes,
   type FeatureCode,
+  type MenuSettings,
   type RoleSummary,
   type Scope,
   type TenantExtensionSummary,
@@ -15,6 +16,7 @@ import {
 let accessToken: string | null = null;
 let features: FeatureCode[] | null = null;
 let extensions: TenantExtensionSummary[] | null = null;
+let menuSettings: MenuSettings | null = null;
 let permissions: Scope[] | null = null;
 let role: RoleSummary | null = null;
 let mustChangePassword = false;
@@ -50,6 +52,7 @@ export function useAuthSessionVersion(): number {
 export interface AuthSessionPayload {
   features?: readonly string[];
   extensions?: readonly TenantExtensionSummary[];
+  menuSettings?: MenuSettings;
   permissions?: readonly string[];
   role?: RoleSummary | null;
   mustChangePassword?: boolean;
@@ -85,6 +88,9 @@ export const authSession = {
     if (payload.extensions) {
       extensions = [...payload.extensions];
     }
+    if (payload.menuSettings) {
+      menuSettings = payload.menuSettings;
+    }
     if (payload.permissions) {
       permissions = normalizeScopes(payload.permissions);
     }
@@ -105,6 +111,9 @@ export const authSession = {
   extensions(): TenantExtensionSummary[] | null {
     return extensions;
   },
+  menuSettings(): MenuSettings | null {
+    return menuSettings;
+  },
   permissions(): Scope[] | null {
     return permissions;
   },
@@ -121,6 +130,7 @@ export const authSession = {
     accessToken = null;
     features = null;
     extensions = null;
+    menuSettings = null;
     permissions = null;
     role = null;
     mustChangePassword = false;
@@ -158,6 +168,11 @@ export function currentFeatures(): FeatureCode[] | null {
 // 当前租户启用的扩展（design/租户.md §6.5）：菜单按扩展定义追加。
 export function currentExtensions(): TenantExtensionSummary[] | null {
   return extensions;
+}
+
+// 当前租户菜单设置覆盖（design/平台布局.md §1.3）：与共享菜单目录合并。
+export function currentMenuSettings(): MenuSettings | null {
+  return menuSettings;
 }
 
 // 登录默认落地模块（R-租户-005）：空表示进首页。

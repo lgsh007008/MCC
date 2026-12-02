@@ -24,12 +24,21 @@ export default defineConfig({
       url: 'http://localhost:3001/api/docs',
       reuseExistingServer: true,
       timeout: 60_000,
+      // 子域 E2E（tenant-domain.spec.ts）需要服务端按 lvh.me 解析租户子域
+      env: {
+        TENANT_BASE_DOMAIN: 'lvh.me',
+        TENANT_PUBLIC_BASE_URL: 'http://lvh.me:3000',
+      },
     },
     {
       command: isCI ? 'pnpm next start -p 3000' : 'pnpm next dev -p 3000',
       url: 'http://localhost:3000/login',
       reuseExistingServer: true,
       timeout: 120_000,
+      // web 的 Proxy 用同一基域判断子域根分流
+      env: {
+        TENANT_BASE_DOMAIN: 'lvh.me',
+      },
     },
   ],
 });

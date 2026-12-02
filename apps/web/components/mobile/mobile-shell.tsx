@@ -11,6 +11,7 @@ import { ConfirmProvider } from '@/components/ui/confirm-dialog';
 import { refreshSession } from '@/lib/api';
 import { authSession, currentPermissions } from '@/lib/auth/session';
 import { scopeForMobilePath } from '@/lib/nav';
+import { useTenantFavicon } from '@/lib/use-tenant-favicon';
 
 // 移动 Web 壳（design/平台布局.md §1.8；ADR-011）：与 PC 后台的 AdminShell 平行，
 // 只保留顶部返回、单列内容与页面自带的底部操作条；不引入侧边栏 / 多标签页 / 面包屑。
@@ -23,22 +24,29 @@ export function MobileShell({ children }: { children: React.ReactNode }): React.
   const [mustChangePassword, setMustChangePassword] = useState(
     authSession.mustChangePassword(),
   );
+  const [tenantLogo, setTenantLogo] = useState<string | null>(null);
 
-  // 租户品牌：移动壳浏览器标题取租户品牌标题（R-租户-006）；主站 404 时保持现有标题
+  // 租户品牌：移动壳浏览器标题与 favicon 取租户品牌（R-租户-006）；主站 404 时保持现有标题与平台图标
   useEffect(() => {
     let cancelled = false;
     void fetch('/api/v1/public/tenant-branding')
       .then((response) => (response.ok ? response.json() : null))
-      .then((data: { browserTitle?: string } | null) => {
-        if (!cancelled && data?.browserTitle) {
+      .then((data: { browserTitle?: string; logoUrl?: string | null } | null) => {
+        if (cancelled) {
+          return;
+        }
+        if (data?.browserTitle) {
           document.title = data.browserTitle;
         }
+        setTenantLogo(data?.logoUrl ?? null);
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, []);
+
+  useTenantFavicon(tenantLogo);
 
   // 登录态守卫：与 AdminShell 同口径，挂载后经 refresh（httpOnly Cookie）静默恢复；失败跳登录页
   useEffect(() => {

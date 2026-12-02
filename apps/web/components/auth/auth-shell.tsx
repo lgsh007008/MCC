@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useTenantFavicon } from '@/lib/use-tenant-favicon';
 
 export type AuthRightPanelMode = 'neutral' | 'image' | 'hidden';
 
@@ -40,6 +41,8 @@ export interface AuthShellProps {
   showRegisterLink?: boolean;
   /** 「加入企业」入口地址；传入时显示该入口（租户开启加入入口时） */
   joinHref?: string;
+  /** 品牌 logo 与「返回首页」的目标；子域下传主站绝对地址，默认 `/`（R-租户-006） */
+  homeHref?: string;
 }
 
 // 租户 logo：有地址用图片，否则用企业显示名首字占位（R-租户-006 回退口径）
@@ -186,6 +189,7 @@ export function AuthShell({
   brand,
   showRegisterLink = false,
   joinHref,
+  homeHref = '/',
 }: AuthShellProps): React.ReactElement {
   // 浏览器标题：有租户浏览器标题时在客户端覆盖（R-租户-006 显示位置）
   React.useEffect(() => {
@@ -193,6 +197,8 @@ export function AuthShell({
       document.title = brand.browserTitle;
     }
   }, [brand?.browserTitle]);
+
+  useTenantFavicon(brand?.logoUrl);
 
   const showAside = !brand || brand.rightPanelMode !== 'hidden';
   const resolvedTitle = brand ? brand.loginTitle?.trim() || '登录' : title;
@@ -213,7 +219,7 @@ export function AuthShell({
         <div className="flex items-center justify-between">
           {brand ? (
             <Link
-              href="/"
+              href={homeHref}
               className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
             >
               <BrandLogo brand={brand} className="size-8 text-sm" />
@@ -221,7 +227,7 @@ export function AuthShell({
             </Link>
           ) : (
             <Link
-              href="/"
+              href={homeHref}
               className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
             >
               <Image src="/icon.svg" alt="" width={32} height={32} unoptimized className="size-8" />
@@ -229,7 +235,7 @@ export function AuthShell({
             </Link>
           )}
           <Link
-            href="/"
+            href={homeHref}
             className="inline-flex h-11 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />

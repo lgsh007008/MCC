@@ -15,6 +15,7 @@ import { MobileField } from '@/components/mobile/field';
 import { MobileActionBar, MobileHeader } from '@/components/mobile/mobile-shell';
 import { MobileInfoRow } from '@/components/mobile/info-row';
 import { api } from '@/lib/api';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { randomUuid } from '@/lib/uuid';
 
 const pad = (value: number): string => String(value).padStart(2, '0');
@@ -187,7 +188,7 @@ export default function MobileInventoryOpeningPage(): React.ReactElement {
     }
     setSaving(true);
     try {
-      const { response } = await api.POST('/api/v1/inventory/openings', {
+      const { error: apiError, response } = await api.POST('/api/v1/inventory/openings', {
         headers: { 'Idempotency-Key': randomUuid() },
         body: {
           openingDate,
@@ -202,13 +203,14 @@ export default function MobileInventoryOpeningPage(): React.ReactElement {
         },
       });
       if (!response.ok) {
-        throw new Error('保存失败');
+        setError(apiErrorMessage(apiError, response.status));
+        return;
       }
       await queryClient.invalidateQueries({ queryKey: ['inventory-summary'] });
       await queryClient.invalidateQueries({ queryKey: ['inventory-opening-current'] });
       router.push('/m/production/inventory');
     } catch {
-      setError('保存失败，请检查数量与金额后重试');
+      setError(networkErrorMessage());
     } finally {
       setSaving(false);
     }

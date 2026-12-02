@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@mcc/db';
 import {
   BASE_FEATURES,
+  NAV_GROUPS,
+  NAV_ITEMS,
   diffFeatures,
   isFeatureCode,
   normalizeOverrides,
@@ -22,8 +24,7 @@ import {
   type TenantExtensionUpdateInput,
   type TenantFeaturesInput,
   type TenantListQuery,
-  type TenantNavSettingInput,
-  type TenantNavSettingsInput,
+  type TenantMenuSettingsInput,
   type TenantPackageInstallInput,
   type TenantPlanInput,
   type TenantStatusInput,
@@ -42,6 +43,10 @@ import type {
 } from './dto/tenant.dto.js';
 import type { PlanDto, PlanListDto } from './dto/plan.dto.js';
 import type {
+  TenantMenuSettingsDto,
+  TenantMenuSettingsViewDto,
+} from './dto/menu.dto.js';
+import type {
   PackageDto,
   PackageListDto,
   TenantPackageInstallResultDto,
@@ -54,6 +59,7 @@ import type {
 const FEATURE_CACHE_TTL_SECONDS = 60;
 const featureCacheKey = (tenantId: string): string => `tenant:features:${tenantId}`;
 const extensionCacheKey = (tenantId: string): string => `tenant:extensions:${tenantId}`;
+const menuSettingsCacheKey = (tenantId: string): string => `tenant:menu-settings:${tenantId}`;
 // 可登记为租户扩展的代码模块（design/租户.md §6.5；ADR-017）：
 // 模块需在服务端与 web 两侧有真实实现与菜单落点，避免运营误建空扩展；
 // 名称仅作运营标识，默认分组与排序用于登记时的默认值。
@@ -70,8 +76,6 @@ const EXTENSION_MODULES: Record<
   ModuleKey,
   {
     name: string;
-    defaultGroup: string;
-    defaultSort: number;
     availability: ExtensionAvailability;
     // 能力契约（ADR-018）：声明本模块提供 / 需要的能力名，不写 moduleKey。
     provides?: readonly string[];
@@ -79,13 +83,13 @@ const EXTENSION_MODULES: Record<
   }
 > = {
   // 订单建单必须选客户，属于硬依赖；客户目录能力由 customer 模块提供。
-  order: { name: '销售单', defaultGroup: 'sales', defaultSort: 10, availability: { scope: 'tenant', tenantCode: 'TN-00001' }, requires: ['customer_directory'] },
-  customer: { name: '客户档案', defaultGroup: 'sales', defaultSort: 20, availability: { scope: 'tenant', tenantCode: 'TN-00001' }, provides: ['customer_directory'] },
-  purchase: { name: '采购单', defaultGroup: 'purchase', defaultSort: 10, availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
-  supplier: { name: '供应商', defaultGroup: 'purchase', defaultSort: 20, availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
-  production: { name: '生产与库存', defaultGroup: 'production', defaultSort: 10, availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
-  finance: { name: '财务', defaultGroup: 'finance', defaultSort: 10, availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
-  packaging: { name: '包装设计', defaultGroup: 'design', defaultSort: 10, availability: { scope: 'package', packageKey: 'wood_packaging' } },
+  order: { name: '销售单', availability: { scope: 'tenant', tenantCode: 'TN-00001' }, requires: ['customer_directory'] },
+  customer: { name: '客户档案', availability: { scope: 'tenant', tenantCode: 'TN-00001' }, provides: ['customer_directory'] },
+  purchase: { name: '采购单', availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
+  supplier: { name: '供应商', availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
+  production: { name: '生产与库存', availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
+  finance: { name: '财务', availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
+  packaging: { name: '包装设计', availability: { scope: 'tenant', tenantCode: 'TN-00002' } },
 };
 type ExtensionModuleKey = keyof typeof EXTENSION_MODULES;
 const isExtensionModuleKey = (value: string): value is ExtensionModuleKey =>
@@ -280,8 +284,6 @@ export class TenantService {
     moduleKey: string;
     name: string;
     status: string;
-    defaultGroup: string;
-    defaultSort: number;
     note: string;
   }): TenantExtensionSummary {
     const status: TenantExtensionStatus =
@@ -292,8 +294,6 @@ export class TenantService {
       moduleKey: row.moduleKey,
       name: row.name,
       status,
-      defaultGroup: row.defaultGroup,
-      defaultSort: row.defaultSort,
       note: row.note,
     };
   }
@@ -315,7 +315,7 @@ export class TenantService {
 
     const rows = await this.prisma.client.tenantFeatureDefinition.findMany({
       where: { tenantId, status: 'ACTIVE' },
-      orderBy: [{ defaultSort: 'asc' }, { name: 'asc' }],
+      orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
     });
     const result = rows.map((row) => this.toExtensionDto(row));
     await this.redis.set(key, JSON.stringify(result), 'EX', FEATURE_CACHE_TTL_SECONDS);
@@ -333,36 +333,25 @@ export class TenantService {
   }
 
   /**
-   * 客户端（登录 / 刷新）用的扩展清单：叠加运营菜单设置（design/租户.md §6.5）。
-   * 菜单隐藏只影响入口展示，不影响模块闸门（assertModule 始终按扩展启停判断）。
+   * 客户端（登录 / 刷新）用的扩展清单：只含启用中的扩展，不再叠加菜单设置。
+   * 菜单显隐与排序由 menuSettings 单独下发，前端用共享目录合并。
    */
   async getClientExtensions(tenantId: string): Promise<TenantExtensionSummary[]> {
-    const [extensions, navSettings] = await Promise.all([
-      this.getActiveExtensions(tenantId),
-      this.getNavSettings(tenantId),
-    ]);
-    const navByKey = new Map(navSettings.map((item) => [item.itemKey, item]));
-    return extensions
-      .filter((item) => navByKey.get(item.extensionCode)?.visible !== false)
-      .map((item) => {
-        const nav = navByKey.get(item.extensionCode);
-        return nav ? { ...item, defaultSort: nav.sort } : item;
-      })
-      .sort((a, b) => a.defaultSort - b.defaultSort || a.name.localeCompare(b.name));
+    return this.getActiveExtensions(tenantId);
   }
 
   /** 运营视角：列出全部状态的扩展 */
   async listExtensions(tenantId: string): Promise<TenantExtensionSummary[]> {
     const rows = await this.prisma.client.tenantFeatureDefinition.findMany({
       where: { tenantId },
-      orderBy: [{ defaultSort: 'asc' }, { name: 'asc' }],
+      orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
     });
     return rows.map((row) => this.toExtensionDto(row));
   }
 
   /** 登记弹窗的模块选项：只返回可用性匹配当前租户的注册表模块 */
   async listRegisterableModules(tenantId: string): Promise<
-    Array<{ moduleKey: string; name: string; defaultGroup: string; defaultSort: number }>
+    Array<{ moduleKey: string; name: string }>
   > {
     const tenant = await this.findById(tenantId);
     if (!tenant) {
@@ -372,15 +361,10 @@ export class TenantService {
       .filter((moduleKey) =>
         isModuleAvailableForTenant(EXTENSION_MODULES[moduleKey]!.availability, tenant),
       )
-      .map((moduleKey) => {
-        const meta = EXTENSION_MODULES[moduleKey]!;
-        return {
-          moduleKey,
-          name: meta.name,
-          defaultGroup: meta.defaultGroup,
-          defaultSort: meta.defaultSort,
-        };
-      });
+      .map((moduleKey) => ({
+        moduleKey,
+        name: EXTENSION_MODULES[moduleKey]!.name,
+      }));
   }
 
   async createExtension(
@@ -420,8 +404,6 @@ export class TenantService {
           extensionCode: input.extensionCode,
           moduleKey: input.moduleKey,
           name: input.name,
-          defaultGroup: input.defaultGroup || moduleMeta.defaultGroup,
-          defaultSort: input.defaultSort,
           note: input.note,
         },
       });
@@ -451,8 +433,6 @@ export class TenantService {
       where: { id: extensionId },
       data: {
         name: input.name,
-        defaultGroup: input.defaultGroup,
-        defaultSort: input.defaultSort,
         note: input.note,
       },
     });
@@ -540,46 +520,126 @@ export class TenantService {
     return this.detailOf(tenantId);
   }
 
-  async getNavSettings(tenantId: string): Promise<TenantNavSettingInput[]> {
+  /** 租户菜单覆盖项（分组 / 菜单项的排序与显隐），带 60 秒短缓存。 */
+  async getMenuSettings(tenantId: string): Promise<TenantMenuSettingsDto> {
+    const cacheKey = menuSettingsCacheKey(tenantId);
+    const cached = await this.redis.get(cacheKey);
+    if (cached) {
+      try {
+        return JSON.parse(cached) as TenantMenuSettingsDto;
+      } catch {
+        // 缓存损坏按未命中处理
+      }
+    }
     const rows = await this.prisma.client.tenantNavSetting.findMany({
       where: { tenantId },
-      orderBy: [{ sort: 'asc' }, { itemKey: 'asc' }],
+      orderBy: [{ sort: 'asc' }, { nodeKey: 'asc' }],
     });
-    return rows.map((row) => ({
-      itemKey: row.itemKey,
-      groupKey: row.groupKey,
-      sort: row.sort,
-      visible: row.visible,
-    }));
+    const result: TenantMenuSettingsDto = {
+      groups: rows
+        .filter((row) => row.nodeKind === 'GROUP')
+        .map((row) => ({ key: row.nodeKey, sort: row.sort, visible: row.visible })),
+      items: rows
+        .filter((row) => row.nodeKind === 'ITEM')
+        .map((row) => ({ key: row.nodeKey, sort: row.sort, visible: row.visible })),
+    };
+    await this.redis.set(cacheKey, JSON.stringify(result), 'EX', FEATURE_CACHE_TTL_SECONDS);
+    return result;
   }
 
-  async putNavSettings(
+  /** 运营菜单设置视图：目录 + 当前覆盖 + 模块启用状态。 */
+  async getMenuSettingsView(tenantId: string): Promise<TenantMenuSettingsViewDto> {
+    const [settings, extensions] = await Promise.all([
+      this.getMenuSettings(tenantId),
+      this.getActiveExtensions(tenantId),
+    ]);
+    const activeModules = new Set(extensions.map((item) => item.moduleKey));
+    const extensionNames = new Map(extensions.map((item) => [item.moduleKey, item.name] as const));
+    const groupSettings = new Map(settings.groups.map((item) => [item.key, item] as const));
+    const itemSettings = new Map(settings.items.map((item) => [item.key, item] as const));
+
+    return {
+      groups: NAV_GROUPS.map((group) => {
+        const groupSetting = groupSettings.get(group.key);
+        return {
+          key: group.key,
+          label: group.label,
+          defaultSort: group.defaultSort,
+          sort: groupSetting?.sort ?? group.defaultSort,
+          visible: groupSetting?.visible ?? true,
+          items: NAV_ITEMS.filter((item) => item.groupKey === group.key).map((item) => {
+            const itemSetting = itemSettings.get(item.key);
+            const extensionName = extensionNames.get(item.moduleKey);
+            return {
+              key: item.key,
+              title: item.useExtensionName && extensionName ? extensionName : item.title,
+              moduleKey: item.moduleKey,
+              moduleActive: activeModules.has(item.moduleKey),
+              href: item.href,
+              scope: item.scope,
+              defaultSort: item.defaultSort,
+              sort: itemSetting?.sort ?? item.defaultSort,
+              visible: itemSetting?.visible ?? true,
+            };
+          }),
+        };
+      }),
+    };
+  }
+
+  /** 全量覆盖菜单设置；key 必须存在于共享菜单目录。 */
+  async putMenuSettings(
     tenantId: string,
-    input: TenantNavSettingsInput,
-  ): Promise<TenantNavSettingInput[]> {
-    const extensions = await this.getActiveExtensions(tenantId);
-    const allowed = new Set(extensions.map((item) => item.extensionCode));
-    const invalid = input.items.find((item) => !allowed.has(item.itemKey));
-    if (invalid) {
-      throw problem(400, 'INVALID_NAV_ITEM', '菜单项不属于当前租户启用的扩展');
+    input: TenantMenuSettingsInput,
+  ): Promise<TenantMenuSettingsDto> {
+    const groupKeys = new Set(NAV_GROUPS.map((group) => group.key));
+    const itemKeys = new Map(NAV_ITEMS.map((item) => [item.key, item] as const));
+    const invalidGroup = input.groups.find((item) => !groupKeys.has(item.key));
+    const invalidItem = input.items.find((item) => !itemKeys.has(item.key));
+    const groupKeysInput = input.groups.map((item) => item.key);
+    const itemKeysInput = input.items.map((item) => item.key);
+    const duplicated =
+      new Set(groupKeysInput).size !== groupKeysInput.length ||
+      new Set(itemKeysInput).size !== itemKeysInput.length ||
+      input.groups.some((item) => itemKeys.has(item.key)) ||
+      input.items.some((item) => groupKeys.has(item.key));
+    if (invalidGroup || invalidItem || duplicated) {
+      throw problem(400, 'INVALID_MENU_NODE', '菜单节点不存在或重复');
     }
+
     await this.prisma.client.$transaction([
       this.prisma.client.tenantNavSetting.deleteMany({ where: { tenantId } }),
       this.prisma.client.tenantNavSetting.createMany({
-        data: input.items.map((item) => ({
-          tenantId,
-          itemKey: item.itemKey,
-          groupKey: item.groupKey,
-          sort: item.sort,
-          visible: item.visible,
-        })),
+        data: [
+          ...input.groups.map((item) => ({
+            tenantId,
+            nodeKey: item.key,
+            nodeKind: 'GROUP' as const,
+            parentKey: null,
+            sort: item.sort,
+            visible: item.visible,
+          })),
+          ...input.items.map((item) => ({
+            tenantId,
+            nodeKey: item.key,
+            nodeKind: 'ITEM' as const,
+            parentKey: itemKeys.get(item.key)!.groupKey,
+            sort: item.sort,
+            visible: item.visible,
+          })),
+        ],
       }),
     ]);
-    return this.getNavSettings(tenantId);
+    await this.invalidateMenuSettingsCache(tenantId);
+    return this.getMenuSettings(tenantId);
   }
 
   private async invalidateExtensionCache(tenantId: string): Promise<void> {
     await this.redis.del(extensionCacheKey(tenantId));
+  }
+
+  private async invalidateMenuSettingsCache(tenantId: string): Promise<void> {
+    await this.redis.del(menuSettingsCacheKey(tenantId));
   }
 
   // ── 行业包（design/租户.md §6.5）────────────────────────────────────
@@ -714,8 +774,6 @@ export class TenantService {
             status: 'ACTIVE',
             moduleKey,
             name: meta.name,
-            defaultGroup: meta.defaultGroup,
-            defaultSort: meta.defaultSort,
           },
           create: {
             tenantId,
@@ -723,8 +781,6 @@ export class TenantService {
             moduleKey,
             name: meta.name,
             status: 'ACTIVE',
-            defaultGroup: meta.defaultGroup,
-            defaultSort: meta.defaultSort,
           },
         });
         installed.push(moduleKey);

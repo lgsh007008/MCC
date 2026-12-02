@@ -26,7 +26,7 @@ import {
   tenantExtensionUpdateSchema,
   tenantFeaturesInputSchema,
   tenantListQuerySchema,
-  tenantNavSettingsInputSchema,
+  tenantMenuSettingsInputSchema,
   tenantPackageInstallSchema,
   tenantPlanInputSchema,
   tenantStatusInputSchema,
@@ -39,7 +39,7 @@ import {
   type TenantExtensionUpdateInput,
   type TenantFeaturesInput,
   type TenantListQuery,
-  type TenantNavSettingsInput,
+  type TenantMenuSettingsInput,
   type TenantPackageInstallInput,
   type TenantPlanInput,
   type TenantStatusInput,
@@ -72,9 +72,12 @@ import {
   TenantExtensionModuleListDto,
   TenantExtensionStatusBodyDto,
   TenantExtensionUpdateBodyDto,
-  TenantNavSettingsBodyDto,
-  TenantNavSettingsDto,
 } from './dto/extension.dto.js';
+import {
+  TenantMenuSettingsBodyDto,
+  TenantMenuSettingsDto,
+  TenantMenuSettingsViewDto,
+} from './dto/menu.dto.js';
 import {
   TenantPackageInstallBodyDto,
   TenantPackageInstallResultDto,
@@ -193,29 +196,29 @@ export class TenantController {
     return this.tenantService.setExtensionStatus(tenantId, extensionId, body);
   }
 
-  @Get(':tenantId/nav-settings')
+  @Get(':tenantId/menu-settings')
   @RequirePlatformScopes('platform:tenant:view')
-  @ApiOperation({ summary: '租户菜单设置（只含扩展项覆盖）' })
-  @ApiOkResponse({ type: TenantNavSettingsDto })
-  async navSettings(@Param('tenantId') tenantId: string): Promise<TenantNavSettingsDto> {
-    return { items: await this.tenantService.getNavSettings(tenantId) };
+  @ApiOperation({ summary: '租户菜单设置视图（分组 + 菜单项，含模块启用状态）' })
+  @ApiOkResponse({ type: TenantMenuSettingsViewDto })
+  menuSettings(@Param('tenantId') tenantId: string): Promise<TenantMenuSettingsViewDto> {
+    return this.tenantService.getMenuSettingsView(tenantId);
   }
 
-  @Put(':tenantId/nav-settings')
+  @Put(':tenantId/menu-settings')
   @RequirePlatformScopes('platform:tenant:manage')
   @PlatformAuditAction({
     domain: 'tenant',
-    action: 'update-nav-settings',
+    action: 'update-menu-settings',
     label: '配置租户菜单',
-    objectType: 'tenant_nav',
+    objectType: 'tenant_menu',
   })
-  @ApiBody({ type: TenantNavSettingsBodyDto })
-  @ApiOkResponse({ type: TenantNavSettingsDto })
-  putNavSettings(
+  @ApiBody({ type: TenantMenuSettingsBodyDto })
+  @ApiOkResponse({ type: TenantMenuSettingsDto })
+  putMenuSettings(
     @Param('tenantId') tenantId: string,
-    @Body(new ZodValidationPipe(tenantNavSettingsInputSchema)) body: TenantNavSettingsInput,
-  ): Promise<TenantNavSettingsDto> {
-    return this.tenantService.putNavSettings(tenantId, body).then((items) => ({ items }));
+    @Body(new ZodValidationPipe(tenantMenuSettingsInputSchema)) body: TenantMenuSettingsInput,
+  ): Promise<TenantMenuSettingsDto> {
+    return this.tenantService.putMenuSettings(tenantId, body);
   }
 
   @Post(':tenantId/packages')

@@ -83,6 +83,8 @@ services:
     environment:
       NODE_ENV: production
       API_INTERNAL_URL: http://server:3001
+      # 子域根分流（R-租户-006）：web 的 Proxy 用它与 server 同一口径判断租户子域
+      TENANT_BASE_DOMAIN: ${TENANT_BASE_DOMAIN:-}
     ports:
       - "${WEB_PORT:-80}:3000"
     depends_on:

@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { MobileField } from '@/components/mobile/field';
 import { MobileActionBar, MobileHeader } from '@/components/mobile/mobile-shell';
 import { api } from '@/lib/api';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { randomUuid } from '@/lib/uuid';
 
 // 移动原木领用表单（product/生产与库存.md R-生产-001）：单列；日期、批次、吨数、备注。
@@ -86,7 +87,7 @@ export function MobileMaterialIssueForm({
     const body = { issueDate, tons, note, batchId };
     setSaving(true);
     try {
-      const { data, response } = initial
+      const { data, error: apiError, response } = initial
         ? await api.PUT('/api/v1/material-issues/{id}', {
             params: { path: { id: initial.id } },
             body,
@@ -96,14 +97,15 @@ export function MobileMaterialIssueForm({
             body,
           });
       if (!response.ok || !data) {
-        throw new Error('保存失败');
+        setError(apiErrorMessage(apiError, response.status));
+        return;
       }
       await queryClient.invalidateQueries({ queryKey: ['material-issues'] });
       await queryClient.invalidateQueries({ queryKey: ['inventory-summary'] });
       await queryClient.invalidateQueries({ queryKey: ['production-batches'] });
       router.push(`/m/production/issues/${data.id}`);
     } catch {
-      setError('保存失败，请稍后重试');
+      setError(networkErrorMessage());
     } finally {
       setSaving(false);
     }

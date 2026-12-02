@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/lib/api';
 import { apiErrorMessage } from '@/lib/api-error';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { authSession } from '@/lib/auth/session';
 
 // 强制改密（ADR-015 / product/账号与权限.md R-账号与权限-001）：
@@ -84,7 +85,7 @@ export function ForcePasswordChangeDialog({
               onChange={(event) => setNewPassword(event.target.value)}
             />
           </div>
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          <InlineFeedback text={error} tone="error" variant="compact" />
           <DialogFooter>
             <Button type="submit" disabled={submitting}>
               {submitting ? '保存中…' : '修改并重新登录'}

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { tenantUpdateSchema, type ApiSchemas } from '@mcc/shared';
+import type { ApiSchemas } from '@mcc/shared';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
@@ -26,7 +26,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Textarea } from '@/components/ui/textarea';
 import { opsApi } from '@/lib/ops/api';
 import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { useTransientMessage } from '@/lib/use-transient-message';
@@ -54,8 +53,8 @@ export default function OpsTenantsPage(): React.ReactElement {
     useTransientMessage();
   const [dialogError, setDialogError] = useState<string | null>(null);
 
-  const [editTarget, setEditTarget] = useState<TenantRow | null>(null);
-  const [editForm, setEditForm] = useState({ name: '', note: '' });
+  const [planTarget, setPlanTarget] = useState<TenantRow | null>(null);
+  const [planId, setPlanId] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const plansQuery = useQuery({
@@ -137,29 +136,29 @@ export default function OpsTenantsPage(): React.ReactElement {
     setPage(1);
   };
 
-  async function handleEdit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+  async function handleChangePlan(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (!editTarget) {
+    if (!planTarget) {
       return;
     }
     setDialogError(null);
-    const parsed = tenantUpdateSchema.safeParse(editForm);
-    if (!parsed.success) {
-      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
-      return;
-    }
     setSubmitting(true);
     try {
-      const { error: apiError, response } = await opsApi.PUT('/api/v1/ops/tenants/{id}', {
-        params: { path: { id: editTarget.id } },
-        body: parsed.data,
-      });
-      if (!response.ok) {
+      const { data, error: apiError, response } = await opsApi.PUT(
+        '/api/v1/ops/tenants/{id}/plan',
+        {
+          params: { path: { id: planTarget.id } },
+          body: { planId },
+        },
+      );
+      if (!response.ok || !data) {
         setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
-      setEditTarget(null);
-      showFeedback('租户信息已更新');
+      setPlanTarget(null);
+      showFeedback(
+        `套餐已切换；新增功能 ${data.added.length} 项，关闭功能 ${data.removed.length} 项。`,
+      );
       await queryClient.invalidateQueries({ queryKey: ['ops-tenants'] });
     } catch {
       setDialogError(networkErrorMessage());
@@ -331,11 +330,11 @@ export default function OpsTenantsPage(): React.ReactElement {
                         onClick={() => {
                           setDialogError(null);
                           clearFeedback();
-                          setEditTarget(row);
-                          setEditForm({ name: row.name, note: row.note });
+                          setPlanTarget(row);
+                          setPlanId(row.planId);
                         }}
                       >
-                        编辑
+                        改套餐
                       </Button>
                       <Button
                         type="button"
@@ -379,39 +378,48 @@ export default function OpsTenantsPage(): React.ReactElement {
       </div>
 
       <Dialog
-        open={editTarget !== null}
+        open={planTarget !== null}
         onOpenChange={(next) => {
           if (!next) {
-            setEditTarget(null);
+            setPlanTarget(null);
             setDialogError(null);
           }
         }}
       >
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
-            <DialogTitle>编辑租户</DialogTitle>
-            <DialogDescription>{editTarget?.code}</DialogDescription>
+            <DialogTitle>修改套餐</DialogTitle>
+            <DialogDescription>
+              {planTarget ? `${planTarget.code}（${planTarget.name}）` : ''}
+              仅可切换到启用中的套餐；存量账号不强制停用。
+            </DialogDescription>
           </DialogHeader>
-          <form className="space-y-3" onSubmit={handleEdit}>
+          <form className="space-y-3" onSubmit={(event) => void handleChangePlan(event)}>
             <div className="space-y-2">
-              <Label htmlFor="tenantName">租户名称</Label>
-              <Input
-                id="tenantName"
-                value={editForm.name}
-                onChange={(event) => setEditForm({ ...editForm, name: event.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="tenantNote">备注</Label>
-              <Textarea
-                id="tenantNote"
-                value={editForm.note}
-                onChange={(event) => setEditForm({ ...editForm, note: event.target.value })}
+              <Label htmlFor="planSelect">套餐</Label>
+              <Select
+                id="planSelect"
+                value={planId}
+                onChange={setPlanId}
+                options={plans
+                  .filter((plan) => plan.status === 'active')
+                  .map((plan) => ({
+                    value: plan.id,
+                    label: `${plan.name}（额度 ${plan.maxAccounts}）`,
+                  }))}
+                className="w-full"
               />
             </div>
             <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setEditTarget(null)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setPlanTarget(null);
+                  setDialogError(null);
+                }}
+              >
                 取消
               </Button>
               <Button type="submit" disabled={submitting}>

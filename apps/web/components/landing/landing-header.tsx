@@ -56,10 +56,10 @@ export function LandingHeader({
             <Image
               src="/icon.svg"
               alt=""
-              width={28}
-              height={28}
+              width={32}
+              height={32}
               unoptimized
-              className="size-7"
+              className="size-8"
             />
             <span className="text-landing-brand font-semibold tracking-wide text-foreground">
               合拍

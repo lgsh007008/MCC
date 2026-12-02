@@ -9,6 +9,7 @@ import { findNavByPath, visibleNavGroups } from '@/lib/nav';
 import {
   currentExtensions,
   currentFeatures,
+  currentMenuSettings,
   currentPermissions,
   useAuthSessionVersion,
 } from '@/lib/auth/session';
@@ -61,7 +62,12 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
   const sessionVersion = useAuthSessionVersion();
   const navGroups = useMemo(() => {
     void sessionVersion;
-    return visibleNavGroups(currentPermissions(), currentFeatures(), currentExtensions());
+    return visibleNavGroups(
+      currentPermissions(),
+      currentFeatures(),
+      currentExtensions(),
+      currentMenuSettings(),
+    );
   }, [sessionVersion]);
   const menuTitle = useMemo(() => {
     const match = findNavByPath(pathname, navGroups);

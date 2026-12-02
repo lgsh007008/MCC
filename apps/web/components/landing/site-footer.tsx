@@ -11,10 +11,10 @@ export function SiteFooter(): React.ReactElement {
           <Image
             src="/icon.svg"
             alt=""
-            width={28}
-            height={28}
+            width={32}
+            height={32}
             unoptimized
-            className="size-7"
+            className="size-8"
           />
           <p>© 2026 合拍</p>
         </div>

@@ -178,16 +178,16 @@ export interface paths {
         patch: operations["TenantController_setExtensionStatus"];
         trace?: never;
     };
-    "/api/v1/ops/tenants/{tenantId}/nav-settings": {
+    "/api/v1/ops/tenants/{tenantId}/menu-settings": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 租户菜单设置（只含扩展项覆盖） */
-        get: operations["TenantController_navSettings"];
-        put: operations["TenantController_putNavSettings"];
+        /** 租户菜单设置视图（分组 + 菜单项，含模块启用状态） */
+        get: operations["TenantController_menuSettings"];
+        put: operations["TenantController_putMenuSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2073,8 +2073,6 @@ export interface components {
             name: string;
             /** @enum {string} */
             status: "active" | "disabled" | "archived";
-            defaultGroup: string;
-            defaultSort: number;
             note: string;
         };
         TenantExtensionListDto: {
@@ -2083,31 +2081,21 @@ export interface components {
         TenantExtensionModuleDto: {
             moduleKey: string;
             name: string;
-            defaultGroup: string;
-            defaultSort: number;
         };
         TenantExtensionModuleListDto: {
             items: components["schemas"]["TenantExtensionModuleDto"][];
         };
         TenantExtensionCreateBodyDto: {
             name: string;
-            /** @description 代码模块标识：order / customer / purchase / supplier / production / finance */
+            /** @description 代码模块标识：order / customer / purchase / supplier / production / finance / packaging */
             moduleKey: string;
             /** @description 租户内唯一标识，如 tn00001_order */
             extensionCode: string;
-            /** @default  */
-            defaultGroup: string;
-            /** @default 0 */
-            defaultSort: number;
             /** @default  */
             note: string;
         };
         TenantExtensionUpdateBodyDto: {
             name: string;
-            /** @default  */
-            defaultGroup: string;
-            /** @default 0 */
-            defaultSort: number;
             /** @default  */
             note: string;
         };
@@ -2115,17 +2103,40 @@ export interface components {
             /** @enum {string} */
             status: "active" | "disabled" | "archived";
         };
-        TenantNavSettingDto: {
-            itemKey: string;
-            groupKey: string;
+        TenantMenuItemViewDto: {
+            key: string;
+            title: string;
+            moduleKey: string;
+            moduleActive: boolean;
+            href: string;
+            scope: string;
+            defaultSort: number;
             sort: number;
             visible: boolean;
         };
-        TenantNavSettingsDto: {
-            items: components["schemas"]["TenantNavSettingDto"][];
+        TenantMenuGroupViewDto: {
+            key: string;
+            label: string;
+            defaultSort: number;
+            sort: number;
+            visible: boolean;
+            items: components["schemas"]["TenantMenuItemViewDto"][];
         };
-        TenantNavSettingsBodyDto: {
-            items: components["schemas"]["TenantNavSettingDto"][];
+        TenantMenuSettingsViewDto: {
+            groups: components["schemas"]["TenantMenuGroupViewDto"][];
+        };
+        TenantMenuNodeSettingDto: {
+            key: string;
+            sort: number;
+            visible: boolean;
+        };
+        TenantMenuSettingsBodyDto: {
+            groups: components["schemas"]["TenantMenuNodeSettingDto"][];
+            items: components["schemas"]["TenantMenuNodeSettingDto"][];
+        };
+        TenantMenuSettingsDto: {
+            groups: components["schemas"]["TenantMenuNodeSettingDto"][];
+            items: components["schemas"]["TenantMenuNodeSettingDto"][];
         };
         TenantPackageInstallBodyDto: {
             packageKey: string;
@@ -2257,7 +2268,7 @@ export interface components {
             items: components["schemas"]["PackageDto"][];
         };
         PackageCreateBodyDto: {
-            /** @description 包标识，须与代码注册表中的包作用域模块一致（当前仅 wood_packaging） */
+            /** @description 包标识，须与代码注册表中的包作用域模块一致（当前无行业包，机制保留） */
             packageKey: string;
             name: string;
             /** @default  */
@@ -2430,6 +2441,8 @@ export interface components {
             features: string[];
             /** @description 当前租户启用的扩展模块（租户扩展试点，菜单据此追加入口） */
             extensions: components["schemas"]["TenantExtensionDto"][];
+            /** @description 租户菜单设置覆盖（分组 / 菜单项排序与显隐；与共享菜单目录合并） */
+            menuSettings: components["schemas"]["TenantMenuSettingsDto"];
             /** @description 登录默认落地模块（R-租户-005）；空表示进首页 */
             defaultModuleKey: string | null;
             /** @description 首次登录 / 重置密码后为 true，必须先改密 */
@@ -2457,8 +2470,8 @@ export interface components {
              */
             password: string;
             /**
-             * @description 所属行业包标识（design/行业包.md）：注册成功后安装；缺省只开通内核
-             * @example wood_packaging
+             * @description 所属行业包标识（design/行业包.md）：注册成功后安装；缺省只开通内核；当前无行业包
+             * @example future_package
              */
             packageKey?: string;
             /**
@@ -2542,6 +2555,8 @@ export interface components {
             features: string[];
             /** @description 当前租户启用的扩展模块（刷新后重新下发，菜单据此追加入口） */
             extensions: components["schemas"]["TenantExtensionDto"][];
+            /** @description 租户菜单设置覆盖（刷新后重新下发） */
+            menuSettings: components["schemas"]["TenantMenuSettingsDto"];
             /** @description 登录默认落地模块（刷新后重新下发）；空表示进首页 */
             defaultModuleKey: string | null;
             /** @description 待改密标志：为 true 时前端进入强制改密 */
@@ -4796,7 +4811,7 @@ export interface operations {
             };
         };
     };
-    TenantController_navSettings: {
+    TenantController_menuSettings: {
         parameters: {
             query?: never;
             header?: never;
@@ -4812,12 +4827,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TenantNavSettingsDto"];
+                    "application/json": components["schemas"]["TenantMenuSettingsViewDto"];
                 };
             };
         };
     };
-    TenantController_putNavSettings: {
+    TenantController_putMenuSettings: {
         parameters: {
             query?: never;
             header?: never;
@@ -4828,7 +4843,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TenantNavSettingsBodyDto"];
+                "application/json": components["schemas"]["TenantMenuSettingsBodyDto"];
             };
         };
         responses: {
@@ -4837,7 +4852,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TenantNavSettingsDto"];
+                    "application/json": components["schemas"]["TenantMenuSettingsDto"];
                 };
             };
         };

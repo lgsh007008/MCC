@@ -13,8 +13,10 @@ import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { api } from '@/lib/api';
 import { randomUuid } from '@/lib/uuid';
 
@@ -138,7 +140,7 @@ export function FinanceAccountForm({
     setSaving(true);
     setError(null);
     try {
-      const { response } = initial
+      const { error: apiError, response } = initial
         ? await api.PUT('/api/v1/finance/accounts/{id}', {
             params: { path: { id: initial.id } },
             body: parsed.data,
@@ -148,11 +150,12 @@ export function FinanceAccountForm({
             headers: { 'Idempotency-Key': randomUuid() },
           });
       if (!response.ok) {
-        throw new Error('保存失败');
+        setError(apiErrorMessage(apiError, response.status));
+        return;
       }
       onSaved();
     } catch {
-      setError('保存失败，请稍后重试');
+      setError(networkErrorMessage());
     } finally {
       setSaving(false);
     }
@@ -208,7 +211,7 @@ export function FinanceAccountForm({
             </Field>
           </div>
 
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          <InlineFeedback text={error} tone="error" variant="compact" />
 
           <div className="flex items-center gap-2">
             <Button type="submit" disabled={saving}>

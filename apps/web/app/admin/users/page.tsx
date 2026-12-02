@@ -103,6 +103,11 @@ export default function UsersPage(): React.ReactElement {
   const [inviteRoleId, setInviteRoleId] = useState('');
   const [inviteDays, setInviteDays] = useState('7');
   const [inviteLink, setInviteLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  // 弹窗保持打开时，成功与复制结果也留在弹窗内（product/平台布局.md 操作反馈规范）
+  const [inviteNotice, setInviteNotice] = useState<string | null>(null);
+  const [copyNotice, setCopyNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(
+    null,
+  );
 
   // 角色下拉来自角色接口（R-账号与权限-006）：系统 ADMIN + 本租户自定义角色
   const rolesQuery = useQuery({
@@ -357,6 +362,8 @@ export default function UsersPage(): React.ReactElement {
       setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
     }
+    setInviteNotice(null);
+    setCopyNotice(null);
     setSubmitting(true);
     try {
       const { data: res, error: apiError, response } = await api.POST(
@@ -368,7 +375,7 @@ export default function UsersPage(): React.ReactElement {
         return;
       }
       setInviteLink({ url: res.url, expiresAt: res.expiresAt });
-      showFeedback('邀请已创建，请复制链接发给员工');
+      setInviteNotice('邀请已创建，请复制链接发给员工');
       await queryClient.invalidateQueries({ queryKey: ['tenant-invites'] });
     } catch {
       setDialogError(networkErrorMessage());
@@ -380,9 +387,9 @@ export default function UsersPage(): React.ReactElement {
   async function handleCopyInvite(url: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(url);
-      showFeedback('邀请链接已复制');
+      setCopyNotice({ text: '邀请链接已复制', tone: 'success' });
     } catch {
-      showFeedback('复制失败，请手动选择链接复制', 'error');
+      setCopyNotice({ text: '复制失败，请手动选择链接复制', tone: 'error' });
     }
   }
 
@@ -457,6 +464,8 @@ export default function UsersPage(): React.ReactElement {
               setDialogError(null);
               clearFeedback();
               setInviteLink(null);
+              setInviteNotice(null);
+              setCopyNotice(null);
               setInviteRoleId(inviteRoles[0]?.id ?? '');
               setInviteDays('7');
               setInviteOpen(true);
@@ -847,6 +856,8 @@ export default function UsersPage(): React.ReactElement {
           if (!open) {
             setDialogError(null);
             setInviteLink(null);
+            setInviteNotice(null);
+            setCopyNotice(null);
           }
         }}
       >
@@ -910,6 +921,7 @@ export default function UsersPage(): React.ReactElement {
               <div className="rounded bg-muted px-2 py-1.5 font-mono text-xs break-all">
                 {inviteLink.url}
               </div>
+              <InlineFeedback text={inviteNotice} variant="compact" />
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs text-muted-foreground">
                   过期时间 {inviteLink.expiresAt.slice(0, 10)}
@@ -922,6 +934,11 @@ export default function UsersPage(): React.ReactElement {
                   复制链接
                 </Button>
               </div>
+              <InlineFeedback
+                text={copyNotice?.text ?? null}
+                tone={copyNotice?.tone}
+                variant="compact"
+              />
             </div>
           ) : null}
 

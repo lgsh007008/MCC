@@ -15,6 +15,8 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { api } from '@/lib/api';
 import { randomUuid } from '@/lib/uuid';
 
@@ -70,7 +72,7 @@ export function ProductionBatchDialog({
     setSaving(true);
     try {
       const body = { batchDate, note };
-      const { data, response } = initial
+      const { data, error: apiError, response } = initial
         ? await api.PUT('/api/v1/production-batches/{id}', {
             params: { path: { id: initial.id } },
             body,
@@ -80,13 +82,14 @@ export function ProductionBatchDialog({
             body,
           });
       if (!response.ok || !data) {
-        throw new Error('保存失败');
+        setError(apiErrorMessage(apiError, response.status));
+        return;
       }
       await queryClient.invalidateQueries({ queryKey: ['production-batches'] });
       onSaved?.(data);
       onOpenChange(false);
     } catch {
-      setError('保存失败，请稍后重试');
+      setError(networkErrorMessage());
     } finally {
       setSaving(false);
     }
@@ -121,7 +124,7 @@ export function ProductionBatchDialog({
               placeholder="可选"
             />
           </div>
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          <InlineFeedback text={error} tone="error" variant="compact" />
         </form>
         <DialogFooter>
           <Button

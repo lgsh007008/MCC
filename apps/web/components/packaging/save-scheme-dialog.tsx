@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { Label } from '@/components/ui/label';
 
 interface SaveSchemeDialogProps {
@@ -82,7 +83,7 @@ export function SaveSchemeDialog({
               placeholder="可选"
             />
           </label>
-          {error ? <p className="text-xs text-destructive">{error}</p> : null}
+          <InlineFeedback text={error} tone="error" variant="compact" />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
               取消

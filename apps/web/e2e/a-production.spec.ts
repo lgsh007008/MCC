@@ -301,7 +301,7 @@ test('原木领用与方木产出：PC / 移动页面与材料毛利卡可达', 
     await page.getByRole('dialog').getByRole('button', { name: '关闭' }).click();
     await page.goto(`/m/production/outputs/${outputBody.id}`);
     await expect(page.getByRole('heading', { name: String(outputBody.code) })).toBeVisible();
-    await expect(page.getByText('2.500 m³').first()).toBeVisible();
+    await expect(page.getByText('2.5000 m³').first()).toBeVisible();
     await expect(page.getByText('本次结转金额')).toBeVisible();
     await expect(page.getByText('来源领用单')).toBeVisible();
 

@@ -139,6 +139,7 @@ export class AuthController {
         permissions: result.permissions,
         features: result.features,
         extensions: result.extensions,
+        menuSettings: result.menuSettings,
         defaultModuleKey: result.defaultModuleKey,
         mustChangePassword: result.mustChangePassword,
       };
@@ -249,6 +250,7 @@ export class AuthController {
       permissions: result.permissions,
       features: result.features,
       extensions: result.extensions,
+      menuSettings: result.menuSettings,
       defaultModuleKey: result.defaultModuleKey,
       mustChangePassword: result.mustChangePassword,
     };
@@ -328,6 +330,7 @@ export class AuthController {
         permissions: result.permissions,
         features: result.features,
         extensions: result.extensions,
+        menuSettings: result.menuSettings,
         defaultModuleKey: result.defaultModuleKey,
         mustChangePassword: result.mustChangePassword,
       };

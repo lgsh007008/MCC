@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   FEATURE_LABELS,
+  NAV_GROUPS,
+  NAV_ITEMS,
   tenantAdminCreateSchema,
   tenantAdminPhoneInputSchema,
   tenantAdminResetPasswordSchema,
@@ -47,10 +49,8 @@ import { useTransientMessage } from '@/lib/use-transient-message';
 // 租户详情（design/租户.md §7）：信息条 + 功能区 + 管理员区 + 操作区。
 type TenantDetail = ApiSchemas['TenantDetailDto'];
 type TenantAdminList = ApiSchemas['TenantAdminListDto'];
-type PlanList = ApiSchemas['PlanListDto'];
 type ExtensionItem = ApiSchemas['TenantExtensionDto'];
 type ExtensionList = ApiSchemas['TenantExtensionListDto'];
-type NavSettingItem = ApiSchemas['TenantNavSettingDto'];
 type PackageList = ApiSchemas['PackageListDto'];
 
 // 行业包成员展示名（成员由服务端代码注册表反推，前端只做展示）
@@ -62,6 +62,18 @@ const MODULE_LABELS: Record<string, string> = {
   production: '生产与库存',
   finance: '财务',
   packaging: '包装设计',
+};
+
+// 扩展所属分组只用于运营只读展示；分组由共享菜单目录决定，不随扩展变化。
+const moduleGroupLabels = (moduleKey: string): string => {
+  const keys = new Set(
+    NAV_ITEMS.filter((item) => item.moduleKey === moduleKey).map((item) => item.groupKey),
+  );
+  return (
+    NAV_GROUPS.filter((group) => keys.has(group.key))
+      .map((group) => group.label)
+      .join('、') || '—'
+  );
 };
 
 const maskPhone = (phone: string | null): string =>
@@ -95,8 +107,6 @@ export default function OpsTenantDetailPage({
 
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({ name: '', note: '' });
-  const [planOpen, setPlanOpen] = useState(false);
-  const [planId, setPlanId] = useState('');
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminForm, setAdminForm] = useState({ username: '', phone: '', password: '' });
   const [resetTarget, setResetTarget] = useState<{ id: string; username: string } | null>(null);
@@ -108,13 +118,10 @@ export default function OpsTenantDetailPage({
     name: '',
     moduleKey: '',
     extensionCode: '',
-    defaultSort: '0',
     note: '',
   });
   const [editExtension, setEditExtension] = useState<ExtensionItem | null>(null);
-  const [editExtensionForm, setEditExtensionForm] = useState({ name: '', defaultSort: '0', note: '' });
-  const [navOpen, setNavOpen] = useState(false);
-  const [navForm, setNavForm] = useState<NavSettingItem[]>([]);
+  const [editExtensionForm, setEditExtensionForm] = useState({ name: '', note: '' });
   const [packageOpen, setPackageOpen] = useState(false);
   const [packageForm, setPackageForm] = useState({
     packageKey: '',
@@ -148,18 +155,6 @@ export default function OpsTenantDetailPage({
   });
   const detail = detailQuery.data;
   usePageCrumb(detail ? [{ title: detail.code }] : []);
-
-  const plansQuery = useQuery({
-    queryKey: ['ops-plans'],
-    queryFn: async (): Promise<PlanList> => {
-      const { data, response } = await opsApi.GET('/api/v1/ops/plans');
-      if (!response.ok || !data) {
-        throw new Error('套餐加载失败');
-      }
-      return data;
-    },
-  });
-  const plans = plansQuery.data?.items ?? [];
 
   const adminsQuery = useQuery({
     queryKey: ['ops-tenant-admins', resolvedId],
@@ -230,21 +225,6 @@ export default function OpsTenantDetailPage({
     ...activeExtensions.map((item) => ({ value: item.moduleKey, label: item.name })),
   ];
 
-  const navSettingsQuery = useQuery({
-    queryKey: ['ops-tenant-nav-settings', resolvedId],
-    enabled: resolvedId !== '',
-    queryFn: async (): Promise<ApiSchemas['TenantNavSettingsDto']> => {
-      const { data, response } = await opsApi.GET('/api/v1/ops/tenants/{tenantId}/nav-settings', {
-        params: { path: { tenantId: resolvedId } },
-      });
-      if (!response.ok || !data) {
-        throw new Error('菜单设置加载失败');
-      }
-      return data;
-    },
-  });
-  const navSettings = navSettingsQuery.data?.items ?? [];
-
   const packagesQuery = useQuery({
     queryKey: ['ops-packages'],
     queryFn: async (): Promise<PackageList> => {
@@ -268,7 +248,6 @@ export default function OpsTenantDetailPage({
       queryClient.invalidateQueries({ queryKey: ['ops-tenant-admins', resolvedId] }),
       queryClient.invalidateQueries({ queryKey: ['ops-tenant-account-counts', resolvedId] }),
       queryClient.invalidateQueries({ queryKey: ['ops-tenant-extensions', resolvedId] }),
-      queryClient.invalidateQueries({ queryKey: ['ops-tenant-nav-settings', resolvedId] }),
       queryClient.invalidateQueries({ queryKey: ['ops-tenants'] }),
     ]);
   };
@@ -298,70 +277,6 @@ export default function OpsTenantDetailPage({
       setDialogError(networkErrorMessage());
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function handleChangePlan(event: React.FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    setDialogError(null);
-    setSubmitting(true);
-    try {
-      const { data, error: apiError, response } = await opsApi.PUT(
-        '/api/v1/ops/tenants/{id}/plan',
-        {
-          params: { path: { id: resolvedId } },
-          body: { planId },
-        },
-      );
-      if (!response.ok || !data) {
-        setDialogError(apiErrorMessage(apiError, response.status));
-        return;
-      }
-      setPlanOpen(false);
-      showFeedback(
-        `套餐已切换；新增功能 ${data.added.length} 项，关闭功能 ${data.removed.length} 项。`,
-      );
-      await invalidate();
-    } catch {
-      setDialogError(networkErrorMessage());
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleToggleStatus(): Promise<void> {
-    if (!detail) {
-      return;
-    }
-    clearFeedback();
-    const nextStatus = detail.status === 'active' ? 'suspended' : 'active';
-    if (nextStatus === 'suspended') {
-      const ok = await confirm({
-        title: '停用租户',
-        description: `停用「${detail.name}」后，该租户全部账号立即退出登录且无法登录。`,
-        confirmText: '停用',
-        tone: 'danger',
-      });
-      if (!ok) {
-        return;
-      }
-    }
-    try {
-      const { error: apiError, response } = await opsApi.PATCH(
-        '/api/v1/ops/tenants/{id}/status',
-        {
-          params: { path: { id: resolvedId } },
-          body: { status: nextStatus },
-        },
-      );
-      if (!response.ok) {
-        showFeedback(apiErrorMessage(apiError, response.status), 'error');
-        return;
-      }
-      showFeedback(nextStatus === 'active' ? '租户已启用' : '租户已停用');
-      await invalidate();
-    } catch {
-      showFeedback(networkErrorMessage(), 'error');
     }
   }
 
@@ -469,13 +384,7 @@ export default function OpsTenantDetailPage({
   async function handleCreateExtension(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setDialogError(null);
-    const moduleMeta = registerableModules.find(
-      (item) => item.moduleKey === extensionForm.moduleKey,
-    );
-    const parsed = tenantExtensionCreateSchema.safeParse({
-      ...extensionForm,
-      defaultGroup: moduleMeta?.defaultGroup ?? '',
-    });
+    const parsed = tenantExtensionCreateSchema.safeParse(extensionForm);
     if (!parsed.success) {
       setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
@@ -644,49 +553,9 @@ export default function OpsTenantDetailPage({
     }
   }
 
-  function openNavDialog(): void {
-    setDialogError(null);
+  function openMenuSettings(): void {
     clearFeedback();
-    setNavForm(
-      extensions
-        .filter((extension) => extension.status === 'active')
-        .map((extension) => {
-          const saved = navSettings.find((item) => item.itemKey === extension.extensionCode);
-          return {
-            itemKey: extension.extensionCode,
-            groupKey: saved?.groupKey ?? extension.defaultGroup ?? '',
-            sort: saved?.sort ?? extension.defaultSort,
-            visible: saved?.visible ?? true,
-          };
-        }),
-    );
-    setNavOpen(true);
-  }
-
-  async function handleSaveNav(event: React.FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    setDialogError(null);
-    setSubmitting(true);
-    try {
-      const { error: apiError, response } = await opsApi.PUT(
-        '/api/v1/ops/tenants/{tenantId}/nav-settings',
-        {
-          params: { path: { tenantId: resolvedId } },
-          body: { items: navForm },
-        },
-      );
-      if (!response.ok) {
-        setDialogError(apiErrorMessage(apiError, response.status));
-        return;
-      }
-      setNavOpen(false);
-      showFeedback('菜单设置已保存，租户重新登录后生效');
-      await invalidate();
-    } catch {
-      setDialogError(networkErrorMessage());
-    } finally {
-      setSubmitting(false);
-    }
+    router.push(`/ops/tenants/${resolvedId}/menu-settings`);
   }
 
   if (detailQuery.isError) {
@@ -700,48 +569,31 @@ export default function OpsTenantDetailPage({
     <PageFrame
       title={`${detail.code}（${detail.name}）`}
       actions={
-        <>
-          <Button
-            type="button"
-            onClick={() => {
-              setDialogError(null);
-              clearFeedback();
-              setEditForm({ name: detail.name, note: detail.note });
-              setEditOpen(true);
-            }}
-          >
-            编辑
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setDialogError(null);
-              clearFeedback();
-              setPlanId(detail.planId);
-              setPlanOpen(true);
-            }}
-          >
-            改套餐
-          </Button>
-          <Button
-            type="button"
-            variant={detail.status === 'active' ? 'destructive' : 'outline'}
-            className="ml-2"
-            onClick={() => void handleToggleStatus()}
-          >
-            {detail.status === 'active' ? '停用' : '启用'}
-          </Button>
-          <Button type="button" variant="outline" onClick={() => router.push('/ops/tenants')}>
-            返回列表
-          </Button>
-        </>
+        <Button type="button" variant="outline" onClick={() => router.push('/ops/tenants')}>
+          返回列表
+        </Button>
       }
     >
       <div className="space-y-5">
         <InlineFeedback text={feedback} tone={feedbackTone} />
 
         <section className="rounded-lg border border-border bg-card p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-medium">租户信息</h2>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setDialogError(null);
+                clearFeedback();
+                setEditForm({ name: detail.name, note: detail.note });
+                setEditOpen(true);
+              }}
+            >
+              编辑
+            </Button>
+          </div>
           <dl className="grid gap-3 text-sm sm:grid-cols-3">
             <div>
               <dt className="text-xs text-muted-foreground">租户编号</dt>
@@ -817,7 +669,6 @@ export default function OpsTenantDetailPage({
                 variant="outline"
                 size="sm"
                 onClick={openPackageDialog}
-                disabled={activePackages.length === 0}
               >
                 安装行业包
               </Button>
@@ -839,8 +690,7 @@ export default function OpsTenantDetailPage({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={openNavDialog}
-                disabled={extensions.every((extension) => extension.status !== 'active')}
+                onClick={openMenuSettings}
               >
                 菜单设置
               </Button>
@@ -859,7 +709,6 @@ export default function OpsTenantDetailPage({
                       ? detail.code.toLowerCase().replace(/[^a-z0-9]/g, '') +
                         `_${first.moduleKey}`
                       : '',
-                    defaultSort: String(first?.defaultSort ?? 0),
                     note: '',
                   });
                   setExtensionOpen(true);
@@ -882,8 +731,8 @@ export default function OpsTenantDetailPage({
                   <TableHead>名称</TableHead>
                   <TableHead>扩展标识</TableHead>
                   <TableHead>模块</TableHead>
+                  <TableHead>所属分组</TableHead>
                   <TableHead>状态</TableHead>
-                  <TableHead>排序</TableHead>
                   <TableHead className="text-right">操作</TableHead>
                 </TableRow>
               </TableHeader>
@@ -900,8 +749,8 @@ export default function OpsTenantDetailPage({
                       <TableCell>{extension.name}</TableCell>
                       <TableCell className="font-mono text-xs">{extension.extensionCode}</TableCell>
                       <TableCell>{extension.moduleKey}</TableCell>
+                      <TableCell>{moduleGroupLabels(extension.moduleKey)}</TableCell>
                       <TableCell>{EXTENSION_STATUS_LABELS[extension.status] ?? extension.status}</TableCell>
-                      <TableCell className="tabular-nums">{extension.defaultSort}</TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-2">
                           <Button
@@ -914,7 +763,6 @@ export default function OpsTenantDetailPage({
                               setEditExtension(extension);
                               setEditExtensionForm({
                                 name: extension.name,
-                                defaultSort: String(extension.defaultSort),
                                 note: extension.note,
                               });
                             }}
@@ -1072,56 +920,6 @@ export default function OpsTenantDetailPage({
       </Dialog>
 
       <Dialog
-        open={planOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            setDialogError(null);
-          }
-          setPlanOpen(open);
-        }}
-      >
-        <DialogContent className="sm:max-w-[520px]">
-          <DialogHeader>
-            <DialogTitle>修改套餐</DialogTitle>
-            <DialogDescription>仅可切换到启用中的套餐；存量账号不强制停用。</DialogDescription>
-          </DialogHeader>
-          <form className="space-y-3" onSubmit={(event) => void handleChangePlan(event)}>
-            <div className="space-y-2">
-              <Label htmlFor="planSelect">套餐</Label>
-              <Select
-                id="planSelect"
-                value={planId}
-                onChange={setPlanId}
-                options={plans
-                  .filter((plan) => plan.status === 'active')
-                  .map((plan) => ({
-                    value: plan.id,
-                    label: `${plan.name}（额度 ${plan.maxAccounts}）`,
-                  }))}
-                className="w-full"
-              />
-            </div>
-            <InlineFeedback text={dialogError} tone="error" />
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setPlanOpen(false);
-                  setDialogError(null);
-                }}
-              >
-                取消
-              </Button>
-              <Button type="submit" disabled={submitting}>
-                {submitting ? '保存中…' : '保存'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
         open={defaultOpen}
         onOpenChange={(open) => {
           if (!open) {
@@ -1204,11 +1002,9 @@ export default function OpsTenantDetailPage({
                 id="extensionModule"
                 value={extensionForm.moduleKey}
                 onChange={(value) => {
-                  const meta = registerableModules.find((item) => item.moduleKey === value);
                   setExtensionForm((prev) => ({
                     ...prev,
                     moduleKey: value,
-                    defaultSort: String(meta?.defaultSort ?? 0),
                     extensionCode:
                       detail.code.toLowerCase().replace(/[^a-z0-9]/g, '') + `_${value}`,
                   }));
@@ -1222,7 +1018,7 @@ export default function OpsTenantDetailPage({
               />
               {registerableModules.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  当前租户没有可手工登记的模块；如需开通，请使用「安装行业包」或由平台调整模块适用范围。
+                  当前租户没有可手工登记的模块；如需开通，请由平台调整模块适用范围。
                 </p>
               ) : null}
             </div>
@@ -1237,17 +1033,6 @@ export default function OpsTenantDetailPage({
                 className="font-mono"
               />
               <p className="text-xs text-muted-foreground">小写字母、数字与下划线，租户内唯一。</p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="extensionSort">默认排序</Label>
-              <Input
-                id="extensionSort"
-                inputMode="numeric"
-                value={extensionForm.defaultSort}
-                onChange={(event) =>
-                  setExtensionForm({ ...extensionForm, defaultSort: event.target.value })
-                }
-              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="extensionNote">备注</Label>
@@ -1305,17 +1090,6 @@ export default function OpsTenantDetailPage({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="editExtensionSort">默认排序</Label>
-              <Input
-                id="editExtensionSort"
-                inputMode="numeric"
-                value={editExtensionForm.defaultSort}
-                onChange={(event) =>
-                  setEditExtensionForm({ ...editExtensionForm, defaultSort: event.target.value })
-                }
-              />
-            </div>
-            <div className="space-y-2">
               <Label htmlFor="editExtensionNote">备注</Label>
               <Textarea
                 id="editExtensionNote"
@@ -1363,9 +1137,7 @@ export default function OpsTenantDetailPage({
           </DialogHeader>
           <form className="space-y-3" onSubmit={(event) => void handleInstallPackage(event)}>
             {activePackages.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                暂无启用中的行业包，请先在「行业包」页创建或启用。
-              </p>
+              <p className="text-sm text-muted-foreground">暂无可安装的行业包。</p>
             ) : (
               <>
                 <div className="space-y-2">
@@ -1447,88 +1219,6 @@ export default function OpsTenantDetailPage({
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={navOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            setDialogError(null);
-          }
-          setNavOpen(open);
-        }}
-      >
-        <DialogContent className="sm:max-w-[560px]">
-          <DialogHeader>
-            <DialogTitle>扩展菜单设置</DialogTitle>
-            <DialogDescription>
-              菜单隐藏只影响入口展示；扩展停用后接口同样不可访问。保存后租户重新登录生效。
-            </DialogDescription>
-          </DialogHeader>
-          <form className="space-y-3" onSubmit={(event) => void handleSaveNav(event)}>
-            {navForm.length === 0 ? (
-              <p className="text-sm text-muted-foreground">暂无启用中的扩展开关可配置。</p>
-            ) : (
-              <div className="space-y-2">
-                {navForm.map((item, index) => (
-                  <div
-                    key={item.itemKey}
-                    className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2"
-                  >
-                    <label className="flex items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={item.visible}
-                        onCheckedChange={(value) => {
-                          setNavForm((prev) =>
-                            prev.map((current, currentIndex) =>
-                              currentIndex === index
-                                ? { ...current, visible: value === true }
-                                : current,
-                            ),
-                          );
-                        }}
-                      />
-                      <span className="font-mono text-xs">{item.itemKey}</span>
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground">排序</span>
-                      <Input
-                        inputMode="numeric"
-                        className="w-20"
-                        value={String(item.sort)}
-                        onChange={(event) => {
-                          const next = Number.parseInt(event.target.value, 10);
-                          setNavForm((prev) =>
-                            prev.map((current, currentIndex) =>
-                              currentIndex === index
-                                ? { ...current, sort: Number.isNaN(next) ? 0 : next }
-                                : current,
-                            ),
-                          );
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            <InlineFeedback text={dialogError} tone="error" />
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setNavOpen(false);
-                  setDialogError(null);
-                }}
-              >
-                取消
-              </Button>
-              <Button type="submit" disabled={submitting}>
-                {submitting ? '保存中…' : '保存'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
 
       <Dialog
         open={adminOpen}

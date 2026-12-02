@@ -629,9 +629,9 @@
         ]
       }
     },
-    "/api/v1/ops/tenants/{tenantId}/nav-settings": {
+    "/api/v1/ops/tenants/{tenantId}/menu-settings": {
       "get": {
-        "operationId": "TenantController_navSettings",
+        "operationId": "TenantController_menuSettings",
         "parameters": [
           {
             "name": "tenantId",
@@ -648,19 +648,19 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TenantNavSettingsDto"
+                  "$ref": "#/components/schemas/TenantMenuSettingsViewDto"
                 }
               }
             }
           }
         },
-        "summary": "租户菜单设置（只含扩展项覆盖）",
+        "summary": "租户菜单设置视图（分组 + 菜单项，含模块启用状态）",
         "tags": [
           "ops-tenants"
         ]
       },
       "put": {
-        "operationId": "TenantController_putNavSettings",
+        "operationId": "TenantController_putMenuSettings",
         "parameters": [
           {
             "name": "tenantId",
@@ -676,7 +676,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TenantNavSettingsBodyDto"
+                "$ref": "#/components/schemas/TenantMenuSettingsBodyDto"
               }
             }
           }
@@ -687,7 +687,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TenantNavSettingsDto"
+                  "$ref": "#/components/schemas/TenantMenuSettingsDto"
                 }
               }
             }
@@ -6201,12 +6201,6 @@
               "archived"
             ]
           },
-          "defaultGroup": {
-            "type": "string"
-          },
-          "defaultSort": {
-            "type": "number"
-          },
           "note": {
             "type": "string"
           }
@@ -6217,8 +6211,6 @@
           "moduleKey",
           "name",
           "status",
-          "defaultGroup",
-          "defaultSort",
           "note"
         ]
       },
@@ -6244,19 +6236,11 @@
           },
           "name": {
             "type": "string"
-          },
-          "defaultGroup": {
-            "type": "string"
-          },
-          "defaultSort": {
-            "type": "number"
           }
         },
         "required": [
           "moduleKey",
-          "name",
-          "defaultGroup",
-          "defaultSort"
+          "name"
         ]
       },
       "TenantExtensionModuleListDto": {
@@ -6281,19 +6265,11 @@
           },
           "moduleKey": {
             "type": "string",
-            "description": "代码模块标识：order / customer / purchase / supplier / production / finance"
+            "description": "代码模块标识：order / customer / purchase / supplier / production / finance / packaging"
           },
           "extensionCode": {
             "type": "string",
             "description": "租户内唯一标识，如 tn00001_order"
-          },
-          "defaultGroup": {
-            "type": "string",
-            "default": ""
-          },
-          "defaultSort": {
-            "type": "number",
-            "default": 0
           },
           "note": {
             "type": "string",
@@ -6311,14 +6287,6 @@
         "properties": {
           "name": {
             "type": "string"
-          },
-          "defaultGroup": {
-            "type": "string",
-            "default": ""
-          },
-          "defaultSort": {
-            "type": "number",
-            "default": 0
           },
           "note": {
             "type": "string",
@@ -6345,13 +6313,101 @@
           "status"
         ]
       },
-      "TenantNavSettingDto": {
+      "TenantMenuItemViewDto": {
         "type": "object",
         "properties": {
-          "itemKey": {
+          "key": {
             "type": "string"
           },
-          "groupKey": {
+          "title": {
+            "type": "string"
+          },
+          "moduleKey": {
+            "type": "string"
+          },
+          "moduleActive": {
+            "type": "boolean"
+          },
+          "href": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "defaultSort": {
+            "type": "number"
+          },
+          "sort": {
+            "type": "number"
+          },
+          "visible": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "moduleKey",
+          "moduleActive",
+          "href",
+          "scope",
+          "defaultSort",
+          "sort",
+          "visible"
+        ]
+      },
+      "TenantMenuGroupViewDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "defaultSort": {
+            "type": "number"
+          },
+          "sort": {
+            "type": "number"
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMenuItemViewDto"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "defaultSort",
+          "sort",
+          "visible",
+          "items"
+        ]
+      },
+      "TenantMenuSettingsViewDto": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMenuGroupViewDto"
+            }
+          }
+        },
+        "required": [
+          "groups"
+        ]
+      },
+      "TenantMenuNodeSettingDto": {
+        "type": "object",
+        "properties": {
+          "key": {
             "type": "string"
           },
           "sort": {
@@ -6362,37 +6418,50 @@
           }
         },
         "required": [
-          "itemKey",
-          "groupKey",
+          "key",
           "sort",
           "visible"
         ]
       },
-      "TenantNavSettingsDto": {
+      "TenantMenuSettingsBodyDto": {
         "type": "object",
         "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMenuNodeSettingDto"
+            }
+          },
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TenantNavSettingDto"
+              "$ref": "#/components/schemas/TenantMenuNodeSettingDto"
             }
           }
         },
         "required": [
+          "groups",
           "items"
         ]
       },
-      "TenantNavSettingsBodyDto": {
+      "TenantMenuSettingsDto": {
         "type": "object",
         "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantMenuNodeSettingDto"
+            }
+          },
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TenantNavSettingDto"
+              "$ref": "#/components/schemas/TenantMenuNodeSettingDto"
             }
           }
         },
         "required": [
+          "groups",
           "items"
         ]
       },
@@ -6772,7 +6841,7 @@
         "properties": {
           "packageKey": {
             "type": "string",
-            "description": "包标识，须与代码注册表中的包作用域模块一致（当前仅 wood_packaging）"
+            "description": "包标识，须与代码注册表中的包作用域模块一致（当前无行业包，机制保留）"
           },
           "name": {
             "type": "string"
@@ -7206,6 +7275,14 @@
               "$ref": "#/components/schemas/TenantExtensionDto"
             }
           },
+          "menuSettings": {
+            "description": "租户菜单设置覆盖（分组 / 菜单项排序与显隐；与共享菜单目录合并）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMenuSettingsDto"
+              }
+            ]
+          },
           "defaultModuleKey": {
             "type": "string",
             "nullable": true,
@@ -7223,6 +7300,7 @@
           "permissions",
           "features",
           "extensions",
+          "menuSettings",
           "defaultModuleKey",
           "mustChangePassword"
         ]
@@ -7252,8 +7330,8 @@
           },
           "packageKey": {
             "type": "string",
-            "description": "所属行业包标识（design/行业包.md）：注册成功后安装；缺省只开通内核",
-            "example": "wood_packaging"
+            "description": "所属行业包标识（design/行业包.md）：注册成功后安装；缺省只开通内核；当前无行业包",
+            "example": "future_package"
           },
           "rememberMe": {
             "type": "boolean",
@@ -7468,6 +7546,14 @@
               "$ref": "#/components/schemas/TenantExtensionDto"
             }
           },
+          "menuSettings": {
+            "description": "租户菜单设置覆盖（刷新后重新下发）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMenuSettingsDto"
+              }
+            ]
+          },
           "defaultModuleKey": {
             "type": "string",
             "nullable": true,
@@ -7484,6 +7570,7 @@
           "permissions",
           "features",
           "extensions",
+          "menuSettings",
           "defaultModuleKey",
           "mustChangePassword"
         ]

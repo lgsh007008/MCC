@@ -108,6 +108,7 @@ modules/finance/
 - 资金流水弹窗：`sm:max-w-[720px]`、`p-6`、双列网格（`gap-x-6 gap-y-5`），标签宽 96px、控件占满所在列；顶部为进账 / 出账 / 内部转账模式切换；收支分类在进账时三选一（销售回款 / 其他收入 / 借款），出账时五选一（采购付款 / 工资 / 费用 / 资产购置 / 还款），内部转账无分类；仅「销售回款」显示客户下拉且必选，仅「采购付款」显示供应商下拉且必选，其他分类不显示往来单位；方式由账户渠道推导，不单独录入
 - 资金流水弹窗的客户 / 供应商下拉：只列启用项；编辑历史流水时若往来单位已停用 / 删除，经对应详情补快照，保证可保存（与销售单 / 采购单表单同法）
 - 详情弹窗：`components/finance/finance-account-detail-dialog.tsx`（编号、名称、类型、渠道、期初余额、当前余额、状态，`sm:max-w-[640px]` + `grid grid-cols-2`；编辑 = 关闭详情后打开账户弹窗）；`components/finance/finance-cash-entry-detail-dialog.tsx`（编号、发生日期、方向、金额、账户 / 转入账户、收支分类、客户、供应商、方式、来源、备注；两列信息条，备注 `col-span-2` 且 `whitespace-pre-wrap break-words`，容器与值 `min-w-0` 防长串溢出；编辑 = 关闭详情后打开流水弹窗，仅手工流水）；左栏「⋯」菜单的查看详情、右栏编号点击与行内查看均打开对应详情，详情与编辑不嵌套
+- 弹窗操作反馈：账户与资金流水表单的校验 / 保存错误统一用 `InlineFeedback variant="compact"` 显示在弹窗内；`!response.ok` 用 `apiErrorMessage(error, response.status)` 读取服务端文案，网络异常用 `networkErrorMessage()`；规则见 `design/平台布局.md`
 - 路由与菜单：菜单「财务」分组两项（资金流水 / 收支汇总）随 `design/平台布局.md` §1.3 静态配置登记；`scopeForPath` 对 `/admin/finance/*` 返回 `finance:view`（写操作按钮按 `finance:manage` 裁剪）；财务另建移动页（见下条）。
 - 移动页（`/m/finance`、`/m/finance/cash`、`/m/finance/cash/new`、`/m/finance/cash/[id]`、`/m/finance/cash/[id]/edit`、`/m/finance/summary`）：`/m` 入口卡片按 `useCan('finance:view')` 裁剪（与客户 / 销售单移动页同法，不走 `scopeForPath`）；`/m/finance` 为二级入口（两个 48px 大按钮）；资金流水页顶部账户下拉取 `/finance/accounts`（「全部账户」+ 启用项），列表取 `/finance/cash-entries`（`pageSize: 20` + 加载更多，筛选含账户、日期、方向、分类；移动端不设客户 / 供应商筛选），卡片组件 `components/mobile/finance-cash-card.tsx`（采购付款卡片显示供应商）；登记 / 编辑表单 `components/mobile/finance-cash-entry-form.tsx`（单列、控件 `h-12`、方向用 `Segmented`、分类按 `FINANCE_CASH_CATEGORIES_BY_DIRECTION` 级联、内部转账禁用分类、销售回款显示客户下拉、采购付款显示供应商下拉、金额 `inputMode="decimal"`、日期 `size="touch"`），写 `POST` / `PUT /finance/cash-entries`，源单流水不提供编辑删除；详情 `app/m/finance/cash/[id]/page.tsx` 只读 + 手工流水编辑 / 删除（`useConfirm`）；收支汇总页 `app/m/finance/summary/page.tsx` 复用 `/finance/summary` 与 `/finance/cash-summary`，Tab 用 `Segmented` 写 `?tab=funds`，口径弹窗复用 `business-summary-help-dialog` / `cash-summary-help-dialog`；经营收支说明区与 PC 同口径——定位句整段（含采购按采购单确认、工资费用按实付）在上，「口径说明」按钮在下；分类小计卡顶部「本期计入 N 张销售单、M 张采购单、K 条收支流水」；移动页均不新增后端接口。
 
@@ -255,7 +256,15 @@ modules/finance/
 | --- | --- | --- | --- | --- |
 | 2 数据模型 / 5 接口 / 9 数据迁移 | 修改 | 流水只存账户 id，`accountName` 经账户关系实时取名；账户改名 / 删除会改变历史流水展示 | 流水增加 `account_name` / `to_account_name` 快照（登记时写入，迁移回填），DTO 返回快照；账户改名 / 软删不影响历史流水 | 产品要求「历史流水保留当时的账户名称」，实时关联与需求不符 |
 | 3 计算规则 / 5 接口 | 修改 | 分类小计实现只输出 5 项，与文档「固定六项」不符 | `byCategory` 固定输出六行（销售收入、其他收入、采购支出、工资、费用、净额），净额行取 `netAmount` | 文档与实现漂移，汇总页分类表缺净额行 |
+| 7 前端实现节 · 账户行布局 | 修改 | 绝对定位透明按钮覆盖整行 + 内容层 `pointer-events-none` | 取消覆盖层：第一行名称按钮独占整行宽度承载筛选点击，第二行状态文本 + 操作图标为普通流式布局 | 覆盖层中心点落在右侧图标区，点击被命中拦截而超时；流式结构更稳 |
 | 5 接口清单 · cash-entries | 修改 | 只写「响应含来源与源单编号」 | 明确列表与详情均返回 `sourceType/sourceId/sourceCode/sourceLabel` 与 `editable`；`sourceLabel` 为销售单 / 采购单，`editable` 仅手工流水为 true | 代码已有、设计文档未记，补齐文档债 |
+| 7 前端实现节 · 弹窗操作反馈 | 修改 | 账户与流水表单错误用裸 `<p>`，保存失败统一兜底「保存失败」 | 改用 `InlineFeedback variant="compact"`；失败按 `apiErrorMessage` 展示服务端文案，网络异常用 `networkErrorMessage` | 与服务端文案统一口径对齐，避免真实原因被吞 |
+
+### v20261202
+
+| 位置 | 类型 | 原本 | 现在 | 原因 |
+| --- | --- | --- | --- | --- |
+| 全文 | 复核 | — | 跨日提交前复核正文与实现一致 | 工作跨日，按日分节留痕 |
 
 ---
 

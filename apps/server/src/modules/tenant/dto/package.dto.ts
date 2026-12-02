@@ -38,7 +38,7 @@ export class PackageListDto {
 export class PackageCreateBodyDto {
   @ApiProperty({
     type: String,
-    description: '包标识，须与代码注册表中的包作用域模块一致（当前仅 wood_packaging）',
+    description: '包标识，须与代码注册表中的包作用域模块一致（当前无行业包，机制保留）',
   })
   packageKey!: string;
 

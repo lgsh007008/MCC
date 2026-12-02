@@ -77,16 +77,12 @@ export const tenantExtensionCreateSchema = z.object({
   name: z.string().trim().min(1, '请输入扩展名称').max(64),
   moduleKey: tenantExtensionCodeSchema,
   extensionCode: tenantExtensionCodeSchema,
-  defaultGroup: z.string().trim().max(64).default(''),
-  defaultSort: z.coerce.number().int().min(0).max(9999).default(0),
   note: z.string().trim().max(500).default(''),
 });
 export type TenantExtensionCreateInput = z.infer<typeof tenantExtensionCreateSchema>;
 
 export const tenantExtensionUpdateSchema = z.object({
   name: z.string().trim().min(1, '请输入扩展名称').max(64),
-  defaultGroup: z.string().trim().max(64).default(''),
-  defaultSort: z.coerce.number().int().min(0).max(9999).default(0),
   note: z.string().trim().max(500).default(''),
 });
 export type TenantExtensionUpdateInput = z.infer<typeof tenantExtensionUpdateSchema>;
@@ -94,18 +90,20 @@ export type TenantExtensionUpdateInput = z.infer<typeof tenantExtensionUpdateSch
 export const tenantExtensionStatusInputSchema = z.object({ status: tenantExtensionStatusSchema });
 export type TenantExtensionStatusInput = z.infer<typeof tenantExtensionStatusInputSchema>;
 
-export const tenantNavSettingSchema = z.object({
-  itemKey: z.string().trim().min(1).max(128),
-  groupKey: z.string().trim().min(1).max(64),
+// 租户菜单设置（design/租户.md §6.5）：节点 key 取 NAV_GROUPS / NAV_ITEMS 的 key；
+// 只存排序与显隐覆盖，不复制菜单目录；保存为全量覆盖。
+export const tenantMenuNodeSettingSchema = z.object({
+  key: z.string().trim().min(1).max(128),
   sort: z.coerce.number().int().min(0).max(9999),
   visible: z.boolean(),
 });
-export type TenantNavSettingInput = z.infer<typeof tenantNavSettingSchema>;
+export type TenantMenuNodeSettingInput = z.infer<typeof tenantMenuNodeSettingSchema>;
 
-export const tenantNavSettingsInputSchema = z.object({
-  items: z.array(tenantNavSettingSchema).max(200),
+export const tenantMenuSettingsInputSchema = z.object({
+  groups: z.array(tenantMenuNodeSettingSchema).max(50),
+  items: z.array(tenantMenuNodeSettingSchema).max(500),
 });
-export type TenantNavSettingsInput = z.infer<typeof tenantNavSettingsInputSchema>;
+export type TenantMenuSettingsInput = z.infer<typeof tenantMenuSettingsInputSchema>;
 
 // 行业包（design/租户.md §6.5）：包只是安装单元，成员由代码 availability.packageKey 反推。
 export const packageStatusSchema = z.enum(['active', 'inactive']);

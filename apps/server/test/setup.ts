@@ -65,26 +65,16 @@ for (const table of tenantTables) {
   );
 }
 
-// 行业包元数据（design/租户.md §6.5）：成员由代码注册表反推，这里只保证包存在。
-await prisma.industryPackage.upsert({
-  where: { packageKey: 'wood_packaging' },
-  update: { status: 'ACTIVE' },
-  create: {
-    packageKey: 'wood_packaging',
-    name: '木包装全链路包',
-    status: 'ACTIVE',
-  },
-});
-
 // 业务模块与包装设计均已改为租户扩展：测试租户登记全部模块。
+// packaging 在注册表归属 TN-00002，这里直接写库模拟该租户已完成手工登记。
 const TEST_EXTENSION_MODULES = [
-  { moduleKey: 'order', name: '销售单', defaultGroup: 'sales', defaultSort: 10 },
-  { moduleKey: 'customer', name: '客户档案', defaultGroup: 'sales', defaultSort: 20 },
-  { moduleKey: 'purchase', name: '采购单', defaultGroup: 'purchase', defaultSort: 10 },
-  { moduleKey: 'supplier', name: '供应商', defaultGroup: 'purchase', defaultSort: 20 },
-  { moduleKey: 'production', name: '生产与库存', defaultGroup: 'production', defaultSort: 10 },
-  { moduleKey: 'finance', name: '财务', defaultGroup: 'finance', defaultSort: 10 },
-  { moduleKey: 'packaging', name: '包装设计', defaultGroup: 'design', defaultSort: 10 },
+  { moduleKey: 'order', name: '销售单' },
+  { moduleKey: 'customer', name: '客户档案' },
+  { moduleKey: 'purchase', name: '采购单' },
+  { moduleKey: 'supplier', name: '供应商' },
+  { moduleKey: 'production', name: '生产与库存' },
+  { moduleKey: 'finance', name: '财务' },
+  { moduleKey: 'packaging', name: '包装设计' },
 ] as const;
 for (const moduleMeta of TEST_EXTENSION_MODULES) {
   await prisma.tenantFeatureDefinition.upsert({
@@ -98,8 +88,6 @@ for (const moduleMeta of TEST_EXTENSION_MODULES) {
       status: 'ACTIVE',
       moduleKey: moduleMeta.moduleKey,
       name: moduleMeta.name,
-      defaultGroup: moduleMeta.defaultGroup,
-      defaultSort: moduleMeta.defaultSort,
     },
     create: {
       tenantId: TEST_TENANT_ID,
@@ -107,8 +95,6 @@ for (const moduleMeta of TEST_EXTENSION_MODULES) {
       moduleKey: moduleMeta.moduleKey,
       name: moduleMeta.name,
       status: 'ACTIVE',
-      defaultGroup: moduleMeta.defaultGroup,
-      defaultSort: moduleMeta.defaultSort,
     },
   });
 }

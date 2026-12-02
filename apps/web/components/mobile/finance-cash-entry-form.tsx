@@ -20,7 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { MobileField } from '@/components/mobile/field';
 import { MobileActionBar } from '@/components/mobile/mobile-shell';
 import { api } from '@/lib/api';
-import { apiErrorMessage } from '@/lib/api-error';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { randomUuid } from '@/lib/uuid';
 
 // 移动端登记 / 编辑资金流水（product/finance.md 移动页；适老化基线）：
@@ -213,7 +213,7 @@ export function MobileCashEntryForm({
       await queryClient.invalidateQueries({ queryKey: ['finance-cash-entries'] });
       onSaved();
     } catch {
-      setError('保存失败，请稍后重试');
+      setError(networkErrorMessage());
     } finally {
       setSaving(false);
     }

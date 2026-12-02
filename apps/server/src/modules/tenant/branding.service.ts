@@ -5,7 +5,8 @@ import { join, resolve } from 'node:path';
 import sharp from 'sharp';
 import { Prisma } from '@mcc/db';
 import {
-  RESERVED_SUBDOMAINS,
+  extractTenantSubdomain,
+  normalizeBaseDomain,
   tenantBrandingUpdateSchema,
   tenantSubdomainSchema,
   type BrandingRightPanelModeValue,
@@ -25,10 +26,6 @@ import { RedisService } from '../../common/redis.service.js';
 const BRANDING_CACHE_TTL_SECONDS = 60;
 const brandingCacheKey = (subdomain: string): string =>
   `tenant:branding:${subdomain.toLowerCase()}`;
-
-// 基域只接受合法域名（可含子域层级），不能是 IP；本地用 lvh.me，测试用独立域名。
-const DOMAIN_PATTERN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
-const IPV4_PATTERN = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 
 type BrandingRow = {
   displayName: string;
@@ -86,19 +83,6 @@ const toRightPanelDb = (value: BrandingRightPanelModeValue): 'NEUTRAL' | 'IMAGE'
 // feature_bullets 存 JSON 字符串数组；脏数据按空数组回退，避免公开接口 500。
 const readBullets = (value: Prisma.JsonValue): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
-
-const normalizeHost = (host: string | undefined): string | null => {
-  const raw = (host ?? '').trim().toLowerCase();
-  if (!raw) {
-    return null;
-  }
-  // IPv6（[::1]）与带端口的 Host 统一去掉端口；IPv6 视为非法（基域 / 子域均不接受）
-  if (raw.startsWith('[')) {
-    return null;
-  }
-  const withoutPort = raw.split(':')[0] ?? '';
-  return withoutPort || null;
-};
 
 @Injectable()
 export class TenantBrandingService implements OnModuleInit {
@@ -356,26 +340,10 @@ export class TenantBrandingService implements OnModuleInit {
 
   /**
    * 解析 Host 为 `<subdomain>.<TENANT_BASE_DOMAIN>` 的子域前缀。
-   * 基域为空 / 非法、Host 不是子域、多级前缀均返回 null；不信任 X-Forwarded-Host。
+   * 唯一实现在 `@mcc/shared` 的 `extractTenantSubdomain`（与 web Proxy 共用）。
    */
   extractSubdomain(host: string | undefined): string | null {
-    const base = this.baseDomain();
-    if (!base) {
-      return null;
-    }
-    const normalized = normalizeHost(host);
-    if (!normalized || !normalized.endsWith(`.${base}`)) {
-      return null;
-    }
-    const prefix = normalized.slice(0, -(base.length + 1));
-    if (!prefix || prefix.includes('.')) {
-      return null;
-    }
-    // 主站 / 运营 / 接口等保留前缀属于平台自身，不能当作租户子域
-    if (RESERVED_SUBDOMAINS.includes(prefix as (typeof RESERVED_SUBDOMAINS)[number])) {
-      return null;
-    }
-    return prefix;
+    return extractTenantSubdomain(host, this.baseDomain());
   }
 
   /** 按 Host 定位启用中的租户；未知 / 停用 / 非子域统一返回 null（不区分原因）。 */
@@ -425,17 +393,9 @@ export class TenantBrandingService implements OnModuleInit {
     return base ? `https://${base}` : null;
   }
 
-  /** 部署基域（已校验）；为空或非法时子域能力整体关闭。 */
+  /** 部署基域（已校验）；为空或非法时子域能力整体关闭。唯一实现见 `@mcc/shared`。 */
   baseDomain(): string | null {
-    const raw = (process.env.TENANT_BASE_DOMAIN ?? '').trim().toLowerCase();
-    if (!raw) {
-      return null;
-    }
-    const candidate = raw.replace(/^\.+/, '').replace(/\.+$/, '');
-    if (!candidate || IPV4_PATTERN.test(candidate) || !DOMAIN_PATTERN.test(candidate)) {
-      return null;
-    }
-    return candidate;
+    return normalizeBaseDomain(process.env.TENANT_BASE_DOMAIN);
   }
 
   /** 拼出租户完整源站；基域或子域为空时返回 null（不生成坏链接）。

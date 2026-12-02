@@ -5,8 +5,15 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronDownIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from 'lucide-react';
-import { changePasswordSchema, hasPermission, type FeatureCode, type Scope } from '@mcc/shared';
+import {
+  changePasswordSchema,
+  hasPermission,
+  type FeatureCode,
+  type MenuSettings,
+  type Scope,
+} from '@mcc/shared';
 import { cn } from '@/lib/utils';
+import { useTenantFavicon } from '@/lib/use-tenant-favicon';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { UserSilhouetteIcon } from '@/components/ui/user-silhouette-icon';
 import { Button } from '@/components/ui/button';
@@ -49,6 +56,7 @@ import {
   authSession,
   currentExtensions,
   currentFeatures,
+  currentMenuSettings,
   currentPermissions,
   currentRole,
   currentUsername,
@@ -165,9 +173,13 @@ function RailGroupButton({
 
 // 折叠态侧栏 + 当前分组悬浮层（product/平台布局.md R-平台布局-001 /
 // design/平台布局.md §1.3 / §1.5）。展开态仍是原来的完整菜单树。
-function useTenantBrand(): { name: string; logo: string } {
+function useTenantBrand(): { name: string; logo: string; tenantLogo: string | null } {
   // 白标（R-租户-006）：后台壳优先使用当前租户的显示名与 logo，未配置时回退平台品牌。
-  const [brand, setBrand] = useState<{ name: string; logo: string } | null>(null);
+  const [brand, setBrand] = useState<{
+    name: string;
+    logo: string;
+    tenantLogo: string | null;
+  } | null>(null);
   useEffect(() => {
     let cancelled = false;
     void api
@@ -176,9 +188,11 @@ function useTenantBrand(): { name: string; logo: string } {
         if (cancelled || !response.ok || !data) {
           return;
         }
+        const tenantLogo = data.logoPath ?? null;
         setBrand({
           name: data.displayName || '合拍',
-          logo: data.logoPath || '/icon.svg',
+          logo: tenantLogo || '/icon.svg',
+          tenantLogo,
         });
       })
       .catch(() => undefined);
@@ -186,7 +200,7 @@ function useTenantBrand(): { name: string; logo: string } {
       cancelled = true;
     };
   }, []);
-  return brand ?? { name: '合拍', logo: '/icon.svg' };
+  return brand ?? { name: '合拍', logo: '/icon.svg', tenantLogo: null };
 }
 
 function AdminSidebar({
@@ -201,6 +215,7 @@ function AdminSidebar({
   const pathname = usePathname();
   const { state, isMobile } = useSidebar();
   const brand = useTenantBrand();
+  useTenantFavicon(brand.tenantLogo);
   const sidebarCollapsed = state === 'collapsed';
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [peekLabel, setPeekLabel] = useState<string | null>(null);
@@ -490,6 +505,7 @@ function AdminShellInner({
   const [role, setRole] = useState(currentRole());
   const [features, setFeatures] = useState<FeatureCode[] | null>(currentFeatures());
   const [extensions, setExtensions] = useState(currentExtensions());
+  const [menuSettings, setMenuSettings] = useState<MenuSettings | null>(currentMenuSettings());
   const [mustChangePassword, setMustChangePassword] = useState(
     authSession.mustChangePassword(),
   );
@@ -514,6 +530,7 @@ function AdminShellInner({
       setRole(currentRole());
       setFeatures(currentFeatures());
       setExtensions(currentExtensions());
+      setMenuSettings(currentMenuSettings());
       setMustChangePassword(authSession.mustChangePassword());
       if (!ok && window.location.pathname.startsWith('/admin')) {
         window.location.assign('/login');
@@ -558,7 +575,7 @@ function AdminShellInner({
     }
   }
 
-  const groups = visibleNavGroups(permissions, features, extensions);
+  const groups = visibleNavGroups(permissions, features, extensions, menuSettings);
   const current = findNavByPath(pathname, groups);
   const username = currentUsername();
   // 包装设计工作台占满主内容区（design/包装设计.md §9.1 / design/平台布局.md §1.5）；

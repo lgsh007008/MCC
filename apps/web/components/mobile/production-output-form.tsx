@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { MobileField } from '@/components/mobile/field';
 import { MobileActionBar, MobileHeader } from '@/components/mobile/mobile-shell';
 import { api } from '@/lib/api';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { formatAmount } from '@/lib/format';
 import { outputCostWarnings } from '@/lib/timber-cost';
 import { randomUuid } from '@/lib/uuid';
@@ -167,7 +168,7 @@ export function MobileProductionOutputForm({
           }
         }
       }
-      const { data, response } = initial
+      const { data, error: apiError, response } = initial
         ? await api.PUT('/api/v1/production-outputs/{id}', {
             params: { path: { id: initial.id } },
             body,
@@ -177,14 +178,15 @@ export function MobileProductionOutputForm({
             body,
           });
       if (!response.ok || !data) {
-        throw new Error('保存失败');
+        setError(apiErrorMessage(apiError, response.status));
+        return;
       }
       await queryClient.invalidateQueries({ queryKey: ['production-outputs'] });
       await queryClient.invalidateQueries({ queryKey: ['inventory-summary'] });
       await queryClient.invalidateQueries({ queryKey: ['production-batches'] });
       router.push(`/m/production/outputs/${data.id}`);
     } catch {
-      setError('保存失败，请稍后重试');
+      setError(networkErrorMessage());
     } finally {
       setSaving(false);
     }

@@ -148,6 +148,7 @@ function JoinPageInner(): React.ReactElement {
         authSession.set(data.accessToken, {
           features: data.features,
           extensions: data.extensions,
+          menuSettings: data.menuSettings,
           permissions: data.permissions,
           role: data.role,
           mustChangePassword: data.mustChangePassword,
@@ -158,6 +159,7 @@ function JoinPageInner(): React.ReactElement {
           authSession.defaultModuleKey(),
           authSession.permissions(),
           authSession.extensions(),
+          authSession.menuSettings(),
         );
         const narrow = window.matchMedia('(max-width: 767px)').matches;
         window.location.assign(narrow ? '/m' : (target ?? '/admin'));

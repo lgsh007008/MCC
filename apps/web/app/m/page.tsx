@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import {
   authSession,
   currentExtensions,
+  currentMenuSettings,
   currentPermissions,
   useAuthSessionVersion,
 } from '@/lib/auth/session';
@@ -22,7 +23,7 @@ export default function MobileHomePage(): React.ReactElement {
   useAuthSessionVersion();
   const permissions = currentPermissions();
   const extensions = currentExtensions();
-  const entries = mobileEntryVisibility(permissions, extensions);
+  const entries = mobileEntryVisibility(permissions, extensions, currentMenuSettings());
   const loaded = permissions !== null && extensions !== null;
   const hasEntry = entries.sales || entries.purchase || entries.production || entries.finance;
   const [loggingOut, setLoggingOut] = useState(false);

@@ -28,6 +28,8 @@ export default function RegisterPage(): React.ReactElement {
   const [showConfirmPassword, setShowConfirmPassword] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  // 子域下「返回首页」与 logo 指向主站，避免回到子域根后被再次送到登录页（R-租户-006）。
+  const [mainSiteUrl, setMainSiteUrl] = React.useState<string | null>(null);
 
   // 可选行业包（design/行业包.md）：公开接口只返回启用包的标识与名称。
   React.useEffect(() => {
@@ -36,6 +38,20 @@ export default function RegisterPage(): React.ReactElement {
       const { data, response } = await api.GET('/api/v1/auth/registration-packages');
       if (!cancelled && response.ok && data) {
         setPackages(data.items);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 当前 Host 命中租户子域时取主站地址；主站或基域关闭时保持 `/`。
+  React.useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data, response } = await api.GET('/api/v1/public/tenant-host');
+      if (!cancelled && response.ok && data?.mainSiteUrl) {
+        setMainSiteUrl(data.mainSiteUrl);
       }
     })();
     return () => {
@@ -72,6 +88,7 @@ export default function RegisterPage(): React.ReactElement {
         authSession.set(data.accessToken, {
           features: data.features,
           extensions: data.extensions,
+          menuSettings: data.menuSettings,
           permissions: data.permissions,
           role: data.role,
           mustChangePassword: data.mustChangePassword,
@@ -81,6 +98,7 @@ export default function RegisterPage(): React.ReactElement {
           authSession.defaultModuleKey(),
           authSession.permissions(),
           authSession.extensions(),
+          authSession.menuSettings(),
         );
         const narrow = window.matchMedia('(max-width: 767px)').matches;
         window.location.assign(narrow ? '/m' : (target ?? '/admin'));
@@ -99,6 +117,7 @@ export default function RegisterPage(): React.ReactElement {
       title="注册企业"
       subtitle="创建企业并成为管理员"
       stageTestId="register-stage"
+      homeHref={mainSiteUrl ?? '/'}
       footer={
         <p>
           已有账号？{' '}
@@ -108,7 +127,7 @@ export default function RegisterPage(): React.ReactElement {
         </p>
       }
       features={[
-        '注册即开通标准版内核，可按行业安装业务包',
+        '注册即开通标准版内核，业务模块由平台运营开通',
         '首管理员可直接维护企业内账号与角色',
         '企业独立空间，数据互不可见',
       ]}
@@ -125,19 +144,21 @@ export default function RegisterPage(): React.ReactElement {
             className="h-11"
           />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="industry">所属行业（可选）</Label>
-          <Select
-            id="industry"
-            value={industry}
-            onChange={setIndustry}
-            options={[
-              { value: 'none', label: '暂不选择（稍后由平台运营开通）' },
-              ...packages.map((pkg) => ({ value: pkg.packageKey, label: pkg.name })),
-            ]}
-            className="h-11 w-full"
-          />
-        </div>
+        {packages.length > 0 ? (
+          <div className="space-y-2">
+            <Label htmlFor="industry">所属行业（可选）</Label>
+            <Select
+              id="industry"
+              value={industry}
+              onChange={setIndustry}
+              options={[
+                { value: 'none', label: '暂不选择（稍后由平台运营开通）' },
+                ...packages.map((pkg) => ({ value: pkg.packageKey, label: pkg.name })),
+              ]}
+              className="h-11 w-full"
+            />
+          </div>
+        ) : null}
         <div className="space-y-2">
           <Label htmlFor="username">管理员姓名</Label>
           <Input

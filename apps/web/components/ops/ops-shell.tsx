@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogOutIcon } from 'lucide-react';
@@ -68,8 +69,16 @@ export function OpsShell({ children }: { children: React.ReactNode }): React.Rea
     <ConfirmProvider>
       <div className="flex h-svh overflow-hidden bg-background">
         <aside className="flex w-56 shrink-0 flex-col border-r border-border bg-sidebar">
-          <div className="flex h-12 items-center border-b border-border px-4 text-sm font-semibold">
-            平台运营
+          <div className="flex h-12 items-center gap-2 border-b border-border px-4 text-sm font-semibold">
+            <Image
+              src="/icon.svg"
+              alt=""
+              width={20}
+              height={20}
+              unoptimized
+              className="size-5"
+            />
+            <span>平台运营</span>
           </div>
           <nav className="flex-1 space-y-1 overflow-y-auto p-2">
             {items.map((item) => {

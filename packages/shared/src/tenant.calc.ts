@@ -33,8 +33,6 @@ export interface TenantExtensionSummary {
   moduleKey: string;
   name: string;
   status: TenantExtensionStatus;
-  defaultGroup: string;
-  defaultSort: number;
   note: string;
 }
 

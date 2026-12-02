@@ -3,7 +3,12 @@
 import { ReceiptTextIcon, UsersIcon } from 'lucide-react';
 import { MobileEntryCard } from '@/components/mobile/entry-card';
 import { MobileHeader } from '@/components/mobile/mobile-shell';
-import { currentExtensions, currentPermissions, useAuthSessionVersion } from '@/lib/auth/session';
+import {
+  currentExtensions,
+  currentMenuSettings,
+  currentPermissions,
+  useAuthSessionVersion,
+} from '@/lib/auth/session';
 import { mobileEntryVisibility } from '@/lib/nav';
 
 // 销售二级入口（product/平台布局.md 移动页 · 入口）：与采购、资金二级入口同形，整卡可点；
@@ -12,7 +17,7 @@ export default function MobileSalesHomePage(): React.ReactElement {
   useAuthSessionVersion();
   const permissions = currentPermissions();
   const extensions = currentExtensions();
-  const entries = mobileEntryVisibility(permissions, extensions);
+  const entries = mobileEntryVisibility(permissions, extensions, currentMenuSettings());
   const loaded = permissions !== null && extensions !== null;
 
   return (

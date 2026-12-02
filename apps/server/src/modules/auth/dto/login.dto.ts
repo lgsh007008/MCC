@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { TenantExtensionDto } from '../../tenant/index.js';
+import { TenantExtensionDto, TenantMenuSettingsDto } from '../../tenant/index.js';
 import { RoleSummaryDto } from './role.dto.js';
 
 // OpenAPI 契约的请求形状（ADR-006：契约由装饰器代码生成，不手写接口文档）。
@@ -37,8 +37,8 @@ export class RegisterBodyDto {
   @ApiProperty({
     type: String,
     required: false,
-    description: '所属行业包标识（design/行业包.md）：注册成功后安装；缺省只开通内核',
-    example: 'wood_packaging',
+    description: '所属行业包标识（design/行业包.md）：注册成功后安装；缺省只开通内核；当前无行业包',
+    example: 'future_package',
   })
   packageKey?: string;
 
@@ -87,6 +87,12 @@ export class LoginResponseDto {
   extensions!: TenantExtensionDto[];
 
   @ApiProperty({
+    type: () => TenantMenuSettingsDto,
+    description: '租户菜单设置覆盖（分组 / 菜单项排序与显隐；与共享菜单目录合并）',
+  })
+  menuSettings!: TenantMenuSettingsDto;
+
+  @ApiProperty({
     type: String,
     nullable: true,
     description: '登录默认落地模块（R-租户-005）；空表示进首页',
@@ -124,6 +130,12 @@ export class RefreshResponseDto {
     description: '当前租户启用的扩展模块（刷新后重新下发，菜单据此追加入口）',
   })
   extensions!: TenantExtensionDto[];
+
+  @ApiProperty({
+    type: () => TenantMenuSettingsDto,
+    description: '租户菜单设置覆盖（刷新后重新下发）',
+  })
+  menuSettings!: TenantMenuSettingsDto;
 
   @ApiProperty({
     type: String,

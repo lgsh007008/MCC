@@ -3,7 +3,12 @@
 import { ArrowLeftRightIcon, BarChart3Icon } from 'lucide-react';
 import { MobileEntryCard } from '@/components/mobile/entry-card';
 import { MobileHeader } from '@/components/mobile/mobile-shell';
-import { currentExtensions, currentPermissions, useAuthSessionVersion } from '@/lib/auth/session';
+import {
+  currentExtensions,
+  currentMenuSettings,
+  currentPermissions,
+  useAuthSessionVersion,
+} from '@/lib/auth/session';
 import { mobileEntryVisibility } from '@/lib/nav';
 
 // 资金二级入口（product/finance.md 移动页）：与 /m 同形的卡片入口，
@@ -12,7 +17,7 @@ export default function MobileFinanceHomePage(): React.ReactElement {
   useAuthSessionVersion();
   const permissions = currentPermissions();
   const extensions = currentExtensions();
-  const entries = mobileEntryVisibility(permissions, extensions);
+  const entries = mobileEntryVisibility(permissions, extensions, currentMenuSettings());
   const loaded = permissions !== null && extensions !== null;
 
   return (

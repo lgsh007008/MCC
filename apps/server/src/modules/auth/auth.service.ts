@@ -16,7 +16,7 @@ import { problem } from '../../common/http-problem.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { RedisService } from '../../common/redis.service.js';
 import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
-import { runWithTenant, TenantService, type TenantSummary } from '../tenant/index.js';
+import { runWithTenant, TenantService, type TenantMenuSettingsDto, type TenantSummary } from '../tenant/index.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   LOGIN_FAIL_LIMIT,
@@ -43,6 +43,8 @@ export interface LoginResult {
   features: string[];
   // 当前租户启用的扩展：菜单按扩展定义追加（design/租户.md §6.5）
   extensions: TenantExtensionSummary[];
+  // 租户菜单设置覆盖：与共享菜单目录合并后生成侧边栏（design/平台布局.md §1.3）
+  menuSettings: TenantMenuSettingsDto;
   // 登录默认落地模块（R-租户-005）：空表示进首页
   defaultModuleKey: string | null;
 }
@@ -217,7 +219,10 @@ export class AuthService {
     });
 
     const features = await this.tenants.getEffectiveFeatures(tenant.id);
-    const extensions = await this.tenants.getClientExtensions(tenant.id);
+    const [extensions, menuSettings] = await Promise.all([
+      this.tenants.getClientExtensions(tenant.id),
+      this.tenants.getMenuSettings(tenant.id),
+    ]);
 
     return {
       userId: user.id,
@@ -232,6 +237,7 @@ export class AuthService {
       mustChangePassword: user.mustChangePassword,
       features,
       extensions,
+      menuSettings,
       defaultModuleKey: tenant.defaultModuleKey,
     };
   }
@@ -282,6 +288,7 @@ export class AuthService {
     permissions: Scope[];
     features: string[];
     extensions: TenantExtensionSummary[];
+    menuSettings: TenantMenuSettingsDto;
     defaultModuleKey: string | null;
     mustChangePassword: boolean;
   }> {
@@ -323,12 +330,18 @@ export class AuthService {
       throw problem(403, 'ROLE_INACTIVE', '当前角色已停用，请联系管理员');
     }
 
+    const [features, extensions, menuSettings] = await Promise.all([
+      this.tenants.getEffectiveFeatures(tenant.id),
+      this.tenants.getClientExtensions(tenant.id),
+      this.tenants.getMenuSettings(tenant.id),
+    ]);
     return {
       accessToken: this.signAccessToken(record.user, tenant, effective.role),
       role: effective.role,
       permissions: effective.permissions,
-      features: await this.tenants.getEffectiveFeatures(tenant.id),
-      extensions: await this.tenants.getClientExtensions(tenant.id),
+      features,
+      extensions,
+      menuSettings,
       defaultModuleKey: tenant.defaultModuleKey,
       mustChangePassword: record.user.mustChangePassword,
     };

@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { MobileField as Field } from '@/components/mobile/field';
 import { MobileActionBar, MobileHeader } from '@/components/mobile/mobile-shell';
 import { api } from '@/lib/api';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { randomUuid } from '@/lib/uuid';
 
 // 供应商移动表单（product/supplier.md R-供应商-001）：单列、控件 48px；
@@ -66,28 +67,28 @@ export function MobileSupplierForm({
     setSubmitting(true);
     try {
       if (supplierId) {
-        const { response } = await api.PUT('/api/v1/suppliers/{id}', {
+        const { error: apiError, response } = await api.PUT('/api/v1/suppliers/{id}', {
           params: { path: { id: supplierId } },
           body: parsed.data,
         });
         if (!response.ok) {
-          setError('保存失败，请稍后重试');
+          setError(apiErrorMessage(apiError, response.status));
           return;
         }
         router.push(`/m/purchase/suppliers/${supplierId}`);
         return;
       }
-      const { data, response } = await api.POST('/api/v1/suppliers', {
+      const { data, error: apiError, response } = await api.POST('/api/v1/suppliers', {
         body: parsed.data,
         headers: { 'Idempotency-Key': randomUuid() },
       });
       if (!response.ok || !data) {
-        setError('保存失败，请稍后重试');
+        setError(apiErrorMessage(apiError, response.status));
         return;
       }
       router.push(`/m/purchase/suppliers/${data.id}`);
     } catch {
-      setError('提交失败，请稍后重试');
+      setError(networkErrorMessage());
     } finally {
       setSubmitting(false);
     }

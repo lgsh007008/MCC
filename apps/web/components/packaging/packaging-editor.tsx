@@ -46,6 +46,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { currentUsername } from '@/lib/auth/session';
 import { cn } from '@/lib/utils';
 import { randomUuid } from '@/lib/uuid';
@@ -954,19 +955,20 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
     setSaving(true);
     setSaveError(null);
     try {
-      const { data, response } = await api.POST('/api/v1/packaging/projects', {
+      const { data, error: apiError, response } = await api.POST('/api/v1/packaging/projects', {
         body: projectPayload(document, values),
         headers: { 'Idempotency-Key': idempotencyKey.current ?? randomUuid() },
       });
       if (!response.ok || !data) {
-        throw new Error(`保存失败（${response.status}）`);
+        setSaveError(apiErrorMessage(apiError, response.status));
+        return;
       }
       clearDraft();
       setSaveDialogOpen(false);
       void queryClient.invalidateQueries({ queryKey: ['packaging-projects'] });
       router.replace(`/admin/packaging-design/${data.id}`);
-    } catch (saveFailure) {
-      setSaveError(saveFailure instanceof Error ? saveFailure.message : '保存失败，请稍后重试');
+    } catch {
+      setSaveError(networkErrorMessage());
     } finally {
       setSaving(false);
     }

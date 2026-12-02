@@ -211,6 +211,13 @@ enum TenantExtensionStatus {
   @@map("tenant_extension_status")
 }
 
+enum TenantNavNodeKind {
+  GROUP
+  ITEM
+
+  @@map("tenant_nav_node_kind")
+}
+
 model TenantFeatureDefinition {
   id        String   @id @default(uuid()) @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -258,7 +265,8 @@ model IndustryPackage {
   @@map("industry_packages")
 }
 
-// 运营后台按租户配置菜单：只存覆盖项，未配置的项走默认顺序。
+// 运营后台按租户配置菜单（design/租户.md §6.5）：节点级覆盖，未配置的节点走目录默认值。
+// GROUP 行为分组排序/显隐；ITEM 行为菜单项排序/显隐，parent_key 指向分组 key。
 model TenantNavSetting {
   id        String   @id @default(uuid()) @db.Uuid
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -267,13 +275,14 @@ model TenantNavSetting {
   tenantId String @map("tenant_id")
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  // 平台菜单项 key 或扩展 extensionCode；稳定不可改
-  itemKey  String  @map("item_key")
-  groupKey String  @map("group_key")
-  sort     Int     @default(0)
-  visible  Boolean @default(true)
+  // 菜单目录中的稳定 key：分组 key 或菜单项 key
+  nodeKey  String             @map("node_key")
+  nodeKind TenantNavNodeKind  @default(ITEM) @map("node_kind")
+  parentKey String?           @map("parent_key")
+  sort     Int                @default(0)
+  visible  Boolean            @default(true)
 
-  @@unique([tenantId, itemKey])
+  @@unique([tenantId, nodeKey])
   @@index([tenantId])
   @@map("tenant_nav_settings")
 }

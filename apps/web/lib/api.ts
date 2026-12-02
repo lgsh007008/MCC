@@ -17,6 +17,7 @@ export async function refreshSession(): Promise<boolean> {
         authSession.set(data.accessToken, {
           features: data.features,
           extensions: data.extensions,
+          menuSettings: data.menuSettings,
           permissions: data.permissions,
           role: data.role,
           mustChangePassword: data.mustChangePassword,

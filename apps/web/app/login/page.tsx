@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authSession } from '@/lib/auth/session';
 import { defaultLandingPath } from '@/lib/nav';
-import { api } from '@/lib/api';
+import { api, refreshSession } from '@/lib/api';
 
 type PublicBranding = ApiSchemas['PublicTenantBrandingDto'];
 
@@ -39,6 +39,8 @@ export default function LoginPage(): React.ReactElement {
   const [brandingLoaded, setBrandingLoaded] = React.useState(false);
   const [tenantUnavailable, setTenantUnavailable] = React.useState(false);
   const [mainSiteUrl, setMainSiteUrl] = React.useState<string | null>(null);
+  // 从子域根进入时先静默判定会话，避免已登录用户看到登录表单（R-租户-006）。
+  const [checkingSession, setCheckingSession] = React.useState(false);
 
   // 同源请求：Host 自动带上，服务端按子域返回品牌；404 时再判断是否为未知 / 停用子域。
   React.useEffect(() => {
@@ -51,6 +53,11 @@ export default function LoginPage(): React.ReactElement {
         }
         if (response.ok && data) {
           setBranding(data);
+          // 子域品牌加载成功即确认当前是租户子域：取主站地址给「返回首页」使用。
+          const host = await api.GET('/api/v1/public/tenant-host');
+          if (!cancelled && host.response.ok && host.data?.mainSiteUrl) {
+            setMainSiteUrl(host.data.mainSiteUrl);
+          }
           return;
         }
         // 主站 / 未配置基域：tenant-host 返回 isTenantHost=false，保持平台品牌；
@@ -71,6 +78,27 @@ export default function LoginPage(): React.ReactElement {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  // 子域根已登录的用户不应看到登录表单（R-租户-006）：
+  // 只在 `from=tenant-root` 入口做一次静默会话校验，成功后按视口进 /admin 或 /m；
+  // 失败（未登录 / 会话失效）清除标记并显示表单。主站直接打开 /login 不触发。
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('from') !== 'tenant-root') {
+      return;
+    }
+    setCheckingSession(true);
+    void (async () => {
+      const ok = await refreshSession();
+      if (ok) {
+        const narrow = window.matchMedia('(max-width: 767px)').matches;
+        window.location.replace(narrow ? '/m' : '/admin');
+        return;
+      }
+      window.history.replaceState(null, '', '/login');
+      setCheckingSession(false);
+    })();
   }, []);
 
   const platformMode = brandingLoaded && branding === null;
@@ -112,6 +140,7 @@ export default function LoginPage(): React.ReactElement {
         authSession.set(data.accessToken, {
           features: data.features,
           extensions: data.extensions,
+          menuSettings: data.menuSettings,
           permissions: data.permissions,
           role: data.role,
           mustChangePassword: data.mustChangePassword,
@@ -122,6 +151,7 @@ export default function LoginPage(): React.ReactElement {
           authSession.defaultModuleKey(),
           authSession.permissions(),
           authSession.extensions(),
+          authSession.menuSettings(),
         );
         const narrow = window.matchMedia('(max-width: 767px)').matches;
         window.location.assign(narrow ? '/m' : (target ?? '/admin'));
@@ -135,6 +165,15 @@ export default function LoginPage(): React.ReactElement {
     }
   }
 
+  // 子域根入口的静默会话判定期间只渲染中性壳，不闪登录表单。
+  if (checkingSession) {
+    return (
+      <AuthShell title="登录" subtitle="" stageTestId="login-stage" brand={NEUTRAL_BRAND}>
+        <div className="h-40" aria-hidden="true" />
+      </AuthShell>
+    );
+  }
+
   if (tenantUnavailable) {
     return (
       <AuthShell
@@ -142,6 +181,7 @@ export default function LoginPage(): React.ReactElement {
         subtitle=""
         stageTestId="login-stage"
         brand={NEUTRAL_BRAND}
+        homeHref={mainSiteUrl ?? '/'}
       >
         <div className="space-y-3 text-sm text-muted-foreground">
           <p>该企业不存在或已停用，请联系平台运营。</p>
@@ -166,6 +206,7 @@ export default function LoginPage(): React.ReactElement {
       subtitle="登录你的企业空间"
       stageTestId="login-stage"
       brand={brand}
+      homeHref={mainSiteUrl ?? '/'}
       joinHref={branding?.showJoinEntry ? '/join' : undefined}
       footer={
         platformMode ? (

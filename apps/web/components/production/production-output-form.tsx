@@ -15,6 +15,7 @@ import { Select } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
+import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { formatAmount } from '@/lib/format';
 import { outputCostWarnings } from '@/lib/timber-cost';
 import { randomUuid } from '@/lib/uuid';
@@ -217,7 +218,7 @@ export function ProductionOutputForm({
           }
         }
       }
-      const { data, response } = initial
+      const { data, error: apiError, response } = initial
         ? await api.PUT('/api/v1/production-outputs/{id}', {
             params: { path: { id: initial.id } },
             body,
@@ -227,14 +228,15 @@ export function ProductionOutputForm({
             body,
           });
       if (!response.ok || !data) {
-        throw new Error('保存失败');
+        setError(apiErrorMessage(apiError, response.status));
+        return;
       }
       await queryClient.invalidateQueries({ queryKey: ['production-outputs'] });
       await queryClient.invalidateQueries({ queryKey: ['inventory-summary'] });
       await queryClient.invalidateQueries({ queryKey: ['production-batches'] });
       router.push(`/admin/production/outputs/${data.id}`);
     } catch {
-      setError('保存失败，请稍后重试');
+      setError(networkErrorMessage());
     } finally {
       setSaving(false);
     }

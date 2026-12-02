@@ -58,6 +58,26 @@ test('平台运营：登录 → 租户列表 → 开通租户 → 平台审计',
   await expect(page.getByText(tenantName, { exact: false })).toBeVisible();
   await expect(page.getByText('admin', { exact: true })).toBeVisible();
 
+  // 操作分工（R-租户-001 / R-租户-002）：编辑在详情「租户信息」区；改套餐与启停在列表行
+  await expect(page.getByRole('heading', { name: '租户信息' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '编辑', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '改套餐', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '停用', exact: true })).toHaveCount(0);
+
+  await page.getByRole('button', { name: '返回列表' }).click();
+  await expect(page).toHaveURL(/\/ops\/tenants$/);
+  await page.getByPlaceholder('租户名称').fill(tenantName);
+  await page.getByRole('button', { name: '查询' }).click();
+  const tenantRow = page.getByRole('row').filter({ hasText: tenantName });
+  await expect(tenantRow.getByRole('button', { name: '改套餐', exact: true })).toBeVisible();
+  await expect(tenantRow.getByRole('button', { name: '编辑', exact: true })).toHaveCount(0);
+
+  // 改套餐弹窗可在列表内打开（原详情页能力迁入列表）
+  await tenantRow.getByRole('button', { name: '改套餐', exact: true }).click();
+  await expect(page.getByText('修改套餐', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(page.getByText('修改套餐', { exact: true })).toHaveCount(0);
+
   // 平台审计：开通租户已落库，目标租户快照可见
   await page.getByRole('link', { name: '平台审计' }).click();
   await expect(page).toHaveURL(/\/ops\/audit-logs$/);

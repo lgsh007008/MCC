@@ -191,7 +191,7 @@ export default function OpsPackagesPage(): React.ReactElement {
             ) : data.items.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-muted-foreground">
-                  暂无行业包
+                  当前没有行业包；机制保留，待代码注册表声明包作用域模块后可创建
                 </TableCell>
               </TableRow>
             ) : (
@@ -256,7 +256,7 @@ export default function OpsPackagesPage(): React.ReactElement {
                 value={form.packageKey}
                 onChange={(event) => setForm({ ...form, packageKey: event.target.value })}
                 disabled={target !== null}
-                placeholder="如 wood_packaging"
+                placeholder="如 future_package"
                 className="font-mono"
               />
             </div>

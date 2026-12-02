@@ -115,7 +115,7 @@ test('头部只显示图标，选中态只用底色与字重区分', async ({ pa
   const header = page.locator('[data-sidebar="header"]');
   await expect(header.getByRole('link', { name: '合拍' })).toHaveAttribute(
     'href',
-    '/admin/packaging-design',
+    '/admin',
   );
   await expect(header.getByRole('img', { name: '合拍' })).toBeVisible();
   await expect(header).toHaveText(/^\s*$/);
