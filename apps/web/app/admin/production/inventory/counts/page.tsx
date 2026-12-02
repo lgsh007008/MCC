@@ -160,7 +160,7 @@ export default function InventoryCountsPage(): React.ReactElement {
               data.items.map((row: CountRow) => (
                 <TableRow key={row.id}>
                   <TableCell>
-                    <Link href={`/admin/production/inventory/counts/${row.id}`} className="text-primary hover:underline">
+                    <Link href={`/admin/production/inventory/counts/${row.id}`} className="text-link hover:underline">
                       {row.code}
                     </Link>
                   </TableCell>

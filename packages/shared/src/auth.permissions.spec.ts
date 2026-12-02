@@ -9,11 +9,13 @@ import {
   PLATFORM_ROLES,
   PLATFORM_SCOPES,
   SCOPES,
+  SCOPE_DOMAINS,
   SYSTEM_ROLE_CODE,
   SYSTEM_ROLE_ID,
   SYSTEM_ROLE_SCOPES,
   hasPermission,
   hasPlatformScope,
+  countUnavailableScopes,
   isAssignableScope,
   isPlatformRole,
   isReservedRoleCode,
@@ -84,6 +86,22 @@ describe('系统角色与权限目录', () => {
     expect(hasPermission(null, 'order:view')).toBe(false);
     expect(hasPermission([], 'audit:view')).toBe(false);
     expect(hasPermission(['profit:view'], 'profit:view')).toBe(true);
+  });
+
+  it('统计角色上当前不可用的权限数量', () => {
+    const availableDomains = new Set(['order', 'account', 'audit']);
+    const domains = SCOPE_DOMAINS.map((domain) => ({
+      ...domain,
+      available: availableDomains.has(domain.domain),
+    }));
+
+    expect(
+      countUnavailableScopes(
+        ['order:view', 'finance:view', 'finance:manage', 'account:manage'],
+        domains,
+      ),
+    ).toBe(2);
+    expect(countUnavailableScopes([], domains)).toBe(0);
   });
 });
 

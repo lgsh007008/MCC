@@ -8,6 +8,7 @@ import type {
   RoleSummary,
   Scope,
   TenantExtensionSummary,
+  TenantThemeKey,
 } from '@mcc/shared';
 import { SYSTEM_ROLE_ID } from '@mcc/shared';
 import { hash as hashPassword, verify as verifyPassword } from '@node-rs/argon2';
@@ -16,7 +17,7 @@ import { problem } from '../../common/http-problem.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { RedisService } from '../../common/redis.service.js';
 import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
-import { runWithTenant, TenantService, type TenantMenuSettingsDto, type TenantSummary } from '../tenant/index.js';
+import { runWithTenant, TenantService, TenantBrandingService, type TenantMenuSettingsDto, type TenantSummary } from '../tenant/index.js';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   LOGIN_FAIL_LIMIT,
@@ -47,6 +48,8 @@ export interface LoginResult {
   menuSettings: TenantMenuSettingsDto;
   // 登录默认落地模块（R-租户-005）：空表示进首页
   defaultModuleKey: string | null;
+  // 租户主题色板（R-租户-006）：登录 / 刷新响应与 mcc_theme Cookie 同源
+  themePalette: TenantThemeKey;
 }
 
 export interface LogoutResult {
@@ -75,6 +78,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly tenants: TenantService,
+    private readonly branding: TenantBrandingService,
     private readonly roles: RolesService,
   ) {}
 
@@ -219,9 +223,10 @@ export class AuthService {
     });
 
     const features = await this.tenants.getEffectiveFeatures(tenant.id);
-    const [extensions, menuSettings] = await Promise.all([
+    const [extensions, menuSettings, themePalette] = await Promise.all([
       this.tenants.getClientExtensions(tenant.id),
       this.tenants.getMenuSettings(tenant.id),
+      this.branding.getThemePalette(tenant.id),
     ]);
 
     return {
@@ -239,6 +244,7 @@ export class AuthService {
       extensions,
       menuSettings,
       defaultModuleKey: tenant.defaultModuleKey,
+      themePalette,
     };
   }
 
@@ -291,6 +297,7 @@ export class AuthService {
     menuSettings: TenantMenuSettingsDto;
     defaultModuleKey: string | null;
     mustChangePassword: boolean;
+    themePalette: TenantThemeKey;
   }> {
     if (!refreshToken) {
       throw problem(401, 'TOKEN_MISSING', '缺少刷新令牌');
@@ -330,10 +337,11 @@ export class AuthService {
       throw problem(403, 'ROLE_INACTIVE', '当前角色已停用，请联系管理员');
     }
 
-    const [features, extensions, menuSettings] = await Promise.all([
+    const [features, extensions, menuSettings, themePalette] = await Promise.all([
       this.tenants.getEffectiveFeatures(tenant.id),
       this.tenants.getClientExtensions(tenant.id),
       this.tenants.getMenuSettings(tenant.id),
+      this.branding.getThemePalette(tenant.id),
     ]);
     return {
       accessToken: this.signAccessToken(record.user, tenant, effective.role),
@@ -344,6 +352,7 @@ export class AuthService {
       menuSettings,
       defaultModuleKey: tenant.defaultModuleKey,
       mustChangePassword: record.user.mustChangePassword,
+      themePalette,
     };
   }
 

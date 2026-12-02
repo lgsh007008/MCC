@@ -604,7 +604,7 @@ export default function CustomersPage(): React.ReactElement {
                     </TableCell>
                   ) : null}
                   <TableCell>
-                    <Link href={`/admin/customers/${customer.id}`} className="text-primary hover:underline">
+                    <Link href={`/admin/customers/${customer.id}`} className="text-link hover:underline">
                       {customer.code}
                     </Link>
                   </TableCell>

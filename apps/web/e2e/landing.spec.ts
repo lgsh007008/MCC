@@ -41,6 +41,13 @@ test('平台首页：定位、平台结构、行业入口与导航', async ({ pa
     await expect(page.getByRole('heading', { name: step, exact: true }).first()).toBeVisible();
   }
 
+  // 暖白表面 + 分层结构 + 能力网格 + 行业方案分栏 + 结尾 CTA
+  await expect(page.getByRole('heading', { name: '一个平台，适配不同行业' })).toBeVisible();
+  await expect(page.getByText('平台内核', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: '能力按需组合' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '行业方案' })).toBeVisible();
+  await expect(page.locator('#final-cta')).toBeVisible();
+
   // 首页不放行业演示：无在线试算锚点、无 3D canvas
   await expect(page.locator('#workbench')).toHaveCount(0);
   await expect(page.locator('canvas')).toHaveCount(0);
@@ -48,6 +55,20 @@ test('平台首页：定位、平台结构、行业入口与导航', async ({ pa
   // 行业方案入口可达
   await page.getByRole('link', { name: /查看木包装方案/ }).click();
   await expect(page).toHaveURL(/\/solutions\/wood-packaging$/);
+});
+
+test('平台首页：手机端吸底注册条与无横向滚动', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { level: 1, name: '一个平台，装下每家企业自己的流程' }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: '免费注册企业' })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
 });
 
 test('行业方案页：首屏舞台 → 在线试算 → 调参 → 注册入口', async ({ page }) => {

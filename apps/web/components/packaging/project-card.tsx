@@ -55,7 +55,7 @@ export function ProjectCard({
             </span>
           </div>
           <div className="mt-1 flex items-center justify-between gap-2 border-t border-border/60 pt-1.5 text-xs">
-            <span className="inline-flex items-center gap-0.5 font-medium text-primary">
+            <span className="inline-flex items-center gap-0.5 font-medium text-link">
               进入设计
               <ArrowRightIcon className="size-3" />
             </span>

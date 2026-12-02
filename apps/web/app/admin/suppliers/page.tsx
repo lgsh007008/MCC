@@ -430,7 +430,7 @@ export default function SuppliersPage(): React.ReactElement {
                     </TableCell>
                   ) : null}
                   <TableCell>
-                    <Link href={`/admin/suppliers/${supplier.id}`} className="text-primary hover:underline">
+                    <Link href={`/admin/suppliers/${supplier.id}`} className="text-link hover:underline">
                       {supplier.code}
                     </Link>
                   </TableCell>

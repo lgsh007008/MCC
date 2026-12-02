@@ -62,7 +62,7 @@ export default function MaterialIssueDetailPage(): React.ReactElement {
           <div><span className="text-muted-foreground">领用日期：</span>{issue.issueDate}</div>
           <div>
             <span className="text-muted-foreground">生产批次：</span>
-            <Link href={`/admin/production/batches/${issue.batchId}`} className="text-primary hover:underline">
+            <Link href={`/admin/production/batches/${issue.batchId}`} className="text-link hover:underline">
               {issue.batchCode}
             </Link>
           </div>

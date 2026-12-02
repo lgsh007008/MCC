@@ -77,7 +77,7 @@ export function StartShowcase({ onSelect }: StartShowcaseProps): React.ReactElem
               type="button"
               onClick={() => onSelect(item.unitType, item.templateCode)}
               aria-label={`开始设计：${item.label} · ${item.templateName}`}
-              className="group rounded-lg border border-border bg-card p-1.5 text-left transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+              className="group rounded-lg border border-border bg-card p-1.5 text-left transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
             >
               <div className="relative aspect-[4/3] overflow-hidden rounded-md bg-muted/20">
                 <DrawingView2D
@@ -87,7 +87,7 @@ export function StartShowcase({ onSelect }: StartShowcaseProps): React.ReactElem
                   mini
                   viewBox={{ x: 0, y: 0, width: 1000, height: 750 }}
                 />
-                <span className="absolute right-1.5 top-1.5 rounded bg-primary/10 px-1 py-0.5 text-[10px] font-medium text-primary">
+                <span className="absolute right-1.5 top-1.5 rounded bg-primary/10 px-1 py-0.5 text-[10px] font-medium text-link">
                   系统
                 </span>
               </div>

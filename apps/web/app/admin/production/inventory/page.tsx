@@ -237,7 +237,7 @@ export default function InventoryPage(): React.ReactElement {
                       data.batches.map((batch) => (
                         <TableRow key={batch.id}>
                           <TableCell>
-                            <Link href={`/admin/production/batches/${batch.id}`} className="text-primary hover:underline">
+                            <Link href={`/admin/production/batches/${batch.id}`} className="text-link hover:underline">
                               {batch.code}
                             </Link>
                           </TableCell>

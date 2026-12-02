@@ -52,8 +52,10 @@
     --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.145 0 0);
-    --primary-foreground: oklch(0.985 0 0);
+    /* 品牌色单链（R-租户-006）：primary 不单独取值，统一走 mcc 令牌，
+       租户作用域在 html/data-tenant-theme 上覆盖。 */
+    --primary: var(--mcc-color-primary);
+    --primary-foreground: var(--mcc-color-primary-foreground);
     --secondary: oklch(0.975 0 0);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.975 0 0);
@@ -63,7 +65,7 @@
     --destructive: oklch(0.577 0.245 27.325);
     --border: oklch(0.92 0 0);
     --input: oklch(0.9 0 0);
-    --ring: oklch(0.708 0 0);
+    --ring: var(--mcc-color-ring);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
@@ -74,8 +76,8 @@
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.145 0 0);
     --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.965 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-accent: var(--mcc-color-sidebar-accent);
+    --sidebar-accent-foreground: var(--mcc-color-sidebar-accent-foreground);
     --sidebar-border: oklch(0.92 0 0);
     --sidebar-ring: oklch(0.708 0 0);
 }

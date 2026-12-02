@@ -96,7 +96,7 @@ export default function MobileProductionOutputDetailPage(): React.ReactElement {
           <MobileInfoRow
             label="生产批次"
             value={
-              <Link href={`/m/production/batches/${output.batchId}`} className="text-primary">
+              <Link href={`/m/production/batches/${output.batchId}`} className="text-link">
                 {output.batchCode}
               </Link>
             }

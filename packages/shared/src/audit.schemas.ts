@@ -16,8 +16,18 @@ export const auditLogQuerySchema = paginationQuerySchema.extend({
   dateFrom: dateSchema,
   dateTo: dateSchema,
   actor: z.string().trim().max(100).optional(),
-  domain: z.string().trim().max(50).optional(),
-  action: z.string().trim().max(100).optional(),
+  featureKey: z
+    .string()
+    .trim()
+    .max(50)
+    .regex(/^[a-z][a-z0-9_-]*$/, '功能格式不正确')
+    .optional(),
+  actionKey: z
+    .string()
+    .trim()
+    .max(160)
+    .regex(/^[^:\s]+:[^:\s]+$/, '操作格式不正确')
+    .optional(),
   result: auditResultSchema.optional(),
 });
 export type AuditLogQuery = z.infer<typeof auditLogQuerySchema>;

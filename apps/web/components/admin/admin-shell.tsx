@@ -631,7 +631,7 @@ function AdminShellInner({
               <DropdownMenu>
                 <DropdownMenuTrigger aria-label="账号菜单">
                   <Avatar className="size-8 after:border-primary/20">
-                    <AvatarFallback className="bg-primary/10 text-primary">
+                    <AvatarFallback className="bg-primary/10 text-link">
                       <UserSilhouetteIcon className="size-[18px]" />
                     </AvatarFallback>
                   </Avatar>

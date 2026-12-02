@@ -71,11 +71,15 @@ describe('账号与权限接口（契约/集成）', () => {
     expect(res.body.accessToken).toBeTypeOf('string');
     expect(res.body.role.code).toBe('SALES');
     expect(res.body.permissions).toContain('order:view');
+    expect(res.body.themePalette).toBe('forest');
     const cookie = String(res.headers['set-cookie'] ?? '');
     expect(cookie).toContain('mcc_refresh=');
     expect(cookie).toContain('HttpOnly');
-    // 会话级（未勾选记住登录）不应带 Max-Age
-    expect(cookie.toLowerCase()).not.toContain('max-age');
+    expect(cookie).toContain('mcc_theme=forest');
+    // 会话级（未勾选记住登录）的刷新 Cookie 不应带 Max-Age；主题 Cookie 固定 30 天，需分开判断
+    const refreshCookie =
+      cookie.split(/,(?=\s*mcc_)/).find((item) => item.includes('mcc_refresh=')) ?? '';
+    expect(refreshCookie.toLowerCase()).not.toContain('max-age');
   });
 
   it('凭证错误返回统一错误体（不泄露存在性）', async () => {
@@ -116,6 +120,8 @@ describe('账号与权限接口（契约/集成）', () => {
     const ok = await agent.post(`/${API_PREFIX}/auth/refresh`);
     expect(ok.status).toBe(200);
     expect(ok.body.accessToken).toBeTypeOf('string');
+    expect(ok.body.themePalette).toBe('forest');
+    expect(String(ok.headers['set-cookie'] ?? '')).toContain('mcc_theme=forest');
 
     const bad = request
       .agent(app.getHttpServer())
@@ -130,6 +136,7 @@ describe('账号与权限接口（契约/集成）', () => {
     await login(agent, { password });
     const out = await agent.post(`/${API_PREFIX}/auth/logout`);
     expect(out.status).toBe(204);
+    expect(String(out.headers['set-cookie'] ?? '')).toContain('mcc_theme=;');
 
     const refreshAfterLogout = await agent.post(`/${API_PREFIX}/auth/refresh`);
     expect(refreshAfterLogout.status).toBe(401);

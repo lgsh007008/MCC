@@ -24,15 +24,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/audit-logs/domains": {
+    "/api/v1/audit-logs/action-options": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 审计领域筛选选项：租户扩展记录与审计记录中出现过的领域（动态，不维护固定清单） */
-        get: operations["AuditController_domains"];
+        /** 功能与操作选项：按功能分组，只含当前租户真实审计记录中出现过的动作 */
+        get: operations["AuditController_actionOptions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -48,7 +48,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 审计日志列表：时间范围、操作人、领域、动作、结果 + 分页 */
+        /** 审计日志列表：时间范围、操作人、功能、操作、结果 + 分页 */
         get: operations["AuditController_list"];
         put?: never;
         post?: never;
@@ -821,7 +821,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 权限目录（按领域分组） */
+        /** 权限目录（按领域分组，含可用标记） */
         get: operations["PermissionsController_list"];
         put?: never;
         post?: never;
@@ -1937,14 +1937,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        AuditDomainOptionDto: {
-            /** @description 领域标识 */
+        AuditActionItemDto: {
+            /** @description 操作组合键（领域:动作） */
             value: string;
-            /** @description 领域显示名（模块名称 / 内核领域名 / 原始标识） */
+            /** @description 纯中文动作名 */
             label: string;
         };
-        AuditDomainListDto: {
-            items: components["schemas"]["AuditDomainOptionDto"][];
+        AuditFeatureOptionDto: {
+            /** @description 功能键（内部领域标识，仅用于筛选） */
+            key: string;
+            /** @description 功能中文名 */
+            label: string;
+            actions: components["schemas"]["AuditActionItemDto"][];
+        };
+        AuditActionCatalogDto: {
+            features: components["schemas"]["AuditFeatureOptionDto"][];
         };
         AuditLogItemDto: {
             id: string;
@@ -1953,8 +1960,6 @@ export interface components {
             actorId?: string | null;
             actorUsername?: string | null;
             actorRole?: string | null;
-            /** @description 领域 */
-            domain: string;
             /** @description 动作标识 */
             action: string;
             /** @description 中文动作名 */
@@ -2313,6 +2318,11 @@ export interface components {
             browserTitle: string;
             /** @description 加入企业入口显隐（只控制登录页按钮） */
             showJoinEntry: boolean;
+            /**
+             * @description 主题色板标识（只存 key，取值见 packages/tokens）
+             * @enum {string}
+             */
+            themePalette: "forest" | "teal" | "ocean" | "indigo" | "plum" | "slate" | "orange";
         };
         TenantBrandingUpdateBodyDto: {
             /** @description 子域前缀：3–20 位小写字母 / 数字 / 连字符；空表示关闭子域 */
@@ -2344,6 +2354,11 @@ export interface components {
             browserTitle?: string;
             /** @description 加入企业入口显隐 */
             showJoinEntry?: boolean;
+            /**
+             * @description 主题色板标识
+             * @enum {string}
+             */
+            themePalette?: "forest" | "teal" | "ocean" | "indigo" | "plum" | "slate" | "orange";
         };
         TenantBrandingAssetDto: {
             /** @description 可访问的图片路径（/uploads/...） */
@@ -2392,6 +2407,11 @@ export interface components {
             browserTitle: string;
             /** @description 登录页是否显示「加入企业」入口 */
             showJoinEntry: boolean;
+            /**
+             * @description 主题色板标识
+             * @enum {string}
+             */
+            themePalette: "forest" | "teal" | "ocean" | "indigo" | "plum" | "slate" | "orange";
         };
         PublicTenantHostDto: {
             /** @description 当前 Host 是否命中租户子域 */
@@ -2447,6 +2467,11 @@ export interface components {
             defaultModuleKey: string | null;
             /** @description 首次登录 / 重置密码后为 true，必须先改密 */
             mustChangePassword: boolean;
+            /**
+             * @description 当前租户主题色板（R-租户-006）
+             * @enum {string}
+             */
+            themePalette: "forest" | "teal" | "ocean" | "indigo" | "plum" | "slate" | "orange";
         };
         RegisterBodyDto: {
             /**
@@ -2517,6 +2542,11 @@ export interface components {
             browserTitle: string;
             /** @description 登录页是否显示「加入企业」入口 */
             showJoinEntry: boolean;
+            /**
+             * @description 主题色板标识
+             * @enum {string}
+             */
+            themePalette: "forest" | "teal" | "ocean" | "indigo" | "plum" | "slate" | "orange";
             /** @description 绑定的角色名称（只读） */
             roleName: string;
             /** @description 邀请过期时间（ISO） */
@@ -2561,6 +2591,11 @@ export interface components {
             defaultModuleKey: string | null;
             /** @description 待改密标志：为 true 时前端进入强制改密 */
             mustChangePassword: boolean;
+            /**
+             * @description 当前租户主题色板（R-租户-006）
+             * @enum {string}
+             */
+            themePalette: "forest" | "teal" | "ocean" | "indigo" | "plum" | "slate" | "orange";
         };
         ChangePasswordBodyDto: {
             /** @description 旧密码 */
@@ -2764,6 +2799,8 @@ export interface components {
             domain: string;
             /** @description 领域名称 */
             label: string;
+            /** @description 当前租户是否可用（内核域始终可用；业务域需已开通对应模块） */
+            available: boolean;
             scopes: components["schemas"]["PermissionScopeDto"][];
         };
         PermissionCatalogDto: {
@@ -4498,7 +4535,7 @@ export interface operations {
             };
         };
     };
-    AuditController_domains: {
+    AuditController_actionOptions: {
         parameters: {
             query?: never;
             header?: never;
@@ -4512,7 +4549,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuditDomainListDto"];
+                    "application/json": components["schemas"]["AuditActionCatalogDto"];
                 };
             };
         };
@@ -4526,10 +4563,10 @@ export interface operations {
                 page?: number;
                 /** @description 结果 */
                 result?: "ok" | "failed";
-                /** @description 动作标识 */
-                action?: string;
-                /** @description 领域 */
-                domain?: string;
+                /** @description 操作组合键（领域:动作，精确到动作；优先于 featureKey） */
+                actionKey?: string;
+                /** @description 功能键（按功能过滤该功能下全部动作） */
+                featureKey?: string;
                 /** @description 操作人账号模糊 */
                 actor?: string;
                 /** @description 结束日期 YYYY-MM-DD */

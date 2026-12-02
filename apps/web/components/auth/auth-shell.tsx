@@ -67,7 +67,7 @@ function BrandLogo({
     <span
       aria-hidden="true"
       className={cn(
-        'grid shrink-0 place-items-center rounded-md bg-primary/10 font-semibold text-primary',
+        'grid shrink-0 place-items-center rounded-md bg-primary/10 font-semibold text-link',
         className,
       )}
     >
@@ -262,7 +262,7 @@ export function AuthShell({
               {showRegisterLink ? (
                 <Link
                   href="/register"
-                  className="font-medium text-primary underline-offset-4 hover:underline"
+                  className="font-medium text-link underline-offset-4 hover:underline"
                 >
                   注册企业
                 </Link>
@@ -270,7 +270,7 @@ export function AuthShell({
               {joinHref ? (
                 <Link
                   href={joinHref}
-                  className="font-medium text-primary underline-offset-4 hover:underline"
+                  className="font-medium text-link underline-offset-4 hover:underline"
                 >
                   加入企业
                 </Link>

@@ -356,7 +356,7 @@ export default function SaleOrdersPage(): React.ReactElement {
                   <TableCell>
                     <Link
                       href={`/admin/sale-orders/${order.id}`}
-                      className="text-primary hover:underline"
+                      className="text-link hover:underline"
                     >
                       {order.code}
                     </Link>

@@ -353,7 +353,7 @@ export default function PurchasesPage(): React.ReactElement {
                     </TableCell>
                   ) : null}
                   <TableCell>
-                    <Link href={`/admin/purchases/${order.id}`} className="text-primary hover:underline">
+                    <Link href={`/admin/purchases/${order.id}`} className="text-link hover:underline">
                       {order.code}
                     </Link>
                   </TableCell>

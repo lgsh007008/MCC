@@ -160,7 +160,7 @@ const TemplateRow = React.memo(function TemplateRow({
         <span className="block truncate text-wb-meta text-muted-foreground">{item.meta}</span>
       </span>
       {current ? (
-        <span className="shrink-0 rounded bg-primary/10 px-1 py-0.5 text-wb-meta font-medium text-primary">
+        <span className="shrink-0 rounded bg-primary/10 px-1 py-0.5 text-wb-meta font-medium text-link">
           当前
         </span>
       ) : null}

@@ -48,7 +48,7 @@ export function LandingHero(): React.ReactElement {
     <section className="relative bg-background">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 pb-12 pt-8 md:grid-cols-[0.9fr_1.1fr] md:items-center md:gap-14 md:px-8 md:pb-16 md:pt-10">
         <div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+          <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-link">
             <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
             上线期免费 · 注册即用
           </span>

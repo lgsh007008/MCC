@@ -157,7 +157,7 @@ export default function ProductionBatchDetailPage(): React.ReactElement {
                 batch.issues.map((issue) => (
                   <TableRow key={issue.id}>
                     <TableCell>
-                      <Link href={`/admin/production/issues/${issue.id}`} className="text-primary hover:underline">
+                      <Link href={`/admin/production/issues/${issue.id}`} className="text-link hover:underline">
                         {issue.code}
                       </Link>
                     </TableCell>
@@ -190,7 +190,7 @@ export default function ProductionBatchDetailPage(): React.ReactElement {
                 batch.outputs.map((output) => (
                   <TableRow key={output.id}>
                     <TableCell>
-                      <Link href={`/admin/production/outputs/${output.id}`} className="text-primary hover:underline">
+                      <Link href={`/admin/production/outputs/${output.id}`} className="text-link hover:underline">
                         {output.code}
                       </Link>
                     </TableCell>

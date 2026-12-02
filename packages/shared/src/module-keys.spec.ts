@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { SCOPE_DOMAINS } from './auth.permissions';
-import { isModuleKey, MODULE_KEYS, SCOPE_DOMAIN_MODULE } from './module-keys';
+import {
+  isModuleKey,
+  isScopeDomainAvailable,
+  MODULE_KEYS,
+  SCOPE_DOMAIN_MODULE,
+} from './module-keys';
 
 // 模块标识清单与映射的完整性（design/租户.md §6.5 / design/账号与权限.md §7）：
 // 清单是唯一维护处；新增领域漏映射时这组用例直接失败。
@@ -34,5 +39,20 @@ describe('权限域 → 模块映射', () => {
   it('内核域（账号、审计）不属于任何业务模块', () => {
     expect(SCOPE_DOMAIN_MODULE.account).toBeNull();
     expect(SCOPE_DOMAIN_MODULE.audit).toBeNull();
+  });
+});
+
+describe('权限域可用判断', () => {
+  it('业务域需要对应模块处于启用扩展中', () => {
+    expect(isScopeDomainAvailable('order', ['order'])).toBe(true);
+    expect(isScopeDomainAvailable('order', ['customer'])).toBe(false);
+    expect(isScopeDomainAvailable('inventory', ['production'])).toBe(true);
+    expect(isScopeDomainAvailable('profit', ['order'])).toBe(true);
+  });
+
+  it('内核域与未知域始终可用', () => {
+    expect(isScopeDomainAvailable('account', [])).toBe(true);
+    expect(isScopeDomainAvailable('audit', [])).toBe(true);
+    expect(isScopeDomainAvailable('unknown', [])).toBe(true);
   });
 });

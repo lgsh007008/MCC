@@ -727,7 +727,7 @@ export function Inspector({
             </div>
             {issues.length === 0 ? (
               <div className="flex items-start gap-2 border-t border-border py-3 text-wb-meta text-muted-foreground">
-                <CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-primary" />
+                <CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-link" />
                 <span>基础结构检查通过；只校验几何与料单，不代表承载合格。</span>
               </div>
             ) : (

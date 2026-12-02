@@ -5,10 +5,10 @@ import { HomeStage } from './home-stage';
 
 export function HomeHero(): React.ReactElement {
   return (
-    <section className="overflow-hidden">
+    <section className="relative overflow-hidden border-b border-landing-line bg-landing-section">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 pb-16 pt-14 md:px-8 md:pb-24 md:pt-20 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:items-center lg:gap-12">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+          <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-link">
             <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
             上线期免费 · 注册即用
           </p>

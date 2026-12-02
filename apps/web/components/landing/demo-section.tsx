@@ -241,7 +241,7 @@ export function DemoSection(): React.ReactElement {
     <section id="workbench" className="scroll-mt-20 bg-background">
       <div className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8 md:py-24">
         <div className="max-w-2xl">
-          <p className="text-xs font-medium tracking-[0.18em] text-primary uppercase">
+          <p className="text-xs font-medium tracking-[0.18em] text-link uppercase">
             Online configurator
           </p>
           <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground md:text-4xl">

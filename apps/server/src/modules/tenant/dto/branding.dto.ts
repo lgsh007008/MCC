@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { TENANT_THEME_KEYS } from '@mcc/shared';
 
 // 租户子域与品牌契约（R-租户-006 / ADR-019）：
 // 由装饰器生成 OpenAPI（ADR-006）；运行时校验以 @mcc/shared 的 tenantBrandingUpdateSchema 为准。
@@ -50,6 +51,13 @@ export class TenantBrandingDto {
 
   @ApiProperty({ type: Boolean, description: '加入企业入口显隐（只控制登录页按钮）' })
   showJoinEntry!: boolean;
+
+  @ApiProperty({
+    type: String,
+    enum: [...TENANT_THEME_KEYS],
+    description: '主题色板标识（只存 key，取值见 packages/tokens）',
+  })
+  themePalette!: string;
 }
 
 export class TenantBrandingUpdateBodyDto {
@@ -99,6 +107,13 @@ export class TenantBrandingUpdateBodyDto {
 
   @ApiPropertyOptional({ type: Boolean, description: '加入企业入口显隐' })
   showJoinEntry?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    enum: [...TENANT_THEME_KEYS],
+    description: '主题色板标识',
+  })
+  themePalette?: string;
 }
 
 export class TenantSubdomainCheckDto {
@@ -174,4 +189,11 @@ export class PublicTenantBrandingDto {
 
   @ApiProperty({ type: Boolean, description: '登录页是否显示「加入企业」入口' })
   showJoinEntry!: boolean;
+
+  @ApiProperty({
+    type: String,
+    enum: [...TENANT_THEME_KEYS],
+    description: '主题色板标识',
+  })
+  themePalette!: string;
 }

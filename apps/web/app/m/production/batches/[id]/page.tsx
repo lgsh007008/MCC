@@ -122,7 +122,7 @@ export default function MobileProductionBatchDetailPage(): React.ReactElement {
                 href={`/m/production/issues/${issue.id}`}
                 className="flex items-center justify-between gap-2 text-mobile-label"
               >
-                <span className="text-primary">{issue.code}</span>
+                <span className="text-link">{issue.code}</span>
                 <span className="tabular-nums text-muted-foreground">
                   {formatQuantity(issue.tons)} 吨 · 待结转 {formatAmount(issue.pendingAmount)} 元
                 </span>
@@ -142,7 +142,7 @@ export default function MobileProductionBatchDetailPage(): React.ReactElement {
                 href={`/m/production/outputs/${output.id}`}
                 className="flex items-center justify-between gap-2 text-mobile-label"
               >
-                <span className="text-primary">{output.code}</span>
+                <span className="text-link">{output.code}</span>
                 <span className="tabular-nums text-muted-foreground">
                   {formatVolume(output.totalVolume)} m³ · 结转 {formatAmount(output.settledAmount)} 元
                 </span>

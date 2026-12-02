@@ -3,9 +3,8 @@
 @theme {
   --color-bg: var(--mcc-color-bg);
   --color-fg: var(--mcc-color-fg);
-  --color-primary: var(--mcc-color-primary);
-  /* 主按钮悬停：hover:bg-primary-hover */
-  --color-primary-hover: var(--mcc-color-primary-hover);
+  /* 品牌色改由 @theme inline 映射（见下方）：需要按租户作用域覆盖，
+     普通 @theme 会在 :root 计算后继承，作用域覆盖不生效。 */
   --color-border: var(--mcc-color-border);
   /* 落地页暖白表面：bg-landing-surface */
   --color-landing-surface: var(--mcc-color-landing-surface);
@@ -32,6 +31,11 @@
    [data-mode='mobile'] 对 --mcc-text-* 的覆盖不会生效；
    inline 让工具类直接带上 var()，在元素上按作用域取值。 */
 @theme inline {
+  /* 品牌色：主填充走 --primary，悬停与文本链接分别走独立令牌。
+     inline 让工具类直接带 var()，租户主题作用域才能生效。 */
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--mcc-color-primary-hover);
+  --color-link: var(--mcc-color-link);
   /* 字体：统一走 packages/tokens 的系统字体栈（技术方案 §7.1） */
   --font-sans: var(--mcc-font-sans);
   --font-mono: var(--mcc-font-mono);

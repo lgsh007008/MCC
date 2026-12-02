@@ -25,6 +25,7 @@ import type {
   LoginInput,
   RefreshInput,
   RegisterInput,
+  TenantThemeKey,
 } from '@mcc/shared';
 import { AuditAction, SkipAudit } from '../../common/decorators/audit-action.decorator.js';
 import { auditRequestMeta } from '../../common/audit.util.js';
@@ -67,6 +68,9 @@ import {
 import { InviteService } from './invite.service.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// 租户主题 Cookie（R-租户-006）：非敏感、host-only；后台 / 移动壳首屏据此注入主题，避免闪烁。
+const THEME_COOKIE_NAME = 'mcc_theme';
+const THEME_COOKIE_MAX_AGE_DAYS = 30;
 const readRefreshCookie = (req: Request): string | undefined =>
   (req.cookies as Record<string, string> | undefined)?.[AUTH_COOKIE_NAME];
 
@@ -132,6 +136,7 @@ export class AuthController {
         }),
       );
       this.setRefreshCookie(res, result.refreshToken, result.rememberMe);
+      this.setThemeCookie(res, result.themePalette);
       return {
         accessToken: result.accessToken,
         username: result.username,
@@ -142,6 +147,7 @@ export class AuthController {
         menuSettings: result.menuSettings,
         defaultModuleKey: result.defaultModuleKey,
         mustChangePassword: result.mustChangePassword,
+        themePalette: result.themePalette,
       };
     } catch (error) {
       const requestMeta = auditRequestMeta(req);
@@ -221,6 +227,7 @@ export class AuthController {
   ): Promise<LoginResponseDto> {
     const result = await this.authService.register(body);
     this.setRefreshCookie(res, result.refreshToken, result.rememberMe);
+    this.setThemeCookie(res, result.themePalette);
     const requestMeta = auditRequestMeta(req);
     void runWithTenant(result.tenantId, () =>
       this.audit.write({
@@ -253,6 +260,7 @@ export class AuthController {
       menuSettings: result.menuSettings,
       defaultModuleKey: result.defaultModuleKey,
       mustChangePassword: result.mustChangePassword,
+      themePalette: result.themePalette,
     };
   }
 
@@ -301,6 +309,7 @@ export class AuthController {
     try {
       const result = await this.invites.join(body);
       this.setRefreshCookie(res, result.refreshToken, result.rememberMe);
+      this.setThemeCookie(res, result.themePalette);
       const requestMeta = auditRequestMeta(req);
       void runWithTenant(result.tenantId, () =>
         this.audit.write({
@@ -333,6 +342,7 @@ export class AuthController {
         menuSettings: result.menuSettings,
         defaultModuleKey: result.defaultModuleKey,
         mustChangePassword: result.mustChangePassword,
+        themePalette: result.themePalette,
       };
     } catch (error) {
       // 失败能定位租户时写失败审计；不记录密码与令牌明文。
@@ -385,9 +395,12 @@ export class AuthController {
   async refresh(
     @Req() req: Request,
     @Body(new ZodValidationPipe(refreshSchema)) body: RefreshInput,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<RefreshResponseDto> {
     // web 走 Cookie；无 Cookie 端经请求体传递（design/账号与权限.md §4）
-    return this.authService.refresh(readRefreshCookie(req) ?? body.refreshToken);
+    const result = await this.authService.refresh(readRefreshCookie(req) ?? body.refreshToken);
+    this.setThemeCookie(res, result.themePalette);
+    return result;
   }
 
   @Public()
@@ -426,6 +439,7 @@ export class AuthController {
       );
     }
     res.clearCookie(AUTH_COOKIE_NAME, { path: AUTH_COOKIE_PATH });
+    res.clearCookie(THEME_COOKIE_NAME, { path: '/' });
   }
 
   @RateLimit(30, 60_000)
@@ -442,6 +456,7 @@ export class AuthController {
   ): Promise<void> {
     await this.authService.changePassword(user.userId, body);
     res.clearCookie(AUTH_COOKIE_NAME, { path: AUTH_COOKIE_PATH });
+    res.clearCookie(THEME_COOKIE_NAME, { path: '/' });
   }
 
   // 登录与注册共用刷新令牌 Cookie 口径（design/账号与权限.md §4）：
@@ -454,6 +469,17 @@ export class AuthController {
       secure: refreshCookieSecure(),
       path: AUTH_COOKIE_PATH,
       maxAge: rememberMe ? REFRESH_REMEMBER_TTL_DAYS * DAY_MS : undefined,
+    });
+  }
+
+  // 主题 Cookie 只存色板 key（非敏感）：host-only、Path=/，后台 / 移动壳布局首屏读取。
+  private setThemeCookie(res: Response, themePalette: TenantThemeKey): void {
+    res.cookie(THEME_COOKIE_NAME, themePalette, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: refreshCookieSecure(),
+      path: '/',
+      maxAge: THEME_COOKIE_MAX_AGE_DAYS * DAY_MS,
     });
   }
 }

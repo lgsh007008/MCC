@@ -420,7 +420,7 @@ export default function FinanceCashPage(): React.ReactElement {
                   <span
                     className={
                       account.active
-                        ? 'shrink-0 text-xs text-primary'
+                        ? 'shrink-0 text-xs text-link'
                         : 'shrink-0 text-xs text-muted-foreground'
                     }
                   >
@@ -598,7 +598,7 @@ export default function FinanceCashPage(): React.ReactElement {
                     <TableCell>
                       <button
                         type="button"
-                        className="text-primary hover:underline"
+                        className="text-link hover:underline"
                         onClick={() => setEntryDetail(entry)}
                       >
                         {entry.code}
@@ -622,7 +622,7 @@ export default function FinanceCashPage(): React.ReactElement {
                     <TableCell
                       className={
                         entry.direction === 'in'
-                          ? 'text-right tabular-nums text-primary'
+                          ? 'text-right tabular-nums text-link'
                           : entry.direction === 'out'
                             ? 'text-right tabular-nums text-destructive'
                             : 'text-right tabular-nums'

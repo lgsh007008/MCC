@@ -17,7 +17,7 @@ export function FinanceCashCard({ entry }: { entry: MobileCashEntry }): React.Re
         : entry.amount;
   const amountClass =
     entry.direction === 'in'
-      ? 'text-primary'
+      ? 'text-link'
       : entry.direction === 'out'
         ? 'text-destructive'
         : 'text-foreground';

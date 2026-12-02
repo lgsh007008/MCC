@@ -222,7 +222,7 @@ export default function PackagingDesignPage(): React.ReactElement {
                 aria-label="新建包装方案（列表末尾）"
                 className="group flex min-h-44 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-primary/30 bg-primary/[0.04] p-6 text-center transition-colors hover:border-primary/60 hover:bg-primary/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary transition-transform group-hover:scale-105">
+                <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-link transition-transform group-hover:scale-105">
                   <PlusIcon className="size-5" />
                 </span>
                 <span className="text-sm font-medium text-foreground">新建包装方案</span>
@@ -264,7 +264,7 @@ function EmptyProjects({ canManage }: { canManage: boolean }): React.ReactElemen
       <span
         className={
           canManage
-            ? 'flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary'
+            ? 'flex size-12 items-center justify-center rounded-full bg-primary/10 text-link'
             : 'flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground'
         }
       >
@@ -279,7 +279,7 @@ function EmptyProjects({ canManage }: { canManage: boolean }): React.ReactElemen
         </p>
       </div>
       {canManage ? (
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
+        <span className="inline-flex items-center gap-1 text-sm font-medium text-link">
           开始新建
           <ArrowRightIcon className="size-3.5" />
         </span>

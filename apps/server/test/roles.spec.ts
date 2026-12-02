@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { API_PREFIX } from '../src/common/api-prefix.js';
 import { PrismaService } from '../src/common/prisma.service.js';
 import { RedisService } from '../src/common/redis.service.js';
+import { TenantService } from '../src/modules/tenant/index.js';
 import { scopedClient, TEST_TENANT_ID, testRoleId } from './helpers.js';
 
 // 租户自定义角色（product/账号与权限.md R-账号与权限-006 / ADR-016）：
@@ -19,6 +20,7 @@ describe('租户自定义角色（契约/集成）', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let db: PrismaService['client'];
+  let tenantService: TenantService;
   let adminToken: string;
   let workerToken: string;
   let adminId: string;
@@ -50,6 +52,7 @@ describe('租户自定义角色（契约/集成）', () => {
     await app.init();
     prisma = app.get(PrismaService);
     db = scopedClient(prisma.client);
+    tenantService = app.get(TenantService);
     const redis = app.get(RedisService);
     const rateKeys = await redis.keys('rate:*');
     if (rateKeys.length > 0) {
@@ -126,6 +129,47 @@ describe('租户自定义角色（契约/集成）', () => {
     expect(clone.body.isMigration).toBe(false);
     // 复制 ADMIN 保留全部权限，但 account:manage 只归系统角色
     expect(clone.body.scopes).toEqual(SCOPES.filter((scope) => scope !== 'account:manage'));
+  });
+
+  it('权限目录按租户启用扩展标记可用性；停用模块不阻止保存存量权限', async () => {
+    const initial = await auth(http().get(`/${API_PREFIX}/permissions`), adminToken);
+    expect(initial.status).toBe(200);
+    const initialGroups = initial.body.groups as Array<{ domain: string; available: boolean }>;
+    expect(initialGroups.find((group) => group.domain === 'finance')?.available).toBe(true);
+    expect(initialGroups.find((group) => group.domain === 'account')?.available).toBe(true);
+    expect(initialGroups.find((group) => group.domain === 'audit')?.available).toBe(true);
+
+    const extensions = await tenantService.listExtensions(TEST_TENANT_ID);
+    const finance = extensions.find((item) => item.moduleKey === 'finance');
+    expect(finance).toBeDefined();
+    await tenantService.setExtensionStatus(TEST_TENANT_ID, finance!.id, { status: 'disabled' });
+    try {
+      const res = await auth(http().get(`/${API_PREFIX}/permissions`), adminToken);
+      expect(res.status).toBe(200);
+      const groups = res.body.groups as Array<{ domain: string; available: boolean }>;
+      expect(groups.find((group) => group.domain === 'finance')?.available).toBe(false);
+      expect(groups.find((group) => group.domain === 'order')?.available).toBe(true);
+      expect(groups.find((group) => group.domain === 'account')?.available).toBe(true);
+      expect(groups.find((group) => group.domain === 'audit')?.available).toBe(true);
+
+      // 服务端仍只校验 scope 合法性，不因模块停用拒绝保存
+      const created = await auth(http().post(`/${API_PREFIX}/roles`), adminToken).send({
+        name: `IT 财务角色 ${stamp}`,
+        code: `IT_FINANCE_${stamp}`,
+        description: '',
+        scopes: ['finance:view'],
+        isActive: true,
+      });
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      expect(created.body.scopes).toEqual(['finance:view']);
+      const removed = await auth(
+        http().delete(`/${API_PREFIX}/roles/${created.body.id}`),
+        adminToken,
+      );
+      expect(removed.status).toBe(204);
+    } finally {
+      await tenantService.setExtensionStatus(TEST_TENANT_ID, finance!.id, { status: 'active' });
+    }
   });
 
   it('新建自定义角色：code / 名称租户内唯一，禁止 account:manage 与保留 code', async () => {

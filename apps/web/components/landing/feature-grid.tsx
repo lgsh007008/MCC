@@ -41,7 +41,7 @@ export function FeatureGrid(): React.ReactElement {
       <div className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8 md:py-24">
         <Reveal>
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-[0.18em] text-primary uppercase">
+            <p className="text-xs font-medium tracking-[0.18em] text-link uppercase">
               Capabilities
             </p>
             <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground md:text-4xl">
@@ -60,7 +60,7 @@ export function FeatureGrid(): React.ReactElement {
               <Reveal key={item.no} delay={index * 70}>
                 <div className={`${landingCardInteractive} h-full p-5`}>
                   <div className="flex items-center justify-between">
-                    <span className="grid size-9 place-items-center rounded-md bg-primary/10 text-primary">
+                    <span className="grid size-9 place-items-center rounded-md bg-primary/10 text-link">
                       <Icon className="size-4" aria-hidden="true" />
                     </span>
                     <span className="font-mono text-landing-meta tabular-nums text-muted-foreground">

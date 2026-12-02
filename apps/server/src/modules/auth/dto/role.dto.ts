@@ -81,6 +81,11 @@ export class PermissionScopeDto {
 export class PermissionDomainDto {
   @ApiProperty({ type: String, description: '领域标识' }) domain!: string;
   @ApiProperty({ type: String, description: '领域名称' }) label!: string;
+  @ApiProperty({
+    type: Boolean,
+    description: '当前租户是否可用（内核域始终可用；业务域需已开通对应模块）',
+  })
+  available!: boolean;
   @ApiProperty({ type: () => [PermissionScopeDto] }) scopes!: PermissionScopeDto[];
 }
 

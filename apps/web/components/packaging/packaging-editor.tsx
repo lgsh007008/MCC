@@ -1136,7 +1136,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
             size="sm"
             onClick={requestSave}
             disabled={!editable || !started || saving || blocked}
-            className={cn('text-wb-body', dirty && editable ? 'ring-2 ring-primary/20' : undefined)}
+            className={cn('text-wb-body', dirty && editable ? 'ring-2 ring-ring/20' : undefined)}
           >
             <SaveIcon />
             {saving ? '保存中…' : '保存'}

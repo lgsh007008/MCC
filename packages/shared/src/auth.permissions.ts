@@ -38,6 +38,31 @@ export interface ScopeDomain {
   scopes: ScopeCatalogItem[];
 }
 
+/** 权限域 + 当前租户是否可用（服务端权限目录下发，供角色编辑器分区） */
+export interface ScopeDomainAvailability extends ScopeDomain {
+  available: boolean;
+}
+
+/** 统计角色上当前不可用的权限数量（角色列表提示） */
+export function countUnavailableScopes(
+  scopes: readonly Scope[],
+  domains: readonly ScopeDomainAvailability[],
+): number {
+  const granted = new Set(scopes);
+  let count = 0;
+  for (const domain of domains) {
+    if (domain.available) {
+      continue;
+    }
+    for (const item of domain.scopes) {
+      if (granted.has(item.scope)) {
+        count += 1;
+      }
+    }
+  }
+  return count;
+}
+
 // 权限目录（按领域分组，供角色编辑器与权限说明弹窗使用）
 export const SCOPE_DOMAINS: readonly ScopeDomain[] = [
   {

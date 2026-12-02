@@ -39,3 +39,12 @@ export const KERNEL_DOMAIN_LABELS: Record<string, string> = {
   tenant: '租户',
   audit: '审计',
 };
+
+/** 权限域在当前租户是否可用：内核域始终可用，业务域需对应模块处于启用扩展中。 */
+export function isScopeDomainAvailable(
+  domain: string,
+  activeModuleKeys: readonly string[],
+): boolean {
+  const moduleKey = SCOPE_DOMAIN_MODULE[domain];
+  return !moduleKey || activeModuleKeys.includes(moduleKey);
+}

@@ -70,7 +70,7 @@ function statusClass(status: RowStatus): string {
   return status === '已完成'
     ? 'bg-muted text-muted-foreground'
     : status === '进行中'
-      ? 'bg-primary/10 text-primary'
+      ? 'bg-primary/10 text-link'
       : 'bg-landing-canvas text-muted-foreground';
 }
 

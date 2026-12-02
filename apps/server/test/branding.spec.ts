@@ -109,6 +109,7 @@ describe('租户子域与品牌（契约/集成）', () => {
       supportEmail: '',
       browserTitle: tenantName,
       showJoinEntry: false,
+      themePalette: 'forest',
     });
   });
 
@@ -152,6 +153,7 @@ describe('租户子域与品牌（契约/集成）', () => {
       supportEmail: 'support@example.com',
       browserTitle: '品牌浏览器标题',
       showJoinEntry: true,
+      themePalette: 'ocean',
     });
     expect(saved.status).toBe(200);
     expect(saved.body).toMatchObject({
@@ -168,6 +170,7 @@ describe('租户子域与品牌（契约/集成）', () => {
       supportEmail: 'support@example.com',
       browserTitle: '品牌浏览器标题',
       showJoinEntry: true,
+      themePalette: 'ocean',
     });
 
     const reread = await ops(http().get(`/${API_PREFIX}/ops/tenants/${tenantId}/branding`));
@@ -224,6 +227,7 @@ describe('租户子域与品牌（契约/集成）', () => {
       featureBullets: ['说明一', '说明二', '说明三'],
       browserTitle: '品牌浏览器标题',
       showJoinEntry: true,
+      themePalette: 'ocean',
     });
     // 只含公开展示字段
     expect(Object.keys(res.body).sort()).toEqual(
@@ -241,6 +245,7 @@ describe('租户子域与品牌（契约/集成）', () => {
         'supportEmail',
         'browserTitle',
         'showJoinEntry',
+        'themePalette',
       ].sort(),
     );
     expect(JSON.stringify(res.body)).not.toContain(tenantCode);
@@ -391,5 +396,32 @@ describe('租户子域与品牌（契约/集成）', () => {
       .get(`/${API_PREFIX}/public/tenant-host`)
       .set('Host', `nope.${BASE_DOMAIN}`);
     expect(unknown.body).toEqual({ isTenantHost: true, tenantActive: false, mainSiteUrl });
+  });
+
+  it('主题色：非法 key 被拒，保存后公开接口即时生效（缓存失效）', async () => {
+    const invalid = await ops(http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/branding`)).send({
+      subdomain,
+      themePalette: 'neon',
+    });
+    expect(invalid.status).toBe(400);
+
+    const saved = await ops(http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/branding`)).send({
+      subdomain,
+      themePalette: 'orange',
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.themePalette).toBe('orange');
+
+    const published = await http()
+      .get(`/${API_PREFIX}/public/tenant-branding`)
+      .set('Host', `${subdomain}.${BASE_DOMAIN}`);
+    expect(published.status).toBe(200);
+    expect(published.body.themePalette).toBe('orange');
+
+    const reset = await ops(http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/branding`)).send({
+      subdomain,
+      themePalette: 'forest',
+    });
+    expect(reset.body.themePalette).toBe('forest');
   });
 });

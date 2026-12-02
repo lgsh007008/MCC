@@ -11,11 +11,18 @@ interface MenuNodeSetting {
   sort: number;
 }
 
+interface MenuItemView extends MenuNodeSetting {
+  moduleKey: string;
+  moduleActive: boolean;
+  defaultSort: number;
+  visible: boolean;
+}
+
 interface MenuGroupView extends MenuNodeSetting {
   label: string;
   defaultSort: number;
   visible: boolean;
-  items: Array<MenuNodeSetting & { defaultSort: number; visible: boolean }>;
+  items: MenuItemView[];
 }
 
 interface MenuSettingsView {
@@ -75,16 +82,39 @@ async function putMenuSettings(
   expect(res.ok()).toBeTruthy();
 }
 
+async function getAvailableModules(
+  request: APIRequestContext,
+  opsToken: string,
+  tenantId: string,
+): Promise<Set<string>> {
+  const res = await request.get(`/api/v1/ops/tenants/${tenantId}/extension-modules`, {
+    headers: { Authorization: `Bearer ${opsToken}` },
+  });
+  expect(res.ok()).toBeTruthy();
+  const items = ((await res.json()) as { items: Array<{ moduleKey: string }> }).items;
+  return new Set(items.map((item) => item.moduleKey));
+}
+
 const effectiveOrder = (groups: MenuGroupView[]): MenuGroupView[] =>
   [...groups].sort(
     (left, right) => left.sort - right.sort || left.defaultSort - right.defaultSort,
   );
 
-test('菜单设置：键盘下移分组并按 10/20/30 归一化保存', async ({ page, request }) => {
+// 页面展示范围：模块对租户可用，或模块当前已启用（已启用始终展示）。
+const shownGroups = (
+  groups: MenuGroupView[],
+  available: ReadonlySet<string>,
+): MenuGroupView[] =>
+  effectiveOrder(groups).filter((group) =>
+    group.items.some((item) => item.moduleActive || available.has(item.moduleKey)),
+  );
+
+test('菜单设置：只展示租户可用模块，键盘下移分组并归一化保存', async ({ page, request }) => {
   const opsToken = await loginOps(request);
   const tenantId = await findTenantId(request, opsToken, 'TN-00001');
   const original = await getMenuSettings(request, opsToken, tenantId);
-  const before = effectiveOrder(original.groups);
+  const available = await getAvailableModules(request, opsToken, tenantId);
+  const before = shownGroups(original.groups, available);
   expect(before.length).toBeGreaterThan(1);
   const first = before[0]!;
   const second = before[1]!;
@@ -102,6 +132,10 @@ test('菜单设置：键盘下移分组并按 10/20/30 归一化保存', async (
     const groupSection = page
       .locator('section')
       .filter({ has: page.getByRole('heading', { name: '分组排序' }) });
+    // 不可用模块（TN-00001 的包装设计）不出现在页面
+    await expect(groupSection.getByRole('button', { name: /^拖动排序：/ })).toHaveCount(
+      before.length,
+    );
     const handle = groupSection.getByRole('button', {
       name: `拖动排序：${first.label}`,
     });
@@ -132,6 +166,8 @@ test('菜单设置：键盘下移分组并按 10/20/30 归一化保存', async (
     expect(saved[1]!.key).toBe(first.key);
     expect(saved[0]!.sort).toBe(10);
     expect(saved[1]!.sort).toBe(20);
+    // 未展示的分组也被提交（排在已展示分组之后），不会丢配置
+    expect(saved).toHaveLength(original.groups.length);
     for (const group of saved) {
       const items = [...group.items].sort(
         (left, right) => left.sort - right.sort || left.defaultSort - right.defaultSort,
@@ -141,4 +177,33 @@ test('菜单设置：键盘下移分组并按 10/20/30 归一化保存', async (
   } finally {
     await putMenuSettings(request, opsToken, tenantId, original);
   }
+});
+
+test('菜单设置：不同租户展示各自的可用模块（TN-00002 仅设计分组）', async ({
+  page,
+  request,
+}) => {
+  const opsToken = await loginOps(request);
+  const tenantId = await findTenantId(request, opsToken, 'TN-00002');
+  const original = await getMenuSettings(request, opsToken, tenantId);
+  const available = await getAvailableModules(request, opsToken, tenantId);
+  const before = shownGroups(original.groups, available);
+  expect(before.map((group) => group.key)).toEqual(['design']);
+
+  await page.goto('/ops/login');
+  await page.getByPlaceholder('请输入平台账号').fill(OPS_USERNAME);
+  await page.getByPlaceholder('请输入密码').fill(OPS_PASSWORD);
+  await page.getByRole('button', { name: '登录' }).click();
+  await expect(page).toHaveURL(/\/ops\/tenants$/);
+
+  await page.goto(`/ops/tenants/${tenantId}/menu-settings`);
+  await expect(page.getByRole('heading', { name: '菜单设置' })).toBeVisible();
+  const groupSection = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: '分组排序' }) });
+  await expect(groupSection.getByRole('button', { name: '拖动排序：设计' })).toBeVisible();
+  await expect(groupSection.getByRole('button', { name: /^拖动排序：/ })).toHaveCount(
+    before.length,
+  );
+  await expect(groupSection.getByRole('button', { name: '拖动排序：销售' })).toHaveCount(0);
 });

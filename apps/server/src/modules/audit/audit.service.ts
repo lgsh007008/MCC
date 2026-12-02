@@ -1,10 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@mcc/db';
-import { mergeAuditDomains, type AuditLogQuery } from '@mcc/shared';
+import { buildAuditActionCatalog, parseAuditActionKey, type AuditLogQuery } from '@mcc/shared';
 import { PrismaService } from '../../common/prisma.service.js';
 import { currentTenantId } from '../../common/prisma-tenant.extension.js';
 import { TenantService } from '../tenant/index.js';
-import type { AuditDomainListDto, AuditLogItemDto, AuditLogListDto } from './dto/audit.dto.js';
+import type { AuditActionCatalogDto, AuditLogItemDto, AuditLogListDto } from './dto/audit.dto.js';
 
 export interface AuditWriteInput {
   actorId?: string | null;
@@ -83,11 +83,15 @@ export class AuditService {
     if (query.actor) {
       where.actorUsername = { contains: query.actor, mode: 'insensitive' };
     }
-    if (query.domain) {
-      where.domain = query.domain;
-    }
-    if (query.action) {
-      where.action = query.action;
+    if (query.actionKey) {
+      const parsed = parseAuditActionKey(query.actionKey);
+      if (!parsed) {
+        throw new BadRequestException('操作格式不正确');
+      }
+      where.domain = parsed.domain;
+      where.action = parsed.action;
+    } else if (query.featureKey) {
+      where.domain = query.featureKey;
     }
     if (query.result) {
       where.result = query.result;
@@ -106,7 +110,6 @@ export class AuditService {
           actorId: true,
           actorUsername: true,
           actorRole: true,
-          domain: true,
           action: true,
           actionLabel: true,
           objectType: true,
@@ -130,24 +133,23 @@ export class AuditService {
   }
 
   /**
-   * 领域筛选选项（design/审计日志.md §6）：扩展记录（含停用）∪ 审计记录中出现过的领域；
-   * 标签优先取模块名称，其次内核领域名，缺失时用原始标识；不维护固定领域清单。
+   * 功能与操作选项（design/审计日志.md §6）：只取本租户审计记录中实际出现过的
+   * 「领域 + 动作」组合，按功能分组；扩展记录（含停用 / 归档）只用于取功能显示名。
    */
-  async listDomains(): Promise<AuditDomainListDto> {
+  async listActionOptions(): Promise<AuditActionCatalogDto> {
     const tenantId = currentTenantId();
     const [extensions, rows] = await Promise.all([
       this.tenant.listExtensions(tenantId),
       this.prisma.client.eventLog.findMany({
         where: { deletedAt: null },
-        distinct: ['domain'],
-        select: { domain: true },
+        distinct: ['domain', 'action'],
+        select: { domain: true, action: true, actionLabel: true },
+        orderBy: [{ domain: 'asc' }, { action: 'asc' }, { createdAt: 'desc' }],
       }),
     ]);
-    return {
-      items: mergeAuditDomains(
-        extensions.map((item) => ({ moduleKey: item.moduleKey, name: item.name })),
-        rows.map((row) => row.domain),
-      ),
-    };
+    return buildAuditActionCatalog(
+      rows,
+      extensions.map((item) => ({ moduleKey: item.moduleKey, name: item.name })),
+    );
   }
 }

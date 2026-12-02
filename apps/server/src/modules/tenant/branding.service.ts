@@ -7,12 +7,14 @@ import { Prisma } from '@mcc/db';
 import {
   extractTenantSubdomain,
   normalizeBaseDomain,
+  normalizeTenantThemeKey,
   tenantBrandingUpdateSchema,
   tenantSubdomainSchema,
   type BrandingRightPanelModeValue,
   type PublicTenantBranding,
   type TenantBrandingUpdateInput,
   type TenantBrandingView,
+  type TenantThemeKey,
 } from '@mcc/shared';
 import { problem } from '../../common/http-problem.js';
 import { PrismaService } from '../../common/prisma.service.js';
@@ -24,8 +26,9 @@ import { RedisService } from '../../common/redis.service.js';
 // - 公开接口只返回展示字段，不泄露租户编号、套餐、扩展等内部信息。
 
 const BRANDING_CACHE_TTL_SECONDS = 60;
+// v2：payload 增加 themePalette，升级前缀避免与旧结构缓存混用。
 const brandingCacheKey = (subdomain: string): string =>
-  `tenant:branding:${subdomain.toLowerCase()}`;
+  `tenant:branding:v2:${subdomain.toLowerCase()}`;
 
 type BrandingRow = {
   displayName: string;
@@ -40,6 +43,7 @@ type BrandingRow = {
   supportEmail: string;
   browserTitle: string;
   showJoinEntry: boolean;
+  themePalette: string;
 };
 
 export interface ResolvedTenantHost {
@@ -143,6 +147,7 @@ export class TenantBrandingService implements OnModuleInit {
       supportEmail: parsed.supportEmail,
       browserTitle: parsed.browserTitle,
       showJoinEntry: parsed.showJoinEntry,
+      themePalette: parsed.themePalette,
     };
 
     try {
@@ -478,6 +483,7 @@ export class TenantBrandingService implements OnModuleInit {
       supportEmail: branding?.supportEmail ?? '',
       browserTitle: branding?.browserTitle.trim() || displayName,
       showJoinEntry: branding?.showJoinEntry ?? false,
+      themePalette: normalizeTenantThemeKey(branding?.themePalette),
     };
   }
 
@@ -502,7 +508,17 @@ export class TenantBrandingService implements OnModuleInit {
       supportEmail: view.supportEmail,
       browserTitle: view.browserTitle,
       showJoinEntry: view.showJoinEntry,
+      themePalette: view.themePalette,
     };
+  }
+
+  /** 登录 / 刷新签发时取当前租户主题，供 mcc_theme Cookie 与响应字段使用。 */
+  async getThemePalette(tenantId: string): Promise<TenantThemeKey> {
+    const row = await this.prisma.client.tenantBranding.findUnique({
+      where: { tenantId },
+      select: { themePalette: true },
+    });
+    return normalizeTenantThemeKey(row?.themePalette);
   }
 
   private async invalidateBrandingCache(subdomain: string | null): Promise<void> {
@@ -526,4 +542,5 @@ const isPublicBranding = (value: unknown): value is PublicTenantBranding =>
   typeof value === 'object' &&
   value !== null &&
   typeof (value as { displayName?: unknown }).displayName === 'string' &&
-  typeof (value as { subdomain?: unknown }).subdomain === 'string';
+  typeof (value as { subdomain?: unknown }).subdomain === 'string' &&
+  typeof (value as { themePalette?: unknown }).themePalette === 'string';

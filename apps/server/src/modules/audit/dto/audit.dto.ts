@@ -18,9 +18,6 @@ export class AuditLogItemDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   actorRole?: string | null;
 
-  @ApiProperty({ type: String, description: '领域' })
-  domain!: string;
-
   @ApiProperty({ type: String, description: '动作标识' })
   action!: string;
 
@@ -63,16 +60,27 @@ export class AuditLogListDto {
   items!: AuditLogItemDto[];
 }
 
-// 领域筛选选项（design/审计日志.md §6）：动态生成，不维护固定领域清单。
-export class AuditDomainOptionDto {
-  @ApiProperty({ type: String, description: '领域标识' })
+// 功能与操作筛选选项（design/审计日志.md §6）：按功能分组，只来自真实审计记录。
+export class AuditActionItemDto {
+  @ApiProperty({ type: String, description: '操作组合键（领域:动作）' })
   value!: string;
 
-  @ApiProperty({ type: String, description: '领域显示名（模块名称 / 内核领域名 / 原始标识）' })
+  @ApiProperty({ type: String, description: '纯中文动作名' })
   label!: string;
 }
 
-export class AuditDomainListDto {
-  @ApiProperty({ type: () => [AuditDomainOptionDto] })
-  items!: AuditDomainOptionDto[];
+export class AuditFeatureOptionDto {
+  @ApiProperty({ type: String, description: '功能键（内部领域标识，仅用于筛选）' })
+  key!: string;
+
+  @ApiProperty({ type: String, description: '功能中文名' })
+  label!: string;
+
+  @ApiProperty({ type: () => [AuditActionItemDto] })
+  actions!: AuditActionItemDto[];
+}
+
+export class AuditActionCatalogDto {
+  @ApiProperty({ type: () => [AuditFeatureOptionDto] })
+  features!: AuditFeatureOptionDto[];
 }

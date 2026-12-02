@@ -1056,7 +1056,7 @@ export function UnitParams({
         <button
           type="button"
           onClick={onOpenParts}
-          className="justify-self-start text-wb-meta font-medium text-primary hover:underline"
+          className="justify-self-start text-wb-meta font-medium text-link hover:underline"
         >
           在「构件」中编辑 →
         </button>

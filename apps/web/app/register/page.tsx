@@ -121,7 +121,7 @@ export default function RegisterPage(): React.ReactElement {
       footer={
         <p>
           已有账号？{' '}
-          <Link href="/login" className="font-medium text-primary underline-offset-4 hover:underline">
+          <Link href="/login" className="font-medium text-link underline-offset-4 hover:underline">
             返回登录
           </Link>
         </p>

@@ -126,6 +126,8 @@ model TenantBranding {
   supportEmail        String                 @default("") @map("support_email")
   browserTitle        String                 @default("") @map("browser_title")
   showJoinEntry       Boolean                @default(false) @map("show_join_entry")
+  // 主题色板标识（R-租户-006）：只存 key，取值在 packages/tokens；未知值读取时回退 forest
+  themePalette        String                 @default("forest") @map("theme_palette") @db.VarChar(32)
 
   @@map("tenant_branding")
 }

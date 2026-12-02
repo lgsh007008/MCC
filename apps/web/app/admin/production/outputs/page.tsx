@@ -287,14 +287,14 @@ export default function ProductionOutputsPage(): React.ReactElement {
                     </TableCell>
                   ) : null}
                   <TableCell>
-                    <Link href={`/admin/production/outputs/${row.id}`} className="text-primary hover:underline">
+                    <Link href={`/admin/production/outputs/${row.id}`} className="text-link hover:underline">
                       {row.code}
                     </Link>
                   </TableCell>
                   <TableCell>
                     <Link
                       href={`/admin/production/batches/${row.batchId}`}
-                      className="text-primary hover:underline"
+                      className="text-link hover:underline"
                     >
                       {row.batchCode}
                     </Link>

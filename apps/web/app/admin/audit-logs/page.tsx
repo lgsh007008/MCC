@@ -14,24 +14,24 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { LEGACY_ROLE_LABELS } from '@mcc/shared';
+import { LEGACY_ROLE_LABELS, flattenAuditActions } from '@mcc/shared';
 import type { ApiSchemas } from '@mcc/shared';
 import { api } from '@/lib/api';
 
 // 审计日志列表页（product/审计日志.md R-审计-001；页面模式见 product/平台布局.md）：
-// 只读查询：时间范围 / 操作人 / 领域 / 动作 / 结果 + 分页；无多选、无批量、无删除。
+// 只读查询：时间范围 / 操作人 / 功能 / 操作 / 结果 + 分页；无多选、无批量、无删除。
 
 // 表格行 = 契约审计日志，非手写 DTO
 type AuditRow = ApiSchemas['AuditLogItemDto'];
 type AuditLogList = ApiSchemas['AuditLogListDto'];
-type AuditDomainList = ApiSchemas['AuditDomainListDto'];
+type AuditActionCatalog = ApiSchemas['AuditActionCatalogDto'];
 
 interface Filters {
   dateFrom: string;
   dateTo: string;
   actor: string;
-  domain: string;
-  action: string;
+  featureKey: string;
+  actionKey: string;
   result: '' | 'ok' | 'failed';
 }
 
@@ -51,8 +51,8 @@ const defaultFilters = (): Filters => {
     dateFrom: dateInput(from),
     dateTo: dateInput(to),
     actor: '',
-    domain: '',
-    action: '',
+    featureKey: '',
+    actionKey: '',
     result: '',
   };
 };
@@ -84,8 +84,8 @@ export default function AuditLogsPage(): React.ReactElement {
             dateFrom: applied.dateFrom || undefined,
             dateTo: applied.dateTo || undefined,
             actor: applied.actor || undefined,
-            domain: applied.domain || undefined,
-            action: applied.action || undefined,
+            featureKey: applied.actionKey ? undefined : applied.featureKey || undefined,
+            actionKey: applied.actionKey || undefined,
             result: applied.result || undefined,
           },
         },
@@ -97,23 +97,27 @@ export default function AuditLogsPage(): React.ReactElement {
     },
   });
 
-  // 领域筛选选项来自服务端聚合（租户扩展记录 ∪ 审计记录中出现过的领域），不维护固定清单
-  const domainsQuery = useQuery({
-    queryKey: ['audit-domains'],
-    queryFn: async (): Promise<AuditDomainList> => {
-      const { data, response } = await api.GET('/api/v1/audit-logs/domains');
+  // 功能与操作选项来自服务端聚合（本租户真实审计记录中出现过的功能与动作），不维护固定清单
+  const actionOptionsQuery = useQuery({
+    queryKey: ['audit-action-options'],
+    queryFn: async (): Promise<AuditActionCatalog> => {
+      const { data, response } = await api.GET('/api/v1/audit-logs/action-options');
       if (!response.ok || !data) {
-        throw new Error('领域选项加载失败');
+        throw new Error('功能与操作选项加载失败');
       }
       return data;
     },
   });
-  const domainOptions = [
-    { value: '', label: '全部' },
-    ...(domainsQuery.data?.items ?? []),
+  const features = actionOptionsQuery.data?.features ?? [];
+  const selectedFeature = features.find((feature) => feature.key === filters.featureKey);
+  const featureOptions = [
+    { value: '', label: '全部功能' },
+    ...features.map((feature) => ({ value: feature.key, label: feature.label })),
   ];
-  const domainLabel = (value: string): string =>
-    domainsQuery.data?.items.find((item) => item.value === value)?.label ?? value;
+  const actionOptions = [
+    { value: '', label: '全部操作' },
+    ...(selectedFeature ? selectedFeature.actions : flattenAuditActions(features)),
+  ];
 
   const data = logsQuery.data ?? EMPTY_LIST;
   const rows: AuditRow[] = data.items;
@@ -163,21 +167,25 @@ export default function AuditLogsPage(): React.ReactElement {
           />
         </div>
         <div className="flex items-center gap-2">
-          <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">领域</span>
+          <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">功能</span>
           <Select
-            value={filters.domain}
-            onChange={(value) => setFilters({ ...filters, domain: value })}
-            options={domainOptions}
+            value={filters.featureKey}
+            onChange={(value) =>
+              setFilters({ ...filters, featureKey: value, actionKey: '' })
+            }
+            options={featureOptions}
+            ariaLabel="功能"
             className="w-32"
           />
         </div>
         <div className="flex items-center gap-2">
-          <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">动作</span>
-          <Input
-            value={filters.action}
-            onChange={(event) => setFilters({ ...filters, action: event.target.value })}
-            placeholder="动作标识"
-            className="h-8 w-32"
+          <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">操作</span>
+          <Select
+            value={filters.actionKey}
+            onChange={(value) => setFilters({ ...filters, actionKey: value })}
+            options={actionOptions}
+            ariaLabel="操作"
+            className="w-44"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -240,7 +248,7 @@ export default function AuditLogsPage(): React.ReactElement {
                   <TableCell>{row.actorUsername || '—'}</TableCell>
                   <TableCell>{roleLabel(row.actorRole)}</TableCell>
                   <TableCell>
-                    {row.actionLabel ?? `${domainLabel(row.domain)} / ${row.action}`}
+                    {row.actionLabel ?? row.action}
                   </TableCell>
                   <TableCell>
                     {row.objectCode || row.objectType || '—'}

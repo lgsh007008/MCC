@@ -62,7 +62,7 @@ function StatusBadge({ live }: { live: boolean }): React.ReactElement {
     <span
       className={cn(
         'inline-flex items-center gap-1.5 text-landing-meta',
-        live ? 'text-primary' : 'text-muted-foreground',
+        live ? 'text-link' : 'text-muted-foreground',
       )}
     >
       <span
@@ -140,7 +140,7 @@ function StepPreview({
               <span
                 className={cn(
                   'inline-flex items-center gap-1.5',
-                  index === 0 ? 'text-primary' : 'text-muted-foreground',
+                  index === 0 ? 'text-link' : 'text-muted-foreground',
                 )}
               >
                 <span
@@ -183,13 +183,13 @@ function StepContent({
       )}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="font-mono text-xs tabular-nums text-primary">{step.no}</span>
+        <span className="font-mono text-xs tabular-nums text-link">{step.no}</span>
         <h3 className="text-xl font-semibold tracking-tight text-foreground md:text-2xl">
           {step.name}
         </h3>
         <StatusBadge live={live} />
         {step.core ? (
-          <span className="inline-flex items-center gap-1.5 text-landing-meta text-primary">
+          <span className="inline-flex items-center gap-1.5 text-landing-meta text-link">
             <span className="size-1 rounded-full bg-primary" aria-hidden="true" />
             核心环节
           </span>
@@ -260,7 +260,7 @@ export function ChainStory(): React.ReactElement {
       <div className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8 md:py-24">
         <Reveal>
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-[0.18em] text-primary uppercase">
+            <p className="text-xs font-medium tracking-[0.18em] text-link uppercase">
               From drawing to delivery
             </p>
             <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground md:text-4xl">
@@ -302,7 +302,7 @@ export function ChainStory(): React.ReactElement {
                         <span
                           className={cn(
                             'font-mono text-xs tabular-nums',
-                            current ? 'text-primary' : 'text-muted-foreground',
+                            current ? 'text-link' : 'text-muted-foreground',
                           )}
                         >
                           {step.no}
@@ -315,7 +315,7 @@ export function ChainStory(): React.ReactElement {
               </ol>
               <Link
                 href="#workbench"
-                className="mt-5 inline-flex items-center gap-1.5 pl-4 text-sm font-medium text-primary transition-colors hover:text-primary-hover"
+                className="mt-5 inline-flex items-center gap-1.5 pl-4 text-sm font-medium text-link hover:underline"
               >
                 先看已经能用的第一步：出方案
                 <ArrowRight className="size-4" aria-hidden="true" />

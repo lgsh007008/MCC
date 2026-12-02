@@ -226,7 +226,7 @@ export function TabBar(): React.ReactElement {
             className={cn(
               'group flex h-8 max-w-55 shrink-0 items-center rounded-md pl-2.5 pr-1 text-sm transition-colors',
               active
-                ? 'bg-muted font-medium text-foreground'
+                ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
                 : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
             )}
           >
@@ -247,7 +247,9 @@ export function TabBar(): React.ReactElement {
                 title={`关闭 ${tab.title}`}
                 className={cn(
                   'ml-0.5 flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground/70 transition-colors hover:bg-foreground/10 hover:text-foreground',
-                  active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+                  active
+                    ? 'text-sidebar-accent-foreground/70 opacity-100'
+                    : 'opacity-0 group-hover:opacity-100',
                 )}
                 onClick={() => close(tab.path)}
               >

@@ -18,9 +18,9 @@
         ]
       }
     },
-    "/api/v1/audit-logs/domains": {
+    "/api/v1/audit-logs/action-options": {
       "get": {
-        "operationId": "AuditController_domains",
+        "operationId": "AuditController_actionOptions",
         "parameters": [],
         "responses": {
           "200": {
@@ -28,13 +28,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuditDomainListDto"
+                  "$ref": "#/components/schemas/AuditActionCatalogDto"
                 }
               }
             }
           }
         },
-        "summary": "审计领域筛选选项：租户扩展记录与审计记录中出现过的领域（动态，不维护固定清单）",
+        "summary": "功能与操作选项：按功能分组，只含当前租户真实审计记录中出现过的动作",
         "tags": [
           "audit-logs"
         ]
@@ -76,19 +76,19 @@
             }
           },
           {
-            "name": "action",
+            "name": "actionKey",
             "required": false,
             "in": "query",
-            "description": "动作标识",
+            "description": "操作组合键（领域:动作，精确到动作；优先于 featureKey）",
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "domain",
+            "name": "featureKey",
             "required": false,
             "in": "query",
-            "description": "领域",
+            "description": "功能键（按功能过滤该功能下全部动作）",
             "schema": {
               "type": "string"
             }
@@ -133,7 +133,7 @@
             }
           }
         },
-        "summary": "审计日志列表：时间范围、操作人、领域、动作、结果 + 分页",
+        "summary": "审计日志列表：时间范围、操作人、功能、操作、结果 + 分页",
         "tags": [
           "audit-logs"
         ]
@@ -2154,7 +2154,7 @@
             }
           }
         },
-        "summary": "权限目录（按领域分组）",
+        "summary": "权限目录（按领域分组，含可用标记）",
         "tags": [
           "permissions"
         ]
@@ -5760,16 +5760,16 @@
       }
     },
     "schemas": {
-      "AuditDomainOptionDto": {
+      "AuditActionItemDto": {
         "type": "object",
         "properties": {
           "value": {
             "type": "string",
-            "description": "领域标识"
+            "description": "操作组合键（领域:动作）"
           },
           "label": {
             "type": "string",
-            "description": "领域显示名（模块名称 / 内核领域名 / 原始标识）"
+            "description": "纯中文动作名"
           }
         },
         "required": [
@@ -5777,18 +5777,42 @@
           "label"
         ]
       },
-      "AuditDomainListDto": {
+      "AuditFeatureOptionDto": {
         "type": "object",
         "properties": {
-          "items": {
+          "key": {
+            "type": "string",
+            "description": "功能键（内部领域标识，仅用于筛选）"
+          },
+          "label": {
+            "type": "string",
+            "description": "功能中文名"
+          },
+          "actions": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AuditDomainOptionDto"
+              "$ref": "#/components/schemas/AuditActionItemDto"
             }
           }
         },
         "required": [
-          "items"
+          "key",
+          "label",
+          "actions"
+        ]
+      },
+      "AuditActionCatalogDto": {
+        "type": "object",
+        "properties": {
+          "features": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditFeatureOptionDto"
+            }
+          }
+        },
+        "required": [
+          "features"
         ]
       },
       "AuditLogItemDto": {
@@ -5812,10 +5836,6 @@
           "actorRole": {
             "type": "string",
             "nullable": true
-          },
-          "domain": {
-            "type": "string",
-            "description": "领域"
           },
           "action": {
             "type": "string",
@@ -5867,7 +5887,6 @@
         "required": [
           "id",
           "createdAt",
-          "domain",
           "action",
           "result"
         ]
@@ -6951,6 +6970,19 @@
           "showJoinEntry": {
             "type": "boolean",
             "description": "加入企业入口显隐（只控制登录页按钮）"
+          },
+          "themePalette": {
+            "type": "string",
+            "enum": [
+              "forest",
+              "teal",
+              "ocean",
+              "indigo",
+              "plum",
+              "slate",
+              "orange"
+            ],
+            "description": "主题色板标识（只存 key，取值见 packages/tokens）"
           }
         },
         "required": [
@@ -6966,7 +6998,8 @@
           "supportPhone",
           "supportEmail",
           "browserTitle",
-          "showJoinEntry"
+          "showJoinEntry",
+          "themePalette"
         ]
       },
       "TenantBrandingUpdateBodyDto": {
@@ -7034,6 +7067,19 @@
           "showJoinEntry": {
             "type": "boolean",
             "description": "加入企业入口显隐"
+          },
+          "themePalette": {
+            "type": "string",
+            "enum": [
+              "forest",
+              "teal",
+              "ocean",
+              "indigo",
+              "plum",
+              "slate",
+              "orange"
+            ],
+            "description": "主题色板标识"
           }
         }
       },
@@ -7143,6 +7189,19 @@
           "showJoinEntry": {
             "type": "boolean",
             "description": "登录页是否显示「加入企业」入口"
+          },
+          "themePalette": {
+            "type": "string",
+            "enum": [
+              "forest",
+              "teal",
+              "ocean",
+              "indigo",
+              "plum",
+              "slate",
+              "orange"
+            ],
+            "description": "主题色板标识"
           }
         },
         "required": [
@@ -7158,7 +7217,8 @@
           "supportPhone",
           "supportEmail",
           "browserTitle",
-          "showJoinEntry"
+          "showJoinEntry",
+          "themePalette"
         ]
       },
       "PublicTenantHostDto": {
@@ -7291,6 +7351,19 @@
           "mustChangePassword": {
             "type": "boolean",
             "description": "首次登录 / 重置密码后为 true，必须先改密"
+          },
+          "themePalette": {
+            "type": "string",
+            "enum": [
+              "forest",
+              "teal",
+              "ocean",
+              "indigo",
+              "plum",
+              "slate",
+              "orange"
+            ],
+            "description": "当前租户主题色板（R-租户-006）"
           }
         },
         "required": [
@@ -7302,7 +7375,8 @@
           "extensions",
           "menuSettings",
           "defaultModuleKey",
-          "mustChangePassword"
+          "mustChangePassword",
+          "themePalette"
         ]
       },
       "RegisterBodyDto": {
@@ -7441,6 +7515,19 @@
             "type": "boolean",
             "description": "登录页是否显示「加入企业」入口"
           },
+          "themePalette": {
+            "type": "string",
+            "enum": [
+              "forest",
+              "teal",
+              "ocean",
+              "indigo",
+              "plum",
+              "slate",
+              "orange"
+            ],
+            "description": "主题色板标识"
+          },
           "roleName": {
             "type": "string",
             "description": "绑定的角色名称（只读）"
@@ -7464,6 +7551,7 @@
           "supportEmail",
           "browserTitle",
           "showJoinEntry",
+          "themePalette",
           "roleName",
           "expiresAt"
         ]
@@ -7562,6 +7650,19 @@
           "mustChangePassword": {
             "type": "boolean",
             "description": "待改密标志：为 true 时前端进入强制改密"
+          },
+          "themePalette": {
+            "type": "string",
+            "enum": [
+              "forest",
+              "teal",
+              "ocean",
+              "indigo",
+              "plum",
+              "slate",
+              "orange"
+            ],
+            "description": "当前租户主题色板（R-租户-006）"
           }
         },
         "required": [
@@ -7572,7 +7673,8 @@
           "extensions",
           "menuSettings",
           "defaultModuleKey",
-          "mustChangePassword"
+          "mustChangePassword",
+          "themePalette"
         ]
       },
       "ChangePasswordBodyDto": {
@@ -8088,6 +8190,10 @@
             "type": "string",
             "description": "领域名称"
           },
+          "available": {
+            "type": "boolean",
+            "description": "当前租户是否可用（内核域始终可用；业务域需已开通对应模块）"
+          },
           "scopes": {
             "type": "array",
             "items": {
@@ -8098,6 +8204,7 @@
         "required": [
           "domain",
           "label",
+          "available",
           "scopes"
         ]
       },

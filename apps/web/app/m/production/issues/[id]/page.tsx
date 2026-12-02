@@ -96,7 +96,7 @@ export default function MobileMaterialIssueDetailPage(): React.ReactElement {
           <MobileInfoRow
             label="生产批次"
             value={
-              <Link href={`/m/production/batches/${issue.batchId}`} className="text-primary">
+              <Link href={`/m/production/batches/${issue.batchId}`} className="text-link">
                 {issue.batchCode}
               </Link>
             }

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { loginSchema, type ApiSchemas } from '@mcc/shared';
+import { loginSchema, normalizeTenantThemeKey, type ApiSchemas } from '@mcc/shared';
 import { Eye, EyeOff } from 'lucide-react';
 import { AuthShell, type AuthShellBrand } from '@/components/auth/auth-shell';
 import { Button } from '@/components/ui/button';
@@ -53,6 +53,11 @@ export default function LoginPage(): React.ReactElement {
         }
         if (response.ok && data) {
           setBranding(data);
+          // 主题兜底（R-租户-006）：服务端 layout 已注入时此处幂等；主站品牌接口 404 不会走到这里。
+          document.documentElement.setAttribute(
+            'data-tenant-theme',
+            normalizeTenantThemeKey(data.themePalette),
+          );
           // 子域品牌加载成功即确认当前是租户子域：取主站地址给「返回首页」使用。
           const host = await api.GET('/api/v1/public/tenant-host');
           if (!cancelled && host.response.ok && host.data?.mainSiteUrl) {
@@ -189,7 +194,7 @@ export default function LoginPage(): React.ReactElement {
             <p>
               <a
                 href={mainSiteUrl}
-                className="font-medium text-primary underline-offset-4 hover:underline"
+                className="font-medium text-link underline-offset-4 hover:underline"
               >
                 返回主站
               </a>
@@ -212,7 +217,7 @@ export default function LoginPage(): React.ReactElement {
         platformMode ? (
           <p>
             还没有企业账号？{' '}
-            <Link href="/register" className="font-medium text-primary underline-offset-4 hover:underline">
+            <Link href="/register" className="font-medium text-link underline-offset-4 hover:underline">
               注册企业
             </Link>
           </p>

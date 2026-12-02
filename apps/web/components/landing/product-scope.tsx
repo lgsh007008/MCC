@@ -42,7 +42,7 @@ export function ProductScope(): React.ReactElement {
       <div className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8 md:py-24">
         <Reveal>
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-[0.18em] text-primary uppercase">
+            <p className="text-xs font-medium tracking-[0.18em] text-link uppercase">
               Products
             </p>
             <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground md:text-4xl">
@@ -61,10 +61,10 @@ export function ProductScope(): React.ReactElement {
               <Reveal key={item.name} delay={index * 70}>
                 <div className={`${landingCardInteractive} h-full p-6`}>
                   <div className="flex items-center justify-between">
-                    <span className="grid size-10 place-items-center rounded-md bg-primary/10 text-primary">
+                    <span className="grid size-10 place-items-center rounded-md bg-primary/10 text-link">
                       <Icon className="size-5" aria-hidden="true" />
                     </span>
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-landing-sub text-primary">
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-landing-sub text-link">
                       {item.status}
                     </span>
                   </div>
@@ -88,7 +88,7 @@ export function WhyDesign(): React.ReactElement {
       <div className="mx-auto w-full max-w-6xl px-5 py-16 md:px-8 md:py-24">
         <Reveal>
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-[0.18em] text-primary uppercase">
+            <p className="text-xs font-medium tracking-[0.18em] text-link uppercase">
               Why design first
             </p>
             <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground md:text-4xl">
@@ -106,7 +106,7 @@ export function WhyDesign(): React.ReactElement {
             return (
               <Reveal key={item.title} delay={index * 70}>
                 <div className={`${landingCardInteractive} h-full p-5`}>
-                  <span className="grid size-9 place-items-center rounded-md bg-primary/10 text-primary">
+                  <span className="grid size-9 place-items-center rounded-md bg-primary/10 text-link">
                     <Icon className="size-4" aria-hidden="true" />
                   </span>
                   <h3 className="mt-4 text-base font-semibold text-foreground">{item.title}</h3>

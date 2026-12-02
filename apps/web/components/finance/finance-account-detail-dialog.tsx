@@ -59,7 +59,7 @@ export function FinanceAccountDetailDialog({
         <div className="grid grid-cols-2 gap-x-6 gap-y-3">
           <Row label="账户名称">{account.name}</Row>
           <Row label="状态">
-            <span className={account.active ? 'text-primary' : 'text-muted-foreground'}>
+            <span className={account.active ? 'text-link' : 'text-muted-foreground'}>
               {account.active ? '启用' : '停用'}
             </span>
           </Row>

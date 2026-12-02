@@ -4,10 +4,12 @@ import { use, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  TENANT_THEME_OPTIONS,
   tenantBrandingUpdateSchema,
   type ApiSchemas,
   type BrandingRightPanelModeValue,
 } from '@mcc/shared';
+import { cn } from '@/lib/utils';
 import { PageFrame } from '@/components/admin/page-frame';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,6 +21,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { opsApi } from '@/lib/ops/api';
 import { opsSession } from '@/lib/ops/session';
 import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
+import { toForm, type BrandingForm } from '@/lib/branding-form';
+import {
+  clearBrandingPreviewDraft,
+  saveBrandingPreviewDraft,
+} from '@/lib/branding-preview-draft';
 import { useTransientMessage } from '@/lib/use-transient-message';
 
 // 租户子域与品牌配置（product/租户.md R-租户-006 / design/租户.md §6.7）：
@@ -28,43 +35,11 @@ import { useTransientMessage } from '@/lib/use-transient-message';
 type TenantBranding = ApiSchemas['TenantBrandingDto'];
 type SubdomainCheck = ApiSchemas['TenantSubdomainCheckDto'];
 
-interface BrandingForm {
-  subdomain: string;
-  displayName: string;
-  logoPath: string;
-  loginTitle: string;
-  loginSubtitle: string;
-  rightPanelMode: BrandingRightPanelModeValue;
-  rightPanelImagePath: string;
-  featureBullets: string;
-  footerText: string;
-  supportPhone: string;
-  supportEmail: string;
-  browserTitle: string;
-  showJoinEntry: boolean;
-}
-
 const RIGHT_PANEL_OPTIONS = [
   { value: 'neutral', label: '中性品牌（logo + 企业名）' },
   { value: 'image', label: '自定义图片' },
   { value: 'hidden', label: '隐藏右栏' },
 ];
-
-const toForm = (data: TenantBranding): BrandingForm => ({
-  subdomain: data.subdomain ?? '',
-  displayName: data.displayName,
-  logoPath: data.logoPath ?? '',
-  loginTitle: data.loginTitle,
-  loginSubtitle: data.loginSubtitle,
-  rightPanelMode: data.rightPanelMode,
-  rightPanelImagePath: data.rightPanelImagePath ?? '',
-  featureBullets: data.featureBullets.join('\n'),
-  footerText: data.footerText,
-  supportPhone: data.supportPhone,
-  supportEmail: data.supportEmail,
-  browserTitle: data.browserTitle,
-  showJoinEntry: data.showJoinEntry,
-});
 
 const emptyToNull = (value: string): string | null => {
   const trimmed = value.trim();
@@ -194,6 +169,7 @@ export default function OpsTenantBrandingPage({
       supportEmail: form.supportEmail,
       browserTitle: form.browserTitle,
       showJoinEntry: form.showJoinEntry,
+      themePalette: form.themePalette,
     });
     if (!parsed.success) {
       showFeedback(parsed.error.issues[0]?.message ?? '输入不合法', 'error');
@@ -210,6 +186,7 @@ export default function OpsTenantBrandingPage({
         showFeedback(apiErrorMessage(apiError, response.status), 'error');
         return;
       }
+      clearBrandingPreviewDraft(tenantId);
       showFeedback('品牌与域名已保存');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['ops-tenant-branding', tenantId] }),
@@ -220,6 +197,28 @@ export default function OpsTenantBrandingPage({
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function handlePreview(): void {
+    if (!form) {
+      return;
+    }
+    const saved = saveBrandingPreviewDraft(
+      tenantId,
+      branding?.displayName ?? form.displayName,
+      form,
+    );
+    if (!saved) {
+      showFeedback('预览草稿保存失败，请重试', 'error');
+      return;
+    }
+    const url = `/ops/tenants/${tenantId}/branding/preview`;
+    const opened = window.open(url, '_blank');
+    if (!opened) {
+      router.push(url);
+      return;
+    }
+    opened.opener = null;
   }
 
   if (brandingQuery.isError) {
@@ -234,6 +233,9 @@ export default function OpsTenantBrandingPage({
       title={branding ? `品牌与域名（${branding.displayName}）` : '品牌与域名'}
       actions={
         <>
+          <Button type="button" variant="outline" onClick={handlePreview}>
+            预览
+          </Button>
           <Button type="button" onClick={() => void handleSave()} disabled={submitting}>
             {submitting ? '保存中…' : '保存'}
           </Button>
@@ -334,6 +336,36 @@ export default function OpsTenantBrandingPage({
               <p className="text-xs text-muted-foreground">≤60 字；默认企业显示名。</p>
             </div>
           </div>
+        </section>
+
+        <section className="rounded-lg border border-border bg-card p-4">
+          <h2 className="text-sm font-medium">主题色</h2>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {TENANT_THEME_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => update('themePalette', option.value)}
+                aria-pressed={form.themePalette === option.value}
+                className={cn(
+                  'flex items-center gap-2 rounded-md border p-2 text-left text-xs transition-colors',
+                  form.themePalette === option.value
+                    ? 'border-primary ring-1 ring-primary'
+                    : 'border-border hover:bg-muted/50',
+                )}
+              >
+                <span
+                  data-tenant-theme={option.value}
+                  aria-hidden
+                  className="size-5 shrink-0 rounded-full bg-primary ring-2 ring-ring/40"
+                />
+                <span>{option.label}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            只影响主按钮、链接与焦点环；成功 / 警告 / 危险等语义色与打印不跟随。
+          </p>
         </section>
 
         <section className="rounded-lg border border-border bg-card p-4">
@@ -456,45 +488,10 @@ export default function OpsTenantBrandingPage({
         </section>
 
         <section className="rounded-lg border border-border bg-card p-4">
-          <h2 className="text-sm font-medium">登录页预览</h2>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            <div className="rounded-lg border border-border bg-background p-4">
-              <p className="text-sm font-semibold">{form.loginTitle || '登录'}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {form.loginSubtitle || form.displayName || '企业显示名'}
-              </p>
-              <div className="mt-3 space-y-1 text-xs text-muted-foreground">
-                {form.featureBullets
-                  .split('\n')
-                  .map((item) => item.trim())
-                  .filter(Boolean)
-                  .slice(0, 3)
-                  .map((item) => (
-                    <p key={item}>· {item}</p>
-                  ))}
-              </div>
-              <p className="mt-4 text-[11px] text-muted-foreground">
-                {form.footerText || `© ${new Date().getFullYear()} ${form.displayName || '企业名称'}`}
-                {' · 技术支持：合拍'}
-              </p>
-            </div>
-            <div className="grid place-items-center rounded-lg border border-border bg-muted/40 p-4 text-center">
-              {form.rightPanelMode === 'hidden' ? (
-                <p className="text-xs text-muted-foreground">右栏隐藏</p>
-              ) : form.rightPanelMode === 'image' && form.rightPanelImagePath ? (
-                <img
-                  src={form.rightPanelImagePath}
-                  alt=""
-                  className="max-h-32 w-full rounded-md object-cover"
-                />
-              ) : (
-                <div>
-                  <p className="text-sm font-medium">{form.displayName || '企业名称'}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">欢迎登录</p>
-                </div>
-              )}
-            </div>
-          </div>
+          <h2 className="text-sm font-medium">完整预览</h2>
+          <p className="mt-2 text-xs text-muted-foreground">
+            保存前可点击底部「预览」，在新标签页查看登录页、加入页、后台壳、移动壳、域名与令牌的完整效果；预览为只读，不会改变线上配置。
+          </p>
         </section>
       </div>
     </PageFrame>

@@ -9,6 +9,7 @@ import { AppModule } from '../src/app.module.js';
 import { API_PREFIX } from '../src/common/api-prefix.js';
 import { PrismaService } from '../src/common/prisma.service.js';
 import { RedisService } from '../src/common/redis.service.js';
+import { TenantService } from '../src/modules/tenant/index.js';
 import { scopedClient, TEST_TENANT_ID, testPhone, testRoleId } from './helpers.js';
 
 // 审计日志（product/审计日志.md R-审计-001；design/审计日志.md §8）：
@@ -19,6 +20,7 @@ describe('审计日志（契约/集成）', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let redis: RedisService;
+  let tenantService: TenantService;
   let db: PrismaService['client'];
   const stamp = Date.now();
   const adminUsername = `it-audit-admin-${stamp}`;
@@ -55,6 +57,7 @@ describe('审计日志（契约/集成）', () => {
     prisma = app.get(PrismaService);
     db = scopedClient(prisma.client);
     redis = app.get(RedisService);
+    tenantService = app.get(TenantService);
     const rateKeys = await redis.keys('rate:*');
     if (rateKeys.length > 0) {
       await redis.del(...rateKeys);
@@ -156,8 +159,7 @@ describe('审计日志（契约/集成）', () => {
 
     const list = await asAdmin(http().get(`/${API_PREFIX}/audit-logs`)).query({
       actor: adminUsername,
-      domain: 'customer',
-      action: 'create',
+      actionKey: 'customer:create',
       result: 'ok',
       page: 1,
       pageSize: 20,
@@ -165,6 +167,7 @@ describe('审计日志（契约/集成）', () => {
     expect(list.status).toBe(200);
     expect(list.body.total).toBeGreaterThanOrEqual(1);
     expect(list.body.items[0]).not.toHaveProperty('payload');
+    expect(list.body.items[0]).not.toHaveProperty('domain');
     expect(list.body.items[0].actorUsername).toBe(adminUsername);
   });
 
@@ -244,38 +247,118 @@ describe('审计日志（契约/集成）', () => {
     expect(res.status).toBe(403);
   });
 
-  it('领域选项包含已启用模块与出现过的领域，不含未开通且无记录的领域', async () => {
+  it('功能目录按真实记录分组，动作显示纯中文且不含无记录模块', async () => {
     const res = await http()
-      .get(`/${API_PREFIX}/audit-logs/domains`)
+      .get(`/${API_PREFIX}/audit-logs/action-options`)
       .set('Authorization', `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
-    const items = res.body.items as Array<{ value: string; label: string }>;
-    const values = items.map((item) => item.value);
-    for (const moduleKey of [
-      'order',
-      'customer',
-      'purchase',
-      'supplier',
-      'production',
-      'finance',
-      'packaging',
-    ]) {
-      expect(values).toContain(moduleKey);
-    }
-    // 登录已产生 auth 记录：内核域出现并带中文名
-    expect(values).toContain('auth');
-    expect(items.find((item) => item.value === 'auth')?.label).toBe('账号与权限');
-    // 未开通且无记录的领域不出现
-    expect(values).not.toContain('tenant');
-    // 同一领域只出现一次，且都有显示名
-    expect(new Set(values).size).toBe(values.length);
-    for (const item of items) {
-      expect(item.label).not.toBe('');
+    const features = res.body.features as Array<{
+      key: string;
+      label: string;
+      actions: Array<{ value: string; label: string }>;
+    }>;
+    const keys = features.map((feature) => feature.key);
+
+    const customer = features.find((feature) => feature.key === 'customer');
+    expect(customer?.label).toBe('客户档案');
+    expect(customer?.actions).toContainEqual({ value: 'customer:create', label: '新建客户' });
+
+    const order = features.find((feature) => feature.key === 'order');
+    expect(order?.actions).toContainEqual({ value: 'order:print', label: '打印销售单' });
+
+    const auth = features.find((feature) => feature.key === 'auth');
+    expect(auth?.label).toBe('账号与权限');
+    expect(auth?.actions.some((action) => action.label === '登录')).toBe(true);
+
+    // 本用例没有采购记录：功能不应凭空出现
+    expect(keys).not.toContain('purchase');
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const feature of features) {
+      expect(feature.label).not.toBe('');
+      for (const action of feature.actions) {
+        expect(action.label).not.toBe('');
+        // 动作名不再拼接功能前缀
+        expect(action.label.startsWith(`${feature.label} · `)).toBe(false);
+      }
     }
   });
 
-  it('非管理员查询领域选项返回 403', async () => {
-    const res = await asSales(http().get(`/${API_PREFIX}/audit-logs/domains`));
+  it('按功能筛选返回该功能下全部动作，响应不含领域', async () => {
+    const res = await asAdmin(http().get(`/${API_PREFIX}/audit-logs`)).query({
+      featureKey: 'customer',
+      actor: adminUsername,
+      page: 1,
+      pageSize: 50,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBeGreaterThanOrEqual(1);
+    expect(res.body.items.every((item: { actionLabel?: string }) => item.actionLabel !== '打印销售单'))
+      .toBe(true);
+    expect(res.body.items[0]).not.toHaveProperty('domain');
+
+    const invalid = await asAdmin(http().get(`/${API_PREFIX}/audit-logs`)).query({
+      featureKey: 'Customer',
+    });
+    expect(invalid.status).toBe(400);
+  });
+
+  it('按操作组合键精确筛选，响应不含领域', async () => {
+    const res = await asAdmin(http().get(`/${API_PREFIX}/audit-logs`)).query({
+      actionKey: 'customer:create',
+      actor: adminUsername,
+      page: 1,
+      pageSize: 20,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.total).toBeGreaterThanOrEqual(1);
+    expect(res.body.items[0].actionLabel).toBe('新建客户');
+    expect(res.body.items[0]).not.toHaveProperty('domain');
+
+    const invalid = await asAdmin(http().get(`/${API_PREFIX}/audit-logs`)).query({
+      actionKey: 'customer',
+    });
+    expect(invalid.status).toBe(400);
+  });
+
+  it('停用模块后，历史记录的功能与操作仍可筛选', async () => {
+    const extensions = await tenantService.listExtensions(TEST_TENANT_ID);
+    const customerExtension = extensions.find((item) => item.moduleKey === 'customer');
+    expect(customerExtension).toBeDefined();
+    await tenantService.setExtensionStatus(TEST_TENANT_ID, customerExtension!.id, {
+      status: 'disabled',
+    });
+    try {
+      const options = await asAdmin(
+        http().get(`/${API_PREFIX}/audit-logs/action-options`),
+      );
+      expect(options.status).toBe(200);
+      const customer = (
+        options.body.features as Array<{
+          key: string;
+          actions: Array<{ value: string; label: string }>;
+        }>
+      ).find((feature) => feature.key === 'customer');
+      expect(customer?.actions).toContainEqual({
+        value: 'customer:create',
+        label: '新建客户',
+      });
+
+      const list = await asAdmin(http().get(`/${API_PREFIX}/audit-logs`)).query({
+        featureKey: 'customer',
+        page: 1,
+        pageSize: 20,
+      });
+      expect(list.status).toBe(200);
+      expect(list.body.total).toBeGreaterThanOrEqual(1);
+    } finally {
+      await tenantService.setExtensionStatus(TEST_TENANT_ID, customerExtension!.id, {
+        status: 'active',
+      });
+    }
+  });
+
+  it('非管理员查询功能与操作选项返回 403', async () => {
+    const res = await asSales(http().get(`/${API_PREFIX}/audit-logs/action-options`));
     expect(res.status).toBe(403);
   });
 });

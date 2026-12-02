@@ -14,18 +14,25 @@ describe('审计日志查询 schema', () => {
       dateFrom: '2026-11-01',
       dateTo: '2026-11-12',
       actor: 'admin',
-      domain: 'order',
-      action: 'update',
+      featureKey: 'customer',
+      actionKey: 'customer:update',
       result: 'failed',
     });
     expect(parsed.page).toBe(2);
     expect(parsed.pageSize).toBe(50);
+    expect(parsed.featureKey).toBe('customer');
+    expect(parsed.actionKey).toBe('customer:update');
     expect(parsed.result).toBe('failed');
   });
 
-  it('拒绝非法日期、结果与超大分页', () => {
+  it('拒绝非法日期、结果、操作类型组合键与超大分页', () => {
     expect(auditLogQuerySchema.safeParse({ dateFrom: '2026/11/01' }).success).toBe(false);
     expect(auditLogQuerySchema.safeParse({ result: 'error' }).success).toBe(false);
     expect(auditLogQuerySchema.safeParse({ pageSize: 101 }).success).toBe(false);
+    expect(auditLogQuerySchema.safeParse({ actionKey: 'order' }).success).toBe(false);
+    expect(auditLogQuerySchema.safeParse({ actionKey: ':update' }).success).toBe(false);
+    expect(auditLogQuerySchema.safeParse({ actionKey: 'order:create:extra' }).success).toBe(false);
+    expect(auditLogQuerySchema.safeParse({ featureKey: 'Customer' }).success).toBe(false);
+    expect(auditLogQuerySchema.safeParse({ featureKey: 'customer:create' }).success).toBe(false);
   });
 });

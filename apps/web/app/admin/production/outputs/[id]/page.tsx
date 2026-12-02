@@ -64,7 +64,7 @@ export default function ProductionOutputDetailPage(): React.ReactElement {
             <div><span className="text-muted-foreground">产出日期：</span>{output.outputDate}</div>
             <div>
               <span className="text-muted-foreground">生产批次：</span>
-              <Link href={`/admin/production/batches/${output.batchId}`} className="text-primary hover:underline">
+              <Link href={`/admin/production/batches/${output.batchId}`} className="text-link hover:underline">
                 {output.batchCode}
               </Link>
             </div>

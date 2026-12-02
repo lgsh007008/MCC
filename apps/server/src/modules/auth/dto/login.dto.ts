@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { TENANT_THEME_KEYS } from '@mcc/shared';
 import { TenantExtensionDto, TenantMenuSettingsDto } from '../../tenant/index.js';
 import { RoleSummaryDto } from './role.dto.js';
 
@@ -101,6 +102,13 @@ export class LoginResponseDto {
 
   @ApiProperty({ type: Boolean, description: '首次登录 / 重置密码后为 true，必须先改密' })
   mustChangePassword!: boolean;
+
+  @ApiProperty({
+    type: String,
+    enum: [...TENANT_THEME_KEYS],
+    description: '当前租户主题色板（R-租户-006）',
+  })
+  themePalette!: string;
 }
 
 export class RefreshRequestDto {
@@ -146,4 +154,11 @@ export class RefreshResponseDto {
 
   @ApiProperty({ type: Boolean, description: '待改密标志：为 true 时前端进入强制改密' })
   mustChangePassword!: boolean;
+
+  @ApiProperty({
+    type: String,
+    enum: [...TENANT_THEME_KEYS],
+    description: '当前租户主题色板（R-租户-006）',
+  })
+  themePalette!: string;
 }

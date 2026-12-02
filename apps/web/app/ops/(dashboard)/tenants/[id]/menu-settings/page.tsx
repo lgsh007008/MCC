@@ -19,7 +19,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical } from 'lucide-react';
+import { ChevronRight, GripVertical } from 'lucide-react';
 import type { ApiSchemas } from '@mcc/shared';
 import { PageFrame } from '@/components/admin/page-frame';
 import { Button } from '@/components/ui/button';
@@ -29,56 +29,25 @@ import { opsApi } from '@/lib/ops/api';
 import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { useTransientMessage } from '@/lib/use-transient-message';
 import {
-  moveByKey,
-  sortByDefaultOrder,
-  sortByEffectiveOrder,
-  withNormalizedSort,
-} from '@/lib/menu-order';
+  buildMenuForm,
+  enabledMenuItems,
+  isMenuGroupShown,
+  pendingMenuItems,
+  reorderMenuGroups,
+  reorderMenuItems,
+  restoreDefaultMenuForm,
+  toMenuSettingsBody,
+  type MenuGroupForm,
+  type MenuItemForm,
+} from '@/lib/menu-settings';
 
 // 租户菜单设置（product/租户.md R-租户-004 / design/租户.md §7）：
-// 分组与菜单项均用拖拽排序；分组可整组移动，菜单项只能在本组内移动。
-// 保存为全量覆盖，按当前顺序归一化为 10/20/30…；租户重新登录或会话刷新后生效。
+// 只展示当前租户可用模块的菜单；可用但未启用的菜单项折叠在组内。
+// 分组可整组拖拽，菜单项只能在本组内拖拽；保存为全量覆盖，
+// 按当前顺序归一化为 10/20/30…，未展示节点保留原配置。
 
 type MenuSettingsView = ApiSchemas['TenantMenuSettingsViewDto'];
-type MenuItemView = ApiSchemas['TenantMenuItemViewDto'];
-type MenuGroupView = ApiSchemas['TenantMenuGroupViewDto'];
-
-interface MenuItemForm {
-  key: string;
-  title: string;
-  moduleKey: string;
-  moduleActive: boolean;
-  href: string;
-  scope: string;
-  defaultSort: number;
-  visible: boolean;
-}
-
-interface MenuGroupForm {
-  key: string;
-  label: string;
-  defaultSort: number;
-  visible: boolean;
-  items: MenuItemForm[];
-}
-
-const toForm = (view: MenuSettingsView): MenuGroupForm[] =>
-  sortByEffectiveOrder(view.groups).map((group: MenuGroupView) => ({
-    key: group.key,
-    label: group.label,
-    defaultSort: group.defaultSort,
-    visible: group.visible,
-    items: sortByEffectiveOrder(group.items).map((item: MenuItemView) => ({
-      key: item.key,
-      title: item.title,
-      moduleKey: item.moduleKey,
-      moduleActive: item.moduleActive,
-      href: item.href,
-      scope: item.scope,
-      defaultSort: item.defaultSort,
-      visible: item.visible,
-    })),
-  }));
+type ExtensionModuleList = ApiSchemas['TenantExtensionModuleListDto'];
 
 const handleClassName =
   'inline-flex size-7 shrink-0 touch-none select-none items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing';
@@ -103,6 +72,30 @@ function DragHandle({
     >
       <GripVertical className="size-4" aria-hidden />
     </button>
+  );
+}
+
+function ItemMeta({
+  item,
+  pending = false,
+}: {
+  item: MenuItemForm;
+  pending?: boolean;
+}): React.ReactElement {
+  return (
+    <>
+      <span className="truncate">{item.title}</span>
+      <span className="font-mono text-xs text-muted-foreground">{item.key}</span>
+      <span className="text-xs text-muted-foreground">
+        {pending ? `${item.moduleKey}（未启用）` : item.moduleKey}
+      </span>
+      <span className="hidden font-mono text-xs text-muted-foreground lg:inline">
+        {item.scope}
+      </span>
+      <span className="hidden truncate font-mono text-xs text-muted-foreground md:inline">
+        {item.href}
+      </span>
+    </>
   );
 }
 
@@ -158,28 +151,31 @@ function SortableItemRow({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-card px-3 py-2 ${
-        item.moduleActive ? '' : 'opacity-60'
-      } ${isDragging ? 'shadow-md' : ''}`}
+        isDragging ? 'shadow-md' : ''
+      }`}
     >
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <DragHandle label={item.title} attributes={attributes} listeners={listeners} />
         <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
           <Checkbox
             checked={item.visible}
-            disabled={!item.moduleActive}
             onCheckedChange={(value) => onToggleVisible(value === true)}
           />
-          <span className="truncate">{item.title}</span>
-          <span className="font-mono text-xs text-muted-foreground">{item.key}</span>
-          <span className="text-xs text-muted-foreground">
-            {item.moduleActive ? item.moduleKey : `${item.moduleKey}（未启用）`}
-          </span>
-          <span className="hidden font-mono text-xs text-muted-foreground lg:inline">
-            {item.scope}
-          </span>
-          <span className="hidden truncate font-mono text-xs text-muted-foreground md:inline">
-            {item.href}
-          </span>
+          <ItemMeta item={item} />
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function PendingItemRow({ item }: { item: MenuItemForm }): React.ReactElement {
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-card px-3 py-2 opacity-60">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="size-7 shrink-0" aria-hidden />
+        <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+          <Checkbox checked={item.visible} disabled />
+          <ItemMeta item={item} pending />
         </label>
       </div>
     </div>
@@ -218,11 +214,31 @@ export default function OpsTenantMenuSettingsPage({
     },
   });
 
+  const modulesQuery = useQuery({
+    queryKey: ['ops-tenant-extension-modules', tenantId],
+    enabled: tenantId !== '',
+    queryFn: async (): Promise<ExtensionModuleList> => {
+      const { data, response } = await opsApi.GET(
+        '/api/v1/ops/tenants/{tenantId}/extension-modules',
+        { params: { path: { tenantId } } },
+      );
+      if (!response.ok || !data) {
+        throw new Error('可用模块加载失败');
+      }
+      return data;
+    },
+  });
+
   useEffect(() => {
-    if (settingsQuery.data) {
-      setForm(toForm(settingsQuery.data));
+    if (settingsQuery.data && modulesQuery.data) {
+      setForm(
+        buildMenuForm(
+          settingsQuery.data,
+          new Set(modulesQuery.data.items.map((item) => item.moduleKey)),
+        ),
+      );
     }
-  }, [settingsQuery.data]);
+  }, [settingsQuery.data, modulesQuery.data]);
 
   function updateGroup(key: string, patch: Partial<MenuGroupForm>): void {
     setForm((prev) =>
@@ -255,7 +271,7 @@ export default function OpsTenantMenuSettingsPage({
       return;
     }
     setForm((prev) =>
-      prev ? moveByKey(prev, String(active.id), String(over.id)) ?? prev : prev,
+      prev ? reorderMenuGroups(prev, String(active.id), String(over.id)) ?? prev : prev,
     );
   }
 
@@ -264,37 +280,15 @@ export default function OpsTenantMenuSettingsPage({
     if (!over || active.id === over.id) {
       return;
     }
-    setForm((prev) => {
-      if (!prev) {
-        return prev;
-      }
-      const group = prev.find((candidate) => candidate.key === groupKey);
-      if (!group) {
-        return prev;
-      }
-      const items = moveByKey(group.items, String(active.id), String(over.id));
-      if (!items) {
-        return prev;
-      }
-      return prev.map((candidate) =>
-        candidate.key === groupKey ? { ...candidate, items } : candidate,
-      );
-    });
+    setForm((prev) =>
+      prev
+        ? reorderMenuItems(prev, groupKey, String(active.id), String(over.id)) ?? prev
+        : prev,
+    );
   }
 
   function restoreDefaults(): void {
-    setForm((prev) =>
-      prev
-        ? sortByDefaultOrder(prev).map((group) => ({
-            ...group,
-            visible: true,
-            items: sortByDefaultOrder(group.items).map((item) => ({
-              ...item,
-              visible: true,
-            })),
-          }))
-        : prev,
-    );
+    setForm((prev) => (prev ? restoreDefaultMenuForm(prev) : prev));
     showFeedback('已恢复为代码默认排序与显示，保存后生效');
   }
 
@@ -308,20 +302,7 @@ export default function OpsTenantMenuSettingsPage({
         '/api/v1/ops/tenants/{tenantId}/menu-settings',
         {
           params: { path: { tenantId } },
-          body: {
-            groups: withNormalizedSort(form).map(({ key, sort, visible }) => ({
-              key,
-              sort,
-              visible,
-            })),
-            items: form.flatMap((group) =>
-              withNormalizedSort(group.items).map(({ key, sort, visible }) => ({
-                key,
-                sort,
-                visible,
-              })),
-            ),
-          },
+          body: toMenuSettingsBody(form),
         },
       );
       if (!response.ok) {
@@ -339,12 +320,14 @@ export default function OpsTenantMenuSettingsPage({
     }
   }
 
-  if (settingsQuery.isError) {
+  if (settingsQuery.isError || modulesQuery.isError) {
     return <p className="text-sm text-destructive">加载失败，请稍后重试</p>;
   }
   if (!form) {
     return <p className="text-sm text-muted-foreground">加载中…</p>;
   }
+
+  const groups = form.filter(isMenuGroupShown);
 
   return (
     <PageFrame
@@ -370,7 +353,7 @@ export default function OpsTenantMenuSettingsPage({
       <div className="space-y-5">
         <InlineFeedback text={feedback} tone={feedbackTone} />
         <p className="text-sm text-muted-foreground">
-          分组与菜单项由代码目录决定，运营只配置排序与显示；拖动左侧手柄排序，菜单项只能在所属分组内移动。保存后租户重新登录或会话刷新生效。
+          分组与菜单项由代码目录决定，运营只配置排序与显示；当前只展示该租户可用的模块菜单，未启用模块折叠在组内。保存后租户重新登录或会话刷新生效。
         </p>
 
         <section className="rounded-lg border border-border bg-card p-4">
@@ -378,64 +361,92 @@ export default function OpsTenantMenuSettingsPage({
           <p className="mt-1 text-xs text-muted-foreground">
             拖动分组手柄整组移动，组内菜单项随分组一起移动。
           </p>
-          <div className="mt-3 space-y-2">
-            <DndContext
-              sensors={sensors}
-              collisionDetection={closestCenter}
-              onDragEnd={handleGroupDragEnd}
-            >
-              <SortableContext
-                items={form.map((group) => group.key)}
-                strategy={verticalListSortingStrategy}
+          {groups.length === 0 ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              当前租户没有可用的菜单模块。
+            </p>
+          ) : (
+            <div className="mt-3 space-y-2">
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleGroupDragEnd}
               >
-                {form.map((group) => (
-                  <SortableGroupRow
-                    key={group.key}
-                    group={group}
-                    onToggleVisible={(visible) => updateGroup(group.key, { visible })}
-                  />
-                ))}
-              </SortableContext>
-            </DndContext>
-          </div>
+                <SortableContext
+                  items={groups.map((group) => group.key)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  {groups.map((group) => (
+                    <SortableGroupRow
+                      key={group.key}
+                      group={group}
+                      onToggleVisible={(visible) => updateGroup(group.key, { visible })}
+                    />
+                  ))}
+                </SortableContext>
+              </DndContext>
+            </div>
+          )}
         </section>
 
         <section className="rounded-lg border border-border bg-card p-4">
           <h2 className="text-sm font-medium">菜单项</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            拖动菜单项手柄调整组内顺序；菜单项不能拖到其他分组。
+            拖动已启用菜单项的手柄调整组内顺序；菜单项不能拖到其他分组。
           </p>
           <div className="mt-3 space-y-4">
-            {form.map((group) => (
-              <div key={group.key} className="space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {group.label}
-                  {group.visible ? '' : '（分组已隐藏）'}
-                </p>
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  onDragEnd={(event) => handleItemDragEnd(group.key, event)}
-                >
-                  <SortableContext
-                    items={group.items.map((item) => item.key)}
-                    strategy={verticalListSortingStrategy}
-                  >
-                    <div className="space-y-2">
-                      {group.items.map((item) => (
-                        <SortableItemRow
-                          key={item.key}
-                          item={item}
-                          onToggleVisible={(visible) =>
-                            updateItem(group.key, item.key, { visible })
-                          }
+            {groups.map((group) => {
+              const enabled = enabledMenuItems(group);
+              const pending = pendingMenuItems(group);
+              return (
+                <div key={group.key} className="space-y-2">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {group.label}
+                    {group.visible ? '' : '（分组已隐藏）'}
+                  </p>
+                  {enabled.length > 0 ? (
+                    <DndContext
+                      sensors={sensors}
+                      collisionDetection={closestCenter}
+                      onDragEnd={(event) => handleItemDragEnd(group.key, event)}
+                    >
+                      <SortableContext
+                        items={enabled.map((item) => item.key)}
+                        strategy={verticalListSortingStrategy}
+                      >
+                        <div className="space-y-2">
+                          {enabled.map((item) => (
+                            <SortableItemRow
+                              key={item.key}
+                              item={item}
+                              onToggleVisible={(visible) =>
+                                updateItem(group.key, item.key, { visible })
+                              }
+                            />
+                          ))}
+                        </div>
+                      </SortableContext>
+                    </DndContext>
+                  ) : null}
+                  {pending.length > 0 ? (
+                    <details className="group rounded-md border border-border bg-card">
+                      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs text-muted-foreground [&::-webkit-details-marker]:hidden">
+                        <ChevronRight
+                          className="size-3.5 transition-transform group-open:rotate-90"
+                          aria-hidden
                         />
-                      ))}
-                    </div>
-                  </SortableContext>
-                </DndContext>
-              </div>
-            ))}
+                        未启用菜单项（{pending.length}）
+                      </summary>
+                      <div className="space-y-2 border-t border-border p-2">
+                        {pending.map((item) => (
+                          <PendingItemRow key={item.key} item={item} />
+                        ))}
+                      </div>
+                    </details>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         </section>
       </div>

@@ -1,6 +1,11 @@
 import { z } from 'zod';
 
 import { paginationQuerySchema } from './pagination.schemas';
+import {
+  DEFAULT_TENANT_THEME,
+  tenantThemeKeySchema,
+  type TenantThemeKey,
+} from './tenant-theme';
 
 // 租户领域边界校验（design/租户.md §5）：前后端共用，服务端以 ZodValidationPipe 落地。
 
@@ -235,6 +240,7 @@ export const tenantBrandingUpdateSchema = z.object({
   supportEmail: z.string().trim().max(120).default(''),
   browserTitle: z.string().trim().max(40).default(''),
   showJoinEntry: z.boolean().default(false),
+  themePalette: tenantThemeKeySchema.default(DEFAULT_TENANT_THEME),
 });
 export type TenantBrandingUpdateInput = z.infer<typeof tenantBrandingUpdateSchema>;
 
@@ -252,6 +258,7 @@ export interface TenantBrandingView {
   supportEmail: string;
   browserTitle: string;
   showJoinEntry: boolean;
+  themePalette: TenantThemeKey;
 }
 
 export interface PublicTenantHost {
@@ -273,4 +280,5 @@ export interface PublicTenantBranding {
   supportEmail: string;
   browserTitle: string;
   showJoinEntry: boolean;
+  themePalette: TenantThemeKey;
 }

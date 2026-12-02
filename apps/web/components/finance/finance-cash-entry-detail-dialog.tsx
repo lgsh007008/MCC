@@ -45,7 +45,7 @@ export function FinanceCashEntryDetailDialog({
 }): React.ReactElement {
   const amountClass =
     entry.direction === 'in'
-      ? 'font-medium tabular-nums text-primary'
+      ? 'font-medium tabular-nums text-link'
       : entry.direction === 'out'
         ? 'font-medium tabular-nums text-destructive'
         : 'font-medium tabular-nums';

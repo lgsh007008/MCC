@@ -19,7 +19,7 @@ export function FinalCta(): React.ReactElement {
 
           <div className="relative flex flex-col items-start gap-7 md:flex-row md:items-center md:justify-between">
             <div>
-              <p className="text-xs font-medium tracking-[0.18em] text-primary uppercase">
+              <p className="text-xs font-medium tracking-[0.18em] text-link uppercase">
                 Start here
               </p>
               <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground md:text-4xl">

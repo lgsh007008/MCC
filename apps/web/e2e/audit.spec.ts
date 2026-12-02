@@ -47,8 +47,20 @@ test('管理员查询审计日志并筛出自己的写操作', async ({ page }) 
 
     await page.goto('/admin/audit-logs');
     await expect(page.getByRole('columnheader', { name: '操作人' })).toBeVisible();
+    // 租户侧不再出现「领域」筛选与内部动作标识输入
+    await expect(page.getByText('领域', { exact: true })).toHaveCount(0);
+    await expect(page.getByPlaceholder('动作标识')).toHaveCount(0);
 
     await page.getByPlaceholder('账号名').fill('admin');
+    const featureSelect = page.getByRole('combobox', { name: '功能' });
+    await featureSelect.click();
+    await page.getByRole('option', { name: '客户档案', exact: true }).click();
+
+    const actionSelect = page.getByRole('combobox', { name: '操作' });
+    await actionSelect.click();
+    // 操作下拉已按功能收敛，不出现销售单动作
+    await expect(page.getByRole('option', { name: '新建销售单' })).toHaveCount(0);
+    await page.getByRole('option', { name: '新建客户', exact: true }).click();
     await page.getByRole('button', { name: '查询' }).click();
 
     // 软删客户后编号可能被下一次测试复用，审计行只增不删，因此取第一条匹配行。

@@ -7,18 +7,19 @@ import {
   SYSTEM_ROLE_SCOPES,
   isAssignableScope,
   isReservedRoleCode,
+  isScopeDomainAvailable,
   normalizeScopes,
   type RoleCreateInput,
   type RoleSummary,
   type RoleUpdateInput,
   type Scope,
-  type ScopeDomain,
+  type ScopeDomainAvailability,
 } from '@mcc/shared';
 import { problem } from '../../common/http-problem.js';
 import { currentTenantId } from '../../common/prisma-tenant.extension.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { RedisService } from '../../common/redis.service.js';
-import { runWithTenant } from '../tenant/index.js';
+import { runWithTenant, TenantService } from '../tenant/index.js';
 import type { RoleDto, RoleListDto } from './dto/role.dto.js';
 
 // 角色管理（design/账号与权限.md §2 / §3；product/账号与权限.md R-账号与权限-006）：
@@ -88,6 +89,7 @@ export class RolesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly tenant: TenantService,
   ) {}
 
   // 角色列表：系统 ADMIN + 本租户自定义角色；含已分配人数（未删除账号）
@@ -112,9 +114,15 @@ export class RolesService {
     return { items: roles.map((row) => this.toDto(row, assigned.get(row.id) ?? 0)) };
   }
 
-  // 权限目录：按领域分组的 scope 清单（角色编辑器使用）
-  catalog(): ScopeDomain[] {
-    return SCOPE_DOMAINS.map((domain) => ({ ...domain, scopes: [...domain.scopes] }));
+  // 权限目录：按领域分组的 scope 清单 + 当前租户是否可用（角色编辑器使用）
+  async catalog(): Promise<ScopeDomainAvailability[]> {
+    const active = await this.tenant.getActiveExtensions(currentTenantId());
+    const activeModuleKeys = active.map((item) => item.moduleKey);
+    return SCOPE_DOMAINS.map((domain) => ({
+      ...domain,
+      scopes: [...domain.scopes],
+      available: isScopeDomainAvailable(domain.domain, activeModuleKeys),
+    }));
   }
 
   async create(input: RoleCreateInput): Promise<RoleDto> {
