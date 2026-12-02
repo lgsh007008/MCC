@@ -9,13 +9,14 @@
 
 | 环境 | 用途 | 公网 IP | 访问地址 | 代码版本 | 入口 |
 | --- | --- | --- | --- | --- | --- |
-| 香港内测 | 邀请制试用 | `47.239.75.77` | `https://hepaios.cn` | `v0.6.0` | Caddy（80/443） |
+| 香港内测 | 邀请制试用 | `47.239.75.77` | `https://hepaios.cn` | `v0.7.0` | Caddy（80/443） |
 | 内地 | 备案服务器 | `59.110.164.143` | `http://59.110.164.143` | `v0.4.0` | web 直出（`WEB_PORT=80`） |
 
 - 香港租户子域：`https://meihao.hepaios.cn`（TN-00001 梅好木业）
-- 香港数据库 schema 48 条迁移（v0.6.0）；内地 43 条迁移（v0.4.0），下次内地发版追平。
-- 2026-12-01 已把内地数据整库导入香港，业务数据一致；2026-12-02 香港 v0.6.0 发布前已备份。
+- 香港数据库 schema 49 条迁移（v0.7.0）；内地 43 条迁移（v0.4.0），下次内地发版追平。
+- 2026-12-01 已把内地数据整库导入香港，业务数据一致；2026-12-02 香港 v0.6.0、v0.7.0 发布前均已备份。
 - 2026-12-02 香港发布 v0.6.0：租户子域、菜单设置、账号邀请、品牌换标；3 个迁移已应用，主站与租户子域登录页均 200。
+- 2026-12-02 香港发布 v0.7.0：租户主题色、品牌与域名完整预览、角色权限按模块收敛、审计两级筛选；1 个迁移（`tenant_theme_palette`）已应用，主站、租户子域与平台登录页均 200。
 - `hepaios.com` 未注册、未解析；备案通过后再作为正式主域
 
 ## 二、登录方式
@@ -106,6 +107,7 @@ Actions → Deploy → Run workflow → 填 tag → `target` 填 `hk` 或 `prod`
 | ACR | `crpi-fxqkmlusk0ccjryy.cn-beijing.personal.cr.aliyuncs.com`，命名空间 `meihaomcc` |
 | 环境变量 | 服务器 `/opt/mcc/.env.prod`（chmod 600，不入库）；模板 [env.prod.example](./env.prod.example) |
 | 子域生效条件 | `TENANT_BASE_DOMAIN` 必须同时写进 `.env.prod` 和 `docker-compose.prod.yml` 的 `server.environment`，只写前者容器读不到 |
+| 品牌预览域名 | web 构建期变量 `NEXT_PUBLIC_TENANT_BASE_DOMAIN` 决定运营品牌预览中的完整子域地址；当前 v0.7.0 未注入，预览显示占位域名，不影响子域功能与保存 |
 | Caddy 编排 | 文件在 `deploy/docker-compose.caddy.yml`；`deploy.sh` 与 `mcc` 快捷命令会自动检测叠加。手动执行 compose 时须带 `-f deploy/docker-compose.caddy.yml`，且 `docker-compose.prod.yml` 必须在第一个 `-f`（相对路径以项目根解析） |
 | 欠费风险 | ECS 欠费会直接停机（2026-12-01 发生一次），建议开启余额提醒或自动续费 |
 | 备份 | 每日 03:00 cron，`/opt/mcc/backups`，保留 14 天 |
