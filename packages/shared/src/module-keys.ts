@@ -9,6 +9,7 @@ export const MODULE_KEYS = [
   'production',
   'finance',
   'packaging',
+  'sawmill_workbench',
 ] as const;
 
 export type ModuleKey = (typeof MODULE_KEYS)[number];
@@ -28,6 +29,7 @@ export const SCOPE_DOMAIN_MODULE: Record<string, ModuleKey | null> = {
   profit: 'order',
   finance: 'finance',
   packaging: 'packaging',
+  workbench: 'sawmill_workbench',
   account: null,
   audit: null,
 };

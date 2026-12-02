@@ -5,16 +5,17 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { findNavByPath, visibleNavGroups } from '@/lib/nav';
+import { findNavByPath, resolveHomePath, visibleNavGroups } from '@/lib/nav';
 import {
   currentExtensions,
   currentFeatures,
+  currentHomeMode,
+  currentHomeModuleKey,
   currentMenuSettings,
   currentPermissions,
   useAuthSessionVersion,
 } from '@/lib/auth/session';
 import {
-  HOME_PATH,
   HOME_TITLE,
   clearTabsStorage,
   deriveTabTitle,
@@ -51,7 +52,20 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
   const pathname = usePathname();
   const router = useRouter();
   const crumbs = usePageBreadcrumb()?.crumbs ?? [];
-  const [state, dispatch] = useReducer(tabsReducer, undefined, initialTabsState);
+  const sessionVersion = useAuthSessionVersion();
+  const homePath = useMemo(() => {
+    void sessionVersion;
+    return resolveHomePath(
+      currentHomeMode(),
+      currentHomeModuleKey(),
+      currentPermissions(),
+      currentExtensions(),
+    );
+  }, [sessionVersion]);
+  const initialHomePath = useRef(homePath).current;
+  const [state, dispatch] = useReducer(tabsReducer, undefined, () =>
+    initialTabsState(initialHomePath),
+  );
   // 首帧只渲染初始态；restored 置真后才允许持久化，避免把初始态覆盖进会话存储
   const [restored, setRestored] = useState(false);
   // reset 后禁用持久化，避免「清空存储 → 状态回写 → 又把首页存回去」的竞态
@@ -59,7 +73,6 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
 
   // 标题：菜单项名 + 面包屑各级标识（如「销售单 / SO-2026-001 / 编辑」），回退路径。
   // 菜单含租户扩展项（design/租户.md §6.5），会话恢复后按版本号重算。
-  const sessionVersion = useAuthSessionVersion();
   const navGroups = useMemo(() => {
     void sessionVersion;
     return visibleNavGroups(
@@ -75,10 +88,10 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
   }, [pathname, navGroups]);
   const title = useMemo(
     () =>
-      pathname === HOME_PATH
+      pathname === homePath
         ? HOME_TITLE
         : deriveTabTitle(menuTitle, crumbs.map((crumb) => crumb.title), pathname),
-    [menuTitle, crumbs, pathname],
+    [homePath, menuTitle, crumbs, pathname],
   );
 
   // 刷新恢复：首帧用初始态渲染（避免服务端/客户端不一致），挂载后再用会话存储覆盖。
@@ -86,10 +99,20 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
   useEffect(() => {
     const loaded = loadTabs();
     if (loaded) {
-      dispatch({ type: 'restore', tabs: loaded.tabs, activePath: loaded.activePath });
+      dispatch({
+        type: 'restore',
+        tabs: loaded.tabs,
+        activePath: loaded.activePath,
+        homePath: initialHomePath,
+      });
     }
     setRestored(true);
-  }, []);
+  }, [initialHomePath]);
+
+  // 会话恢复后首页目标可能从通用首页切到模块首页：同一槽位重定向，不新增标签。
+  useEffect(() => {
+    dispatch({ type: 'set-home', path: homePath });
+  }, [homePath]);
 
   // 路径或标题变化：激活或新增标签（浏览器前进后退、深链接同样生效）
   useEffect(() => {
@@ -218,7 +241,7 @@ export function TabBar(): React.ReactElement {
       >
       {state.tabs.map((tab) => {
         const active = tab.path === state.activePath;
-        const closable = tab.path !== HOME_PATH;
+        const closable = tab.path !== state.homePath;
         return (
           <div
             key={tab.path}

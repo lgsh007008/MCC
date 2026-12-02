@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-// 阶段一验收冒烟（product/账号与权限.md R-账号与权限-001、product/平台布局.md R-平台布局-001、
-// product/order.md R-订单-001）：登录 → 包装设计（当前阶段默认落地页）→ 侧边菜单（设计组 / 包装设计 + 订单组 / 销售单）
-// → 销售单列表 → 退出 → 未登录访问后台弹回登录页。
+// 阶段一验收冒烟（product/账号与权限.md R-账号与权限-001、product/平台布局.md R-平台布局-001/005、
+// product/order.md R-订单-001）：登录 → 首页工作台（TN-00001 模块首页）→ 包装设计 → 侧边菜单
+// （设计组 / 包装设计 + 销售组 / 销售单）→ 销售单列表 → 退出 → 未登录访问后台弹回登录页。
 // 账号：seed 初始化（apps/server/scripts/seed.ts）；密码错误锁定等负面用例见 server 集成测试（test/auth.spec.ts）。
 
 const customerName = `e2e-客户-${Date.now()}`;
@@ -38,7 +38,16 @@ test('登录 → 包装设计 → 订单菜单 → 销售单列表 → 退出 �
   await page.getByPlaceholder('请输入密码').fill('Mcc@2026');
   await page.getByRole('button', { name: '登录' }).click();
 
-  // 登录成功进入包装设计（当前阶段默认落地页）
+  // 登录成功进入租户首页：经营工作台（R-平台布局-005）；首页标签固定最左，工作台菜单项已合并隐藏
+  await expect(page).toHaveURL(/\/admin\/workbench$/);
+  await expect(
+    page.getByRole('tab', { name: '首页', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { name: '经营工作台', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: '经营工作台', exact: true })).toHaveCount(0);
+
+  // 进入包装设计继续后续流程
+  await page.getByRole('link', { name: '包装设计', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/packaging-design$/);
   await expect(page.getByPlaceholder('方案名称 / 编号 / 客户名称')).toBeVisible();
   await expect(page.getByRole('link', { name: '新建包装方案', exact: true })).toBeVisible();

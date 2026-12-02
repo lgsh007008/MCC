@@ -22,6 +22,7 @@ import { ProductionModule } from './modules/production/index.js';
 import { PurchaseModule } from './modules/purchase/index.js';
 import { SupplierModule } from './modules/supplier/index.js';
 import { TenantModule } from './modules/tenant/index.js';
+import { WorkbenchModule } from './modules/workbench/index.js';
 
 // 模块化单体的根模块。业务模块按领域在 src/modules/<domain>/ 下新增，
 // 每个模块自带 Controller / Service / 表，并只通过 index.ts 对外暴露（技术方案 §4）。
@@ -40,6 +41,7 @@ import { TenantModule } from './modules/tenant/index.js';
     OrderModule,
     PurchaseModule,
     PackagingModule,
+    WorkbenchModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -1,14 +1,15 @@
 import { expect, test } from '@playwright/test';
 
 // 多标签页（product/平台布局.md「多标签页」；design/平台布局.md §1.6）：
-// 打开页面生成标签、同路径去重、关闭当前跳左邻、刷新会话内保留、退出登录清空。
+// 首页标签是语义槽位（R-平台布局-005）：TN-00001 首页为工作台，打开页面生成标签、
+// 同路径去重、关闭当前跳左邻、刷新会话内保留、退出登录清空。
 
 async function login(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/login');
   await page.getByPlaceholder('请输入 11 位手机号').fill('13800000001');
   await page.getByPlaceholder('请输入密码').fill('Mcc@2026');
   await page.getByRole('button', { name: '登录' }).click();
-  await expect(page).toHaveURL(/\/admin\/packaging-design$/);
+  await expect(page).toHaveURL(/\/admin\/workbench$/);
 }
 
 // 隐藏 Next 开发工具的悬浮层，避免它遮挡侧栏底部控件（仅 dev 存在）
@@ -31,9 +32,15 @@ test('多标签页：生成 / 切换 / 关闭 / 刷新保留 / 登出清空', as
   await login(page);
 
   const tablist = page.getByRole('tablist', { name: '页面标签' });
-  await expect(tablist.getByRole('tab', { name: '包装设计', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(tablist.getByRole('tab', { name: '首页', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('link', { name: '经营工作台', exact: true })).toHaveCount(0);
   // 未溢出时不出现左右切换按钮
   await expect(page.getByRole('button', { name: '左移标签' })).toHaveCount(0);
+
+  // 打开包装设计 → 新增标签并激活（首页标签保持最左）
+  await page.getByRole('link', { name: '包装设计', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/packaging-design$/);
+  await expect(tablist.getByRole('tab', { name: '包装设计', exact: true })).toHaveAttribute('aria-selected', 'true');
 
   // 打开销售单列表 → 新增标签并激活
   await page.getByRole('link', { name: '销售单', exact: true }).click();

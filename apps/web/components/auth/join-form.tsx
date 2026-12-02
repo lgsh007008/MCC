@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authSession } from '@/lib/auth/session';
-import { defaultLandingPath } from '@/lib/nav';
+import { resolveHomePath } from '@/lib/nav';
 import { api } from '@/lib/api';
 
 type JoinContext = ApiSchemas['JoinContextDto'];
@@ -79,17 +79,18 @@ export function JoinForm({
           permissions: data.permissions,
           role: data.role,
           mustChangePassword: data.mustChangePassword,
-          defaultModuleKey: data.defaultModuleKey,
+          homeMode: data.homeMode,
+          homeModuleKey: data.homeModuleKey,
         });
-        // 与服务端登录同口径：PC 按租户默认落地，移动 Web 进 /m
-        const target = defaultLandingPath(
-          authSession.defaultModuleKey(),
+        // 与服务端登录同口径：PC 进入租户首页目标，移动 Web 进 /m
+        const target = resolveHomePath(
+          authSession.homeMode(),
+          authSession.homeModuleKey(),
           authSession.permissions(),
           authSession.extensions(),
-          authSession.menuSettings(),
         );
         const narrow = window.matchMedia('(max-width: 767px)').matches;
-        window.location.assign(narrow ? '/m' : (target ?? '/admin'));
+        window.location.assign(narrow ? '/m' : target);
         return;
       }
       const serverError = apiError as { message?: string } | undefined;

@@ -67,6 +67,13 @@ export interface BuildMenuInput {
 }
 
 export const NAV_GROUPS: readonly NavGroupDefinition[] = [
+  {
+    key: 'workbench',
+    label: '工作台',
+    domain: 'workbench',
+    iconKey: 'layout-dashboard',
+    defaultSort: 5,
+  },
   { key: 'design', label: '设计', domain: 'packaging', iconKey: 'ruler', defaultSort: 10 },
   {
     key: 'sales',
@@ -87,6 +94,16 @@ export const NAV_GROUPS: readonly NavGroupDefinition[] = [
 ];
 
 export const NAV_ITEMS: readonly NavItemDefinition[] = [
+  {
+    key: 'workbench.home',
+    moduleKey: 'sawmill_workbench',
+    groupKey: 'workbench',
+    title: '经营工作台',
+    href: '/admin/workbench',
+    scope: 'workbench:view',
+    iconKey: 'gauge',
+    defaultSort: 10,
+  },
   {
     key: 'packaging.list',
     moduleKey: 'packaging',
@@ -212,6 +229,16 @@ export const NAV_ITEMS: readonly NavItemDefinition[] = [
     defaultSort: 20,
   },
 ];
+
+/** 模块的规范首页项：租户首页模式选该模块时，首页标签与登录落地都指向它。
+ *  当前取目录中该模块的第一个菜单项；多菜单项模块需要指定其他首页时再补显式映射。 */
+export function homeNavItemForModule(moduleKey: string): NavItemDefinition | null {
+  return NAV_ITEMS.find((item) => item.moduleKey === moduleKey) ?? null;
+}
+
+export function homePathForModule(moduleKey: string): string | null {
+  return homeNavItemForModule(moduleKey)?.href ?? null;
+}
 
 const groupIndex = new Map(NAV_GROUPS.map((group, index) => [group.key, index]));
 const itemIndex = new Map(NAV_ITEMS.map((item, index) => [item.key, index]));

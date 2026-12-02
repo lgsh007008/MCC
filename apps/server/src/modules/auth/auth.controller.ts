@@ -145,7 +145,8 @@ export class AuthController {
         features: result.features,
         extensions: result.extensions,
         menuSettings: result.menuSettings,
-        defaultModuleKey: result.defaultModuleKey,
+        homeMode: result.homeMode,
+        homeModuleKey: result.homeModuleKey,
         mustChangePassword: result.mustChangePassword,
         themePalette: result.themePalette,
       };
@@ -258,7 +259,8 @@ export class AuthController {
       features: result.features,
       extensions: result.extensions,
       menuSettings: result.menuSettings,
-      defaultModuleKey: result.defaultModuleKey,
+      homeMode: result.homeMode,
+      homeModuleKey: result.homeModuleKey,
       mustChangePassword: result.mustChangePassword,
       themePalette: result.themePalette,
     };
@@ -340,7 +342,8 @@ export class AuthController {
         features: result.features,
         extensions: result.extensions,
         menuSettings: result.menuSettings,
-        defaultModuleKey: result.defaultModuleKey,
+        homeMode: result.homeMode,
+        homeModuleKey: result.homeModuleKey,
         mustChangePassword: result.mustChangePassword,
         themePalette: result.themePalette,
       };

@@ -54,21 +54,35 @@ export class TenantDetailDto {
   @ApiProperty({ type: () => [TenantFeatureOverrideDto], description: '只含与套餐不同的覆盖项' })
   overrides!: TenantFeatureOverrideDto[];
 
+  @ApiProperty({
+    type: String,
+    enum: ['generic', 'module'],
+    description: '首页模式（R-平台布局-005）：通用首页 / 指定模块首页',
+  })
+  homeMode!: 'generic' | 'module';
+
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    description: '登录默认落地模块（R-租户-005）；空表示登录后进首页',
+    description: '模块首页的模块标识；generic 模式为空',
   })
-  defaultModuleKey?: string | null;
+  homeModuleKey?: string | null;
 }
 
-export class TenantDefaultModuleBodyDto {
+export class TenantHomeBodyDto {
   @ApiProperty({
     type: String,
-    nullable: true,
-    description: '模块标识；null 表示清除，登录后进首页',
+    enum: ['generic', 'module'],
+    description: '首页模式：generic 通用首页 / module 指定模块首页',
   })
-  moduleKey!: string | null;
+  mode!: 'generic' | 'module';
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'module 模式必填；generic 模式必须为空',
+  })
+  moduleKey?: string | null;
 }
 
 export class TenantPlanChangeDto {

@@ -48,11 +48,33 @@ export type TenantUpdateInput = z.infer<typeof tenantUpdateSchema>;
 export const tenantStatusInputSchema = z.object({ status: tenantStatusSchema });
 export type TenantStatusInput = z.infer<typeof tenantStatusInputSchema>;
 
-// 登录默认落地（R-租户-005）：传模块标识设置，传 null 清除（登录后进首页）。
-export const tenantDefaultModuleInputSchema = z.object({
-  moduleKey: z.string().trim().min(1).max(64).nullable(),
-});
-export type TenantDefaultModuleInput = z.infer<typeof tenantDefaultModuleInputSchema>;
+// 租户首页模式（R-平台布局-005 / R-租户-005）：通用首页或指定模块首页。
+// module 模式必须有模块标识；generic 模式不允许携带模块标识。
+export const tenantHomeModeSchema = z.enum(['generic', 'module']);
+export type TenantHomeMode = z.infer<typeof tenantHomeModeSchema>;
+
+export const tenantHomeInputSchema = z
+  .object({
+    mode: tenantHomeModeSchema,
+    moduleKey: z.string().trim().min(1).max(64).nullable().default(null),
+  })
+  .superRefine((value, ctx) => {
+    if (value.mode === 'module' && !value.moduleKey) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['moduleKey'],
+        message: '请选择首页模块',
+      });
+    }
+    if (value.mode === 'generic' && value.moduleKey) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['moduleKey'],
+        message: '通用首页不能指定模块',
+      });
+    }
+  });
+export type TenantHomeInput = z.infer<typeof tenantHomeInputSchema>;
 
 export const tenantPlanInputSchema = z.object({ planId: z.string().uuid('请选择套餐') });
 export type TenantPlanInput = z.infer<typeof tenantPlanInputSchema>;

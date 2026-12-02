@@ -20,11 +20,11 @@ import {
 } from '@nestjs/swagger';
 import {
   tenantCreateSchema,
-  tenantDefaultModuleInputSchema,
   tenantExtensionCreateSchema,
   tenantExtensionStatusInputSchema,
   tenantExtensionUpdateSchema,
   tenantFeaturesInputSchema,
+  tenantHomeInputSchema,
   tenantListQuerySchema,
   tenantMenuSettingsInputSchema,
   tenantPackageInstallSchema,
@@ -32,12 +32,12 @@ import {
   tenantStatusInputSchema,
   tenantUpdateSchema,
   type TenantCreateInput,
-  type TenantDefaultModuleInput,
   type TenantExtensionCreateInput,
   type TenantExtensionStatusInput,
   type TenantExtensionSummary,
   type TenantExtensionUpdateInput,
   type TenantFeaturesInput,
+  type TenantHomeInput,
   type TenantListQuery,
   type TenantMenuSettingsInput,
   type TenantPackageInstallInput,
@@ -56,9 +56,9 @@ import { RedisService } from '../../common/redis.service.js';
 import { ZodValidationPipe } from '../../common/zod-validation.pipe.js';
 import {
   TenantCreateBodyDto,
-  TenantDefaultModuleBodyDto,
   TenantDetailDto,
   TenantFeaturesBodyDto,
+  TenantHomeBodyDto,
   TenantListDto,
   TenantPlanBodyDto,
   TenantPlanChangeDto,
@@ -283,22 +283,22 @@ export class TenantController {
     return this.tenantService.setStatus(id, body);
   }
 
-  @Put(':id/default-module')
+  @Put(':id/home')
   @RequirePlatformScopes('platform:tenant:manage')
   @PlatformAuditAction({
     domain: 'tenant',
-    action: 'update-tenant-default-module',
-    label: '设置默认落地模块',
+    action: 'update-tenant-home',
+    label: '设置租户首页',
     objectType: 'tenant',
   })
-  @ApiOperation({ summary: '设置 / 清除登录默认落地模块（只接受该租户启用中的模块）' })
-  @ApiBody({ type: TenantDefaultModuleBodyDto })
+  @ApiOperation({ summary: '设置租户首页模式：通用首页或指定模块首页（模块须已启用）' })
+  @ApiBody({ type: TenantHomeBodyDto })
   @ApiOkResponse({ type: TenantDetailDto })
-  setDefaultModule(
+  setHomeMode(
     @Param('id') id: string,
-    @Body(new ZodValidationPipe(tenantDefaultModuleInputSchema)) body: TenantDefaultModuleInput,
+    @Body(new ZodValidationPipe(tenantHomeInputSchema)) body: TenantHomeInput,
   ): Promise<TenantDetailDto> {
-    return this.tenantService.setDefaultModule(id, body.moduleKey);
+    return this.tenantService.setHomeMode(id, body);
   }
 
   @Put(':id/plan')

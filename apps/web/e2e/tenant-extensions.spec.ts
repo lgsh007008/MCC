@@ -114,14 +114,14 @@ test('运营停用订单扩展后租户菜单与接口失效，启用后恢复',
     await page.getByPlaceholder('请输入 11 位手机号').fill(TENANT_PHONE);
     await page.getByPlaceholder('请输入密码').fill(TENANT_PASSWORD);
     await page.getByRole('button', { name: '登录', exact: true }).click();
-    await expect(page).toHaveURL(/\/admin\/packaging-design$/);
+    await expect(page).toHaveURL(/\/admin\/workbench$/);
     await expect(page.getByRole('link', { name: '销售单', exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: '客户档案', exact: true })).toBeVisible();
 
     // 运营重新启用 → 租户刷新会话后菜单与接口恢复
     await setExtensionStatus(request, opsToken, tenantId, extensionId, 'active');
     await page.reload();
-    await expect(page).toHaveURL(/\/admin\/packaging-design$/);
+    await expect(page).toHaveURL(/\/admin\/workbench$/);
     await expect(page.getByRole('link', { name: '销售单', exact: true })).toBeVisible();
 
     const restoredLogin = await request.post('/api/v1/auth/login', {

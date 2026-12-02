@@ -95,7 +95,7 @@ test('原木领用与方木产出：PC / 移动页面与材料毛利卡可达', 
     await page.getByPlaceholder('请输入 11 位手机号').fill('13800000001');
     await page.getByPlaceholder('请输入密码').fill('Mcc@2026');
     await page.getByRole('button', { name: '登录' }).click();
-    await expect(page).toHaveURL(/\/admin\/packaging-design/);
+    await expect(page).toHaveURL(/\/admin\/workbench$/);
 
     // PC 原木领用：列表 → 详情 → 编辑
     await page.goto('/admin/production/issues');

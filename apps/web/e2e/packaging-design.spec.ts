@@ -23,6 +23,9 @@ const login = async (page: import('@playwright/test').Page): Promise<void> => {
   await page.getByPlaceholder('请输入 11 位手机号').fill(ADMIN_PHONE);
   await page.getByPlaceholder('请输入密码').fill(ADMIN_PASSWORD);
   await page.getByRole('button', { name: '登录' }).click();
+  // TN-00001 首页为工作台（R-平台布局-005）；本用例从首页进入包装设计
+  await expect(page).toHaveURL(/\/admin\/workbench$/);
+  await page.goto('/admin/packaging-design');
   await expect(page).toHaveURL(/\/admin\/packaging-design$/);
 };
 

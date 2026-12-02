@@ -229,7 +229,7 @@ export interface paths {
         patch: operations["TenantController_setStatus"];
         trace?: never;
     };
-    "/api/v1/ops/tenants/{id}/default-module": {
+    "/api/v1/ops/tenants/{id}/home": {
         parameters: {
             query?: never;
             header?: never;
@@ -237,8 +237,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 设置 / 清除登录默认落地模块（只接受该租户启用中的模块） */
-        put: operations["TenantController_setDefaultModule"];
+        /** 设置租户首页模式：通用首页或指定模块首页（模块须已启用） */
+        put: operations["TenantController_setHomeMode"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1933,6 +1933,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workbench/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 经营工作台上下文：卡片目录与模块启用确认 */
+        get: operations["WorkbenchController_context"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2068,8 +2085,13 @@ export interface components {
             effectiveFeatures: string[];
             /** @description 只含与套餐不同的覆盖项 */
             overrides: components["schemas"]["TenantFeatureOverrideDto"][];
-            /** @description 登录默认落地模块（R-租户-005）；空表示登录后进首页 */
-            defaultModuleKey?: string | null;
+            /**
+             * @description 首页模式（R-平台布局-005）：通用首页 / 指定模块首页
+             * @enum {string}
+             */
+            homeMode: "generic" | "module";
+            /** @description 模块首页的模块标识；generic 模式为空 */
+            homeModuleKey?: string | null;
         };
         TenantExtensionDto: {
             id: string;
@@ -2092,7 +2114,7 @@ export interface components {
         };
         TenantExtensionCreateBodyDto: {
             name: string;
-            /** @description 代码模块标识：order / customer / purchase / supplier / production / finance / packaging */
+            /** @description 代码模块标识：order / customer / purchase / supplier / production / finance / packaging / sawmill_workbench */
             moduleKey: string;
             /** @description 租户内唯一标识，如 tn00001_order */
             extensionCode: string;
@@ -2187,9 +2209,14 @@ export interface components {
              */
             status: "active" | "suspended";
         };
-        TenantDefaultModuleBodyDto: {
-            /** @description 模块标识；null 表示清除，登录后进首页 */
-            moduleKey: string | null;
+        TenantHomeBodyDto: {
+            /**
+             * @description 首页模式：generic 通用首页 / module 指定模块首页
+             * @enum {string}
+             */
+            mode: "generic" | "module";
+            /** @description module 模式必填；generic 模式必须为空 */
+            moduleKey?: string | null;
         };
         TenantPlanBodyDto: {
             /** @description 目标套餐 id（须为启用态） */
@@ -2463,8 +2490,13 @@ export interface components {
             extensions: components["schemas"]["TenantExtensionDto"][];
             /** @description 租户菜单设置覆盖（分组 / 菜单项排序与显隐；与共享菜单目录合并） */
             menuSettings: components["schemas"]["TenantMenuSettingsDto"];
-            /** @description 登录默认落地模块（R-租户-005）；空表示进首页 */
-            defaultModuleKey: string | null;
+            /**
+             * @description 租户首页模式（R-平台布局-005）：通用首页 / 指定模块首页
+             * @enum {string}
+             */
+            homeMode: "generic" | "module";
+            /** @description 模块首页的模块标识；generic 模式为空 */
+            homeModuleKey: string | null;
             /** @description 首次登录 / 重置密码后为 true，必须先改密 */
             mustChangePassword: boolean;
             /**
@@ -2587,8 +2619,13 @@ export interface components {
             extensions: components["schemas"]["TenantExtensionDto"][];
             /** @description 租户菜单设置覆盖（刷新后重新下发） */
             menuSettings: components["schemas"]["TenantMenuSettingsDto"];
-            /** @description 登录默认落地模块（刷新后重新下发）；空表示进首页 */
-            defaultModuleKey: string | null;
+            /**
+             * @description 租户首页模式（刷新后重新下发）
+             * @enum {string}
+             */
+            homeMode: "generic" | "module";
+            /** @description 模块首页的模块标识（刷新后重新下发）；generic 模式为空 */
+            homeModuleKey: string | null;
             /** @description 待改密标志：为 true 时前端进入强制改密 */
             mustChangePassword: boolean;
             /**
@@ -4508,6 +4545,22 @@ export interface components {
             /** @description 适用单元类型；空数组表示全部可用 */
             applicableUnitTypes: string[];
         };
+        WorkbenchCardDto: {
+            /** @description 卡片标识，如 finance.summary */
+            key: string;
+            /** @description 卡片标题 */
+            title: string;
+            /** @description 卡片说明 */
+            description: string;
+            /** @description 卡片所属业务模块 */
+            moduleKey: string;
+            /** @description 查看该卡片所需的数据源 scope */
+            scope: string;
+        };
+        WorkbenchContextDto: {
+            /** @description 当前工作台可用的卡片目录 */
+            cards: components["schemas"]["WorkbenchCardDto"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -4944,7 +4997,7 @@ export interface operations {
             };
         };
     };
-    TenantController_setDefaultModule: {
+    TenantController_setHomeMode: {
         parameters: {
             query?: never;
             header?: never;
@@ -4955,7 +5008,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TenantDefaultModuleBodyDto"];
+                "application/json": components["schemas"]["TenantHomeBodyDto"];
             };
         };
         responses: {
@@ -8082,6 +8135,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackagingMaterialDto"][];
+                };
+            };
+        };
+    };
+    WorkbenchController_context: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkbenchContextDto"];
                 };
             };
         };

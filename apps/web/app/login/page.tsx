@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authSession } from '@/lib/auth/session';
-import { defaultLandingPath } from '@/lib/nav';
+import { resolveHomePath } from '@/lib/nav';
 import { api, refreshSession } from '@/lib/api';
 
 type PublicBranding = ApiSchemas['PublicTenantBrandingDto'];
@@ -149,17 +149,18 @@ export default function LoginPage(): React.ReactElement {
           permissions: data.permissions,
           role: data.role,
           mustChangePassword: data.mustChangePassword,
-          defaultModuleKey: data.defaultModuleKey,
+          homeMode: data.homeMode,
+          homeModuleKey: data.homeModuleKey,
         });
-        // 两端共用登录页：窄屏进移动 Web 入口；宽屏按租户默认落地模块进入，未配置则进首页。
-        const target = defaultLandingPath(
-          authSession.defaultModuleKey(),
+        // 两端共用登录页：窄屏进移动 Web 入口；宽屏进入租户首页目标（通用首页或模块首页）。
+        const target = resolveHomePath(
+          authSession.homeMode(),
+          authSession.homeModuleKey(),
           authSession.permissions(),
           authSession.extensions(),
-          authSession.menuSettings(),
         );
         const narrow = window.matchMedia('(max-width: 767px)').matches;
-        window.location.assign(narrow ? '/m' : (target ?? '/admin'));
+        window.location.assign(narrow ? '/m' : target);
         return;
       }
       // openapi-fetch 已消费错误响应体，必须读 error；再调 response.json() 会因 body 已用而丢失服务端提示

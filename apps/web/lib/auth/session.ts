@@ -20,8 +20,9 @@ let menuSettings: MenuSettings | null = null;
 let permissions: Scope[] | null = null;
 let role: RoleSummary | null = null;
 let mustChangePassword = false;
-// 登录默认落地模块（R-租户-005）：空表示进首页；登录 / 刷新时下发。
-let defaultModuleKey: string | null = null;
+// 租户首页模式（R-平台布局-005 / R-租户-005）：登录 / 刷新时下发。
+let homeMode: 'generic' | 'module' = 'generic';
+let homeModuleKey: string | null = null;
 
 // 会话变更订阅（design/平台布局.md §1.3）：菜单与标签标题依赖登录 / 刷新后下发的权限、
 // 功能与扩展清单；用版本号让壳层之外的组件（如 TabsProvider）也能在会话恢复后重算。
@@ -56,7 +57,8 @@ export interface AuthSessionPayload {
   permissions?: readonly string[];
   role?: RoleSummary | null;
   mustChangePassword?: boolean;
-  defaultModuleKey?: string | null;
+  homeMode?: 'generic' | 'module';
+  homeModuleKey?: string | null;
 }
 
 const readPayload = (): { sub?: string; username?: string } | null => {
@@ -100,8 +102,11 @@ export const authSession = {
     if (payload.mustChangePassword !== undefined) {
       mustChangePassword = payload.mustChangePassword;
     }
-    if (payload.defaultModuleKey !== undefined) {
-      defaultModuleKey = payload.defaultModuleKey;
+    if (payload.homeMode !== undefined) {
+      homeMode = payload.homeMode;
+    }
+    if (payload.homeModuleKey !== undefined) {
+      homeModuleKey = payload.homeModuleKey;
     }
     emitSessionChange();
   },
@@ -123,8 +128,11 @@ export const authSession = {
   mustChangePassword(): boolean {
     return mustChangePassword;
   },
-  defaultModuleKey(): string | null {
-    return defaultModuleKey;
+  homeMode(): 'generic' | 'module' {
+    return homeMode;
+  },
+  homeModuleKey(): string | null {
+    return homeModuleKey;
   },
   clear(): void {
     accessToken = null;
@@ -134,7 +142,8 @@ export const authSession = {
     permissions = null;
     role = null;
     mustChangePassword = false;
-    defaultModuleKey = null;
+    homeMode = 'generic';
+    homeModuleKey = null;
     emitSessionChange();
   },
 };
@@ -175,7 +184,11 @@ export function currentMenuSettings(): MenuSettings | null {
   return menuSettings;
 }
 
-// 登录默认落地模块（R-租户-005）：空表示进首页。
-export function currentDefaultModuleKey(): string | null {
-  return defaultModuleKey;
+// 租户首页模式（R-平台布局-005 / R-租户-005）。
+export function currentHomeMode(): 'generic' | 'module' {
+  return homeMode;
+}
+
+export function currentHomeModuleKey(): string | null {
+  return homeModuleKey;
 }

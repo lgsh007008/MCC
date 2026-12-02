@@ -1,20 +1,25 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { hasPermission } from '@mcc/shared';
 import {
   currentExtensions,
   currentFeatures,
+  currentHomeMode,
+  currentHomeModuleKey,
   currentPermissions,
   currentUsername,
   useAuthSessionVersion,
 } from '@/lib/auth/session';
-import { platformNavItems, visibleNavGroups } from '@/lib/nav';
+import { platformNavItems, resolveHomePath, visibleNavGroups } from '@/lib/nav';
 
-// 首页（product/平台布局.md R-平台布局-004）：
-// 容器归内核、始终可用；内容按当前租户启用扩展与账号权限实时推导，不发请求。
-// 登录落地由登录页按租户默认模块决定，本页不再跳转，点「首页」标签即可停留。
+// 首页（product/平台布局.md R-平台布局-004 / R-平台布局-005）：
+// 容器归内核、始终可用；通用首页内容按当前租户启用扩展与账号权限实时推导，不发请求。
+// 模块首页模式下 /admin 是首页别名：本页重定向到模块首页，不生成第二个「首页」标签。
 export default function AdminHomePage() {
+  const router = useRouter();
   // 会话只存内存、整页加载后由壳层静默刷新恢复；订阅版本号，恢复后重新渲染。
   const sessionVersion = useAuthSessionVersion();
   void sessionVersion;
@@ -23,7 +28,30 @@ export default function AdminHomePage() {
   const permissions = currentPermissions();
   const features = currentFeatures();
   const username = currentUsername();
-  const loading = extensions === null;
+  const loading = extensions === null || permissions === null;
+  // 模块首页模式下 /admin 是别名：重定向到首页目标，不生成第二个「首页」标签。
+  const homePath = loading
+    ? null
+    : resolveHomePath(
+        currentHomeMode(),
+        currentHomeModuleKey(),
+        permissions,
+        extensions,
+      );
+  useEffect(() => {
+    if (homePath && homePath !== '/admin') {
+      router.replace(homePath);
+    }
+  }, [homePath, router]);
+
+  if (homePath && homePath !== '/admin') {
+    return (
+      <div className="flex flex-1 items-center justify-center p-7 text-sm text-muted-foreground">
+        正在打开首页…
+      </div>
+    );
+  }
+
   const groups = loading ? [] : visibleNavGroups(permissions, features, extensions);
   const platformItems = platformNavItems.filter(
     (item) =>

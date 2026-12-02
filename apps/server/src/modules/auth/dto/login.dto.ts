@@ -95,10 +95,17 @@ export class LoginResponseDto {
 
   @ApiProperty({
     type: String,
-    nullable: true,
-    description: '登录默认落地模块（R-租户-005）；空表示进首页',
+    enum: ['generic', 'module'],
+    description: '租户首页模式（R-平台布局-005）：通用首页 / 指定模块首页',
   })
-  defaultModuleKey!: string | null;
+  homeMode!: 'generic' | 'module';
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '模块首页的模块标识；generic 模式为空',
+  })
+  homeModuleKey!: string | null;
 
   @ApiProperty({ type: Boolean, description: '首次登录 / 重置密码后为 true，必须先改密' })
   mustChangePassword!: boolean;
@@ -147,10 +154,17 @@ export class RefreshResponseDto {
 
   @ApiProperty({
     type: String,
-    nullable: true,
-    description: '登录默认落地模块（刷新后重新下发）；空表示进首页',
+    enum: ['generic', 'module'],
+    description: '租户首页模式（刷新后重新下发）',
   })
-  defaultModuleKey!: string | null;
+  homeMode!: 'generic' | 'module';
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '模块首页的模块标识（刷新后重新下发）；generic 模式为空',
+  })
+  homeModuleKey!: string | null;
 
   @ApiProperty({ type: Boolean, description: '待改密标志：为 true 时前端进入强制改密' })
   mustChangePassword!: boolean;

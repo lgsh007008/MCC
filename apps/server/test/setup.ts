@@ -75,6 +75,7 @@ const TEST_EXTENSION_MODULES = [
   { moduleKey: 'production', name: '生产与库存' },
   { moduleKey: 'finance', name: '财务' },
   { moduleKey: 'packaging', name: '包装设计' },
+  { moduleKey: 'sawmill_workbench', name: '经营工作台' },
 ] as const;
 for (const moduleMeta of TEST_EXTENSION_MODULES) {
   await prisma.tenantFeatureDefinition.upsert({

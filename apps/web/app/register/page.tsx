@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { authSession } from '@/lib/auth/session';
-import { defaultLandingPath } from '@/lib/nav';
+import { resolveHomePath } from '@/lib/nav';
 import { api } from '@/lib/api';
 
 // 自助注册页（product/账号与权限.md R-账号与权限-005 / design/账号与权限.md §7）：
@@ -92,16 +92,17 @@ export default function RegisterPage(): React.ReactElement {
           permissions: data.permissions,
           role: data.role,
           mustChangePassword: data.mustChangePassword,
-          defaultModuleKey: data.defaultModuleKey,
+          homeMode: data.homeMode,
+          homeModuleKey: data.homeModuleKey,
         });
-        const target = defaultLandingPath(
-          authSession.defaultModuleKey(),
+        const target = resolveHomePath(
+          authSession.homeMode(),
+          authSession.homeModuleKey(),
           authSession.permissions(),
           authSession.extensions(),
-          authSession.menuSettings(),
         );
         const narrow = window.matchMedia('(max-width: 767px)').matches;
-        window.location.assign(narrow ? '/m' : (target ?? '/admin'));
+        window.location.assign(narrow ? '/m' : target);
         return;
       }
       // openapi-fetch 已消费错误响应体，必须读 error；再调 response.json() 会因 body 已用而丢失服务端提示

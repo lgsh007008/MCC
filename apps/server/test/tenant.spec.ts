@@ -201,7 +201,7 @@ describe('平台运营与多租户（契约/集成）', () => {
     expect(notAvailable.body.code).toBe('MODULE_NOT_AVAILABLE');
   });
 
-  it('可登记模块按可用性过滤：非绑定租户为空，TN-00001 六个，TN-00002 仅包装设计', async () => {
+  it('可登记模块按可用性过滤：非绑定租户为空，TN-00001 七个，TN-00002 仅包装设计', async () => {
     const none = await ops(
       http().get(`/${API_PREFIX}/ops/tenants/${tenantId}/extension-modules`),
     );
@@ -226,7 +226,15 @@ describe('平台运营与多租户（契约/集成）', () => {
     expect(available.status).toBe(200);
     expect(
       available.body.items.map((item: { moduleKey: string }) => item.moduleKey),
-    ).toEqual(['order', 'customer', 'purchase', 'supplier', 'production', 'finance']);
+    ).toEqual([
+      'order',
+      'customer',
+      'purchase',
+      'supplier',
+      'production',
+      'finance',
+      'sawmill_workbench',
+    ]);
 
     if (boundCreated) {
       await prisma.client.tenant.deleteMany({ where: { id: boundId } });
@@ -485,21 +493,26 @@ describe('平台运营与多租户（契约/集成）', () => {
     expect(manual.body.code).toBe('MODULE_NOT_AVAILABLE');
   });
 
-  it('登录默认落地：只接受启用中模块，停用后自动清空，登录响应下发', async () => {
-    const setDefault = (moduleKey: string | null) =>
-      ops(http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/default-module`)).send({ moduleKey });
+  it('租户首页模式：只接受启用中模块，停用后自动回到通用首页，登录响应下发', async () => {
+    const setHome = (mode: 'generic' | 'module', moduleKey: string | null) =>
+      ops(http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/home`)).send({ mode, moduleKey });
 
-    const unsupported = await setDefault('nope');
+    const unsupported = await setHome('module', 'nope');
     expect(unsupported.status).toBe(400);
     expect(unsupported.body.code).toBe('UNSUPPORTED_MODULE');
 
-    const notActive = await setDefault('finance');
+    const notActive = await setHome('module', 'finance');
     expect(notActive.status).toBe(400);
     expect(notActive.body.code).toBe('MODULE_NOT_ACTIVE');
 
-    const set = await setDefault('customer');
+    // 模式与模块标识必须匹配：模块模式必须指定模块，通用首页不能带模块
+    expect((await setHome('module', null)).status).toBe(400);
+    expect((await setHome('generic', 'customer')).status).toBe(400);
+
+    const set = await setHome('module', 'customer');
     expect(set.status).toBe(200);
-    expect(set.body.defaultModuleKey).toBe('customer');
+    expect(set.body.homeMode).toBe('module');
+    expect(set.body.homeModuleKey).toBe('customer');
 
     const login = await http().post(`/${API_PREFIX}/auth/login`).send({
       phone: tenantAdminPhone,
@@ -507,9 +520,10 @@ describe('平台运营与多租户（契约/集成）', () => {
       rememberMe: false,
     });
     expect(login.status).toBe(200);
-    expect(login.body.defaultModuleKey).toBe('customer');
+    expect(login.body.homeMode).toBe('module');
+    expect(login.body.homeModuleKey).toBe('customer');
 
-    // 停用默认落地模块 → 自动清空，避免指向已关闭模块
+    // 停用首页模块 → 自动回到通用首页，避免指向已关闭模块
     const list = await ops(http().get(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions`));
     const customer = (list.body.items as Array<{ id: string; moduleKey: string }>).find(
       (item) => item.moduleKey === 'customer',
@@ -522,7 +536,8 @@ describe('平台运营与多租户（契约/集成）', () => {
 
     const detail = await ops(http().get(`/${API_PREFIX}/ops/tenants/${tenantId}`));
     expect(detail.status).toBe(200);
-    expect(detail.body.defaultModuleKey).toBeNull();
+    expect(detail.body.homeMode).toBe('generic');
+    expect(detail.body.homeModuleKey).toBeNull();
   });
 
   it('改套餐即时生效且不影响业务模块；包装设计过渡期仍走功能门；停用租户后旧令牌立即失效', async () => {

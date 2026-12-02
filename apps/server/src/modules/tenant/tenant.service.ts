@@ -5,6 +5,7 @@ import {
   NAV_GROUPS,
   NAV_ITEMS,
   diffFeatures,
+  homePathForModule,
   isFeatureCode,
   normalizeOverrides,
   resolveEffectiveFeatures,
@@ -23,6 +24,7 @@ import {
   type TenantExtensionSummary,
   type TenantExtensionUpdateInput,
   type TenantFeaturesInput,
+  type TenantHomeInput,
   type TenantListQuery,
   type TenantMenuSettingsInput,
   type TenantPackageInstallInput,
@@ -90,6 +92,7 @@ const EXTENSION_MODULES: Record<
   production: { name: '生产与库存', availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
   finance: { name: '财务', availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
   packaging: { name: '包装设计', availability: { scope: 'tenant', tenantCode: 'TN-00002' } },
+  sawmill_workbench: { name: '经营工作台', availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
 };
 type ExtensionModuleKey = keyof typeof EXTENSION_MODULES;
 const isExtensionModuleKey = (value: string): value is ExtensionModuleKey =>
@@ -142,7 +145,8 @@ export interface TenantSummary {
   status: 'active' | 'suspended';
   sessionEpoch: number;
   maxAccounts: number;
-  defaultModuleKey: string | null;
+  homeMode: 'generic' | 'module';
+  homeModuleKey: string | null;
 }
 
 type TenantRow = {
@@ -154,7 +158,8 @@ type TenantRow = {
   source: string;
   sessionEpoch: number;
   note: string;
-  defaultModuleKey: string | null;
+  homeMode: string;
+  homeModuleKey: string | null;
   createdAt: Date;
   plan: { id: string; name: string; maxAccounts: number };
 };
@@ -478,22 +483,19 @@ export class TenantService {
       where: { id: extensionId },
       data: { status: input.status.toUpperCase() as 'ACTIVE' | 'DISABLED' | 'ARCHIVED' },
     });
-    // 停用 / 归档默认落地模块时同步清空，避免留下指向已关闭模块的配置（R-租户-005）
+    // 停用 / 归档首页模块时同步回退通用首页，避免留下指向已关闭模块的配置（R-平台布局-005）
     if (input.status !== 'active') {
       await this.prisma.client.tenant.updateMany({
-        where: { id: tenantId, defaultModuleKey: existing.moduleKey },
-        data: { defaultModuleKey: null },
+        where: { id: tenantId, homeMode: 'MODULE', homeModuleKey: existing.moduleKey },
+        data: { homeMode: 'GENERIC', homeModuleKey: null },
       });
     }
     await this.invalidateExtensionCache(tenantId);
     return this.toExtensionDto(row);
   }
 
-  /** 设置 / 清除登录默认落地（R-租户-005）：只接受该租户启用中的模块 */
-  async setDefaultModule(
-    tenantId: string,
-    moduleKey: string | null,
-  ): Promise<TenantDetailDto> {
+  /** 设置租户首页模式（R-平台布局-005 / R-租户-005）：模块首页只接受启用中的模块 */
+  async setHomeMode(tenantId: string, input: TenantHomeInput): Promise<TenantDetailDto> {
     const tenant = await this.prisma.client.tenant.findUnique({
       where: { id: tenantId },
       select: { id: true },
@@ -501,21 +503,29 @@ export class TenantService {
     if (!tenant) {
       throw problem(404, 'NOT_FOUND', '租户不存在');
     }
-    if (moduleKey !== null) {
-      if (!isExtensionModuleKey(moduleKey)) {
+    let moduleKey: string | null = null;
+    if (input.mode === 'module') {
+      moduleKey = input.moduleKey;
+      if (!moduleKey || !isExtensionModuleKey(moduleKey)) {
         throw problem(400, 'UNSUPPORTED_MODULE', '不支持的扩展模块');
+      }
+      if (!homePathForModule(moduleKey)) {
+        throw problem(400, 'HOME_UNSUPPORTED', '该模块没有可用的首页页面');
       }
       const active = await this.prisma.client.tenantFeatureDefinition.findFirst({
         where: { tenantId, moduleKey, status: 'ACTIVE' },
         select: { id: true },
       });
       if (!active) {
-        throw problem(400, 'MODULE_NOT_ACTIVE', '该模块未启用，不能设为默认落地');
+        throw problem(400, 'MODULE_NOT_ACTIVE', '该模块未启用，不能设为首页');
       }
     }
     await this.prisma.client.tenant.update({
       where: { id: tenantId },
-      data: { defaultModuleKey: moduleKey },
+      data: {
+        homeMode: input.mode === 'module' ? 'MODULE' : 'GENERIC',
+        homeModuleKey: moduleKey,
+      },
     });
     return this.detailOf(tenantId);
   }
@@ -1127,7 +1137,8 @@ export class TenantService {
     planId: string;
     status: string;
     sessionEpoch: number;
-    defaultModuleKey: string | null;
+    homeMode: string;
+    homeModuleKey: string | null;
     plan: { maxAccounts: number };
   }): TenantSummary {
     return {
@@ -1138,7 +1149,8 @@ export class TenantService {
       status: row.status === 'ACTIVE' ? 'active' : 'suspended',
       sessionEpoch: row.sessionEpoch,
       maxAccounts: row.plan.maxAccounts,
-      defaultModuleKey: row.defaultModuleKey,
+      homeMode: row.homeMode === 'MODULE' ? 'module' : 'generic',
+      homeModuleKey: row.homeModuleKey,
     };
   }
 
@@ -1204,7 +1216,8 @@ export class TenantService {
         overrides,
       ),
       overrides,
-      defaultModuleKey: row.defaultModuleKey,
+      homeMode: row.homeMode === 'MODULE' ? 'module' : 'generic',
+      homeModuleKey: row.homeModuleKey,
     };
   }
 

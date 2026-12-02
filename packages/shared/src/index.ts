@@ -10,6 +10,7 @@ export * from './audit.schemas';
 export * from './audit.actions';
 export * from './module-keys';
 export * from './menu-catalog';
+export * from './workbench.cards';
 export * from './order.calc';
 export * from './purchase.calc';
 export * from './order.schemas';

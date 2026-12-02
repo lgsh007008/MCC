@@ -35,9 +35,9 @@ test('子域内登录后，从根进入按视口进 /admin', async ({ page }) =>
   await page.getByRole('button', { name: '登录' }).click();
   await expect(page).toHaveURL(/\/admin/);
 
-  // 子域根 → 302 /login?from=tenant-root → 登录页静默 refresh → /admin
+  // 子域根 → 302 /login?from=tenant-root → 登录页静默 refresh → /admin → 按首页模式进工作台
   await page.goto(`${TENANT_ORIGIN}/`);
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL(/\/admin\/workbench$/);
 });
 
 test('未知子域根落登录页统一中性提示', async ({ page }) => {

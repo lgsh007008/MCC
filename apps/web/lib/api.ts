@@ -21,6 +21,8 @@ export async function refreshSession(): Promise<boolean> {
           permissions: data.permissions,
           role: data.role,
           mustChangePassword: data.mustChangePassword,
+          homeMode: data.homeMode,
+          homeModuleKey: data.homeModuleKey,
         });
         return true;
       }

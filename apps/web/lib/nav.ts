@@ -9,7 +9,9 @@ import {
   FactoryIcon,
   FileTextIcon,
   FrameIcon,
+  GaugeIcon,
   LayersIcon,
+  LayoutDashboardIcon,
   ListChecksIcon,
   RulerIcon,
   ScrollTextIcon,
@@ -23,6 +25,7 @@ import {
 } from 'lucide-react';
 import {
   hasPermission,
+  homeNavItemForModule,
   buildMenu,
   type FeatureCode,
   type MenuSettings,
@@ -63,6 +66,8 @@ export interface NavGroup {
 }
 
 const NAV_ICONS: Record<string, LucideIcon> = {
+  'layout-dashboard': LayoutDashboardIcon,
+  gauge: GaugeIcon,
   ruler: RulerIcon,
   'shopping-cart': ShoppingCartIcon,
   truck: TruckIcon,
@@ -142,30 +147,50 @@ export function visibleNavGroups(
   return [...staticGroups, ...dynamicGroups];
 }
 
-/** 租户配置的默认落地（R-租户-005）：模块标识 → 该模块第一个可见且有权限的菜单项。
- *  模块未启用、被运营隐藏或当前账号无权限时返回 null，由调用方回首页。 */
-export function defaultLandingPath(
-  defaultModuleKey: string | null,
-  permissions: readonly string[] | null,
+/** 通用首页路径：首页模式的兜底页，也是 `/admin` 别名。 */
+export const GENERIC_HOME_PATH = '/admin';
+
+/** 租户首页目标（R-平台布局-005 / R-租户-005）：
+ *  MODULE 模式下取该模块的规范首页项；模块未启用或当前账号无页面权限时回退通用首页。
+ *  首页目标不受菜单显隐影响——首页入口由配置决定，不因菜单设置被隐藏而失效。 */
+export function resolveHomePath(
+  homeMode: 'generic' | 'module',
+  homeModuleKey: string | null,
+  permissions: readonly Scope[] | null,
   extensions: readonly TenantExtensionSummary[] | null,
-  menuSettings: MenuSettings | null = null,
-): string | null {
-  if (!defaultModuleKey) {
-    return null;
+): string {
+  if (homeMode !== 'module' || !homeModuleKey) {
+    return GENERIC_HOME_PATH;
   }
-  if (!(extensions ?? []).some((item) => item.moduleKey === defaultModuleKey)) {
-    return null;
+  if (
+    !(extensions ?? []).some(
+      (item) => item.moduleKey === homeModuleKey && item.status === 'active',
+    )
+  ) {
+    return GENERIC_HOME_PATH;
   }
-  const groups = visibleNavGroups(
-    permissions as readonly Scope[] | null,
-    null,
-    extensions,
-    menuSettings,
-  );
-  const item = groups
-    .flatMap((group) => group.items)
-    .find((entry) => entry.moduleKey === defaultModuleKey);
-  return item?.href ?? null;
+  const item = homeNavItemForModule(homeModuleKey);
+  if (!item) {
+    return GENERIC_HOME_PATH;
+  }
+  if (permissions !== null && !hasPermission(permissions, item.scope)) {
+    return GENERIC_HOME_PATH;
+  }
+  return item.href;
+}
+
+/** 首页模式下把首页模块的菜单项合并到「首页」标签：只隐藏与首页目标完全相同的入口，
+ *  同模块其他菜单项仍保留；分组无剩余项时整组不渲染。 */
+export function hideHomeNavItem(groups: NavGroup[], homePath: string): NavGroup[] {
+  if (homePath === GENERIC_HOME_PATH) {
+    return groups;
+  }
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.href !== homePath),
+    }))
+    .filter((group) => group.items.length > 0);
 }
 
 /** 路径 → 所需可售功能（前端路由裁剪；服务端 FeatureGuard 仍是最终边界）。
@@ -342,6 +367,9 @@ export function scopeForPath(pathname: string): Scope | null {
   }
   if (pathname.startsWith('/admin/audit-logs')) {
     return 'audit:view';
+  }
+  if (pathname.startsWith('/admin/workbench')) {
+    return 'workbench:view';
   }
   if (pathname.startsWith('/admin/purchases')) {
     return /^\/admin\/purchases\/(new|[^/]+\/edit)$/.test(pathname)

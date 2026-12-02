@@ -9,10 +9,12 @@ import {
   type TenantExtensionSummary,
 } from '@mcc/shared';
 import {
-  defaultLandingPath,
+  GENERIC_HOME_PATH,
   findNavByPath,
+  hideHomeNavItem,
   mobileEntryVisibility,
   platformNavItems,
+  resolveHomePath,
   scopeForMobilePath,
   scopeForPath,
   visibleNavGroups,
@@ -35,6 +37,7 @@ const supplierExtension = extensionOf('supplier', '供应商');
 const productionExtension = extensionOf('production', '生产与库存');
 const financeExtension = extensionOf('finance', '财务');
 const packagingExtension = extensionOf('packaging', '包装设计');
+const workbenchExtension = extensionOf('sawmill_workbench', '经营工作台');
 const allExtensions = [
   orderExtension,
   customerExtension,
@@ -43,6 +46,7 @@ const allExtensions = [
   productionExtension,
   financeExtension,
   packagingExtension,
+  workbenchExtension,
 ];
 
 const settingsOf = (input: Partial<MenuSettings>): MenuSettings => ({
@@ -73,48 +77,119 @@ describe('菜单目录', () => {
   });
 });
 
-// 登录默认落地（R-租户-005）：只认启用中的模块 + 生效菜单 + 当前账号权限。
-describe('登录默认落地', () => {
-  it('未配置或模块未启用时回首页', () => {
-    expect(defaultLandingPath(null, SYSTEM_ROLE_SCOPES, allExtensions)).toBeNull();
-    expect(defaultLandingPath('packaging', SYSTEM_ROLE_SCOPES, [])).toBeNull();
+// 租户首页目标（R-平台布局-005 / R-租户-005）：由首页模式决定，
+// 只受模块启用与账号权限影响，不受菜单显隐影响。
+describe('租户首页目标', () => {
+  it('通用首页模式或未配置模块时回 /admin', () => {
+    expect(resolveHomePath('generic', null, SYSTEM_ROLE_SCOPES, allExtensions)).toBe(
+      GENERIC_HOME_PATH,
+    );
+    expect(resolveHomePath('generic', 'packaging', SYSTEM_ROLE_SCOPES, allExtensions)).toBe(
+      GENERIC_HOME_PATH,
+    );
+    expect(resolveHomePath('module', null, SYSTEM_ROLE_SCOPES, allExtensions)).toBe(
+      GENERIC_HOME_PATH,
+    );
   });
 
-  it('命中启用模块时取该模块第一个可见且有权限的菜单', () => {
-    expect(defaultLandingPath('packaging', SYSTEM_ROLE_SCOPES, allExtensions)).toBe(
+  it('模块首页模式取该模块的规范首页项', () => {
+    expect(resolveHomePath('module', 'packaging', SYSTEM_ROLE_SCOPES, allExtensions)).toBe(
       '/admin/packaging-design',
     );
-    expect(defaultLandingPath('production', SYSTEM_ROLE_SCOPES, [productionExtension])).toBe(
+    expect(resolveHomePath('module', 'sawmill_workbench', SYSTEM_ROLE_SCOPES, allExtensions)).toBe(
+      '/admin/workbench',
+    );
+    expect(resolveHomePath('module', 'production', SYSTEM_ROLE_SCOPES, [productionExtension])).toBe(
       '/admin/production/batches',
     );
   });
 
-  it('模块第一个菜单被隐藏时顺延到下一个可见菜单', () => {
-    const settings = settingsOf({
-      items: [{ key: 'production.batches', sort: 10, visible: false }],
-    });
+  it('模块未启用或已停用时回 /admin', () => {
+    expect(resolveHomePath('module', 'packaging', SYSTEM_ROLE_SCOPES, [])).toBe(
+      GENERIC_HOME_PATH,
+    );
     expect(
-      defaultLandingPath(
-        'production',
-        SYSTEM_ROLE_SCOPES,
-        [productionExtension],
-        settings,
-      ),
-    ).toBe('/admin/production/issues');
+      resolveHomePath('module', 'packaging', SYSTEM_ROLE_SCOPES, [
+        { ...packagingExtension, status: 'disabled' },
+      ]),
+    ).toBe(GENERIC_HOME_PATH);
   });
 
-  it('账号缺该模块权限时回首页', () => {
-    expect(defaultLandingPath('order', ['customer:view'], [orderExtension])).toBeNull();
+  it('账号缺该模块权限时回 /admin', () => {
+    expect(resolveHomePath('module', 'order', ['customer:view'], [orderExtension])).toBe(
+      GENERIC_HOME_PATH,
+    );
+    expect(resolveHomePath('module', 'order', SYSTEM_ROLE_SCOPES, [orderExtension])).toBe(
+      '/admin/sale-orders',
+    );
+  });
+
+  it('首页目标不受菜单显隐影响', () => {
+    const groups = hideHomeNavItem(
+      visibleNavGroups(
+        SYSTEM_ROLE_SCOPES,
+        null,
+        [productionExtension],
+        settingsOf({ items: [{ key: 'production.batches', sort: 10, visible: false }] }),
+      ),
+      '/admin/production/batches',
+    );
+    expect(
+      resolveHomePath('module', 'production', SYSTEM_ROLE_SCOPES, [productionExtension]),
+    ).toBe('/admin/production/batches');
+    expect(groups.find((group) => group.label === '生产')?.items.map((item) => item.title)).toEqual([
+      '原木领用',
+      '方木产出',
+      '库存',
+      '库存盘点',
+    ]);
+  });
+});
+
+// 首页菜单项合并（R-平台布局-005）：只隐藏与首页目标完全相同的入口。
+describe('首页菜单项合并', () => {
+  it('通用首页不隐藏任何菜单项', () => {
+    const groups = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, allExtensions);
+    expect(hideHomeNavItem(groups, GENERIC_HOME_PATH)).toBe(groups);
+  });
+
+  it('模块首页隐藏同路径菜单项，同模块其他项保留', () => {
+    const groups = hideHomeNavItem(
+      visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [productionExtension]),
+      '/admin/production/batches',
+    );
+    expect(groups.map((group) => group.label)).toEqual(['生产']);
+    expect(groups[0]?.items.map((item) => item.title)).toEqual([
+      '原木领用',
+      '方木产出',
+      '库存',
+      '库存盘点',
+    ]);
+  });
+
+  it('分组无剩余项时整组不显示', () => {
+    const groups = hideHomeNavItem(
+      visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [workbenchExtension]),
+      '/admin/workbench',
+    );
+    expect(groups).toEqual([]);
   });
 });
 
 // 菜单可见性（product/账号与权限.md R-账号与权限-003）
 describe('菜单可见性', () => {
-  it('无扩展时没有任何菜单；全部扩展时 5 个分组、12 个菜单项', () => {
+  it('无扩展时没有任何菜单；全部扩展时 6 个分组、13 个菜单项', () => {
     expect(visibleNavGroups(SYSTEM_ROLE_SCOPES).flatMap((group) => group.items)).toHaveLength(0);
     const all = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, allExtensions);
-    expect(all.map((group) => group.label)).toEqual(['设计', '销售', '采购', '生产', '财务']);
-    expect(all.flatMap((group) => group.items)).toHaveLength(12);
+    expect(all.map((group) => group.label)).toEqual([
+      '工作台',
+      '设计',
+      '销售',
+      '采购',
+      '生产',
+      '财务',
+    ]);
+    expect(all.flatMap((group) => group.items)).toHaveLength(13);
     expect(all.find((group) => group.label === '销售')?.items.map((item) => item.title)).toEqual([
       '销售单',
       '客户档案',
@@ -131,7 +206,14 @@ describe('菜单可见性', () => {
         items: [{ key: 'customer.list', sort: 5, visible: true }],
       }),
     );
-    expect(all.map((group) => group.label)).toEqual(['采购', '设计', '销售', '生产', '财务']);
+    expect(all.map((group) => group.label)).toEqual([
+      '工作台',
+      '采购',
+      '设计',
+      '销售',
+      '生产',
+      '财务',
+    ]);
     expect(all.find((group) => group.label === '销售')?.items.map((item) => item.title)).toEqual([
       '客户档案',
       '销售单',
@@ -199,6 +281,14 @@ describe('菜单可见性', () => {
     expect(design?.items.map((item) => item.title)).toEqual(['包装设计']);
     expect(design?.items[0]?.href).toBe('/admin/packaging-design');
   });
+
+  it('经营工作台在独立的「工作台」分组（随 sawmill_workbench 扩展出现）', () => {
+    const workbench = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [workbenchExtension]).find(
+      (group) => group.label === '工作台',
+    );
+    expect(workbench?.items.map((item) => item.title)).toEqual(['经营工作台']);
+    expect(workbench?.items[0]?.href).toBe('/admin/workbench');
+  });
 });
 
 describe('平台机制页', () => {
@@ -263,6 +353,7 @@ describe('路由 scope', () => {
     expect(scopeForPath('/admin/users')).toBe('account:manage');
     expect(scopeForPath('/admin/roles')).toBe('account:manage');
     expect(scopeForPath('/admin/audit-logs')).toBe('audit:view');
+    expect(scopeForPath('/admin/workbench')).toBe('workbench:view');
     expect(scopeForPath('/admin/production/batches')).toBe('production:view');
     expect(scopeForPath('/admin/production/batches/abc')).toBe('production:view');
     expect(scopeForPath('/admin/production/issues')).toBe('production:view');

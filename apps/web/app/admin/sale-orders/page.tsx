@@ -4,13 +4,14 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import type { ApiSchemas } from '@mcc/shared';
-import { ArrowDownIcon, ArrowUpIcon, EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useCan } from '@/components/auth/permission-context';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Select } from '@/components/ui/select';
+import { SortableTableHead } from '@/components/ui/sortable-table-head';
 import {
   Table,
   TableBody,
@@ -203,33 +204,6 @@ export default function SaleOrdersPage(): React.ReactElement {
     setPage(1);
   };
 
-  const SortHead = ({
-    label,
-    field,
-    right,
-  }: {
-    label: string;
-    field: SortField;
-    right?: boolean;
-  }): React.ReactElement => (
-    <TableHead className={right ? 'text-right' : undefined}>
-      <button
-        type="button"
-        className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
-        onClick={() => toggleSort(field)}
-      >
-        {label}
-        {sort.field === field ? (
-          sort.order === 'asc' ? (
-            <ArrowUpIcon className="size-3.5" />
-          ) : (
-            <ArrowDownIcon className="size-3.5" />
-          )
-        ) : null}
-      </button>
-    </TableHead>
-  );
-
   const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
 
   const resetFilters = (): void => {
@@ -322,12 +296,32 @@ export default function SaleOrdersPage(): React.ReactElement {
                 </TableHead>
               ) : null}
               <TableHead>编号</TableHead>
-              <SortHead label="销售日期" field="saleDate" />
+              <SortableTableHead
+                label="销售日期"
+                sortKey="saleDate"
+                activeKey={sort.field}
+                order={sort.order}
+                onSort={toggleSort}
+              />
               <TableHead>客户</TableHead>
-              <SortHead label="合计方量(m³)" field="totalVolume" right />
+              <SortableTableHead
+                label="合计方量(m³)"
+                sortKey="totalVolume"
+                activeKey={sort.field}
+                order={sort.order}
+                onSort={toggleSort}
+                align="right"
+              />
               <TableHead className="text-right">小计金额</TableHead>
               <TableHead className="text-right">其他金额</TableHead>
-              <SortHead label="合计金额" field="totalAmount" right />
+              <SortableTableHead
+                label="合计金额"
+                sortKey="totalAmount"
+                activeKey={sort.field}
+                order={sort.order}
+                onSort={toggleSort}
+                align="right"
+              />
               <TableHead>备注</TableHead>
               <TableHead className="w-24 text-right">操作</TableHead>
             </TableRow>

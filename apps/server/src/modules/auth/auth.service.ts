@@ -46,8 +46,9 @@ export interface LoginResult {
   extensions: TenantExtensionSummary[];
   // 租户菜单设置覆盖：与共享菜单目录合并后生成侧边栏（design/平台布局.md §1.3）
   menuSettings: TenantMenuSettingsDto;
-  // 登录默认落地模块（R-租户-005）：空表示进首页
-  defaultModuleKey: string | null;
+  // 租户首页模式（R-平台布局-005 / R-租户-005）：登录与首页标签使用同一目标。
+  homeMode: 'generic' | 'module';
+  homeModuleKey: string | null;
   // 租户主题色板（R-租户-006）：登录 / 刷新响应与 mcc_theme Cookie 同源
   themePalette: TenantThemeKey;
 }
@@ -243,7 +244,8 @@ export class AuthService {
       features,
       extensions,
       menuSettings,
-      defaultModuleKey: tenant.defaultModuleKey,
+      homeMode: tenant.homeMode,
+      homeModuleKey: tenant.homeModuleKey,
       themePalette,
     };
   }
@@ -295,7 +297,8 @@ export class AuthService {
     features: string[];
     extensions: TenantExtensionSummary[];
     menuSettings: TenantMenuSettingsDto;
-    defaultModuleKey: string | null;
+    homeMode: 'generic' | 'module';
+    homeModuleKey: string | null;
     mustChangePassword: boolean;
     themePalette: TenantThemeKey;
   }> {
@@ -350,7 +353,8 @@ export class AuthService {
       features,
       extensions,
       menuSettings,
-      defaultModuleKey: tenant.defaultModuleKey,
+      homeMode: tenant.homeMode,
+      homeModuleKey: tenant.homeModuleKey,
       mustChangePassword: record.user.mustChangePassword,
       themePalette,
     };

@@ -27,7 +27,7 @@ test('表单/详情固定页头页脚，详情明细区内部滚动', async ({ p
   await page.getByPlaceholder('请输入 11 位手机号').fill('13800000001');
   await page.getByPlaceholder('请输入密码').fill('Mcc@2026');
   await page.getByRole('button', { name: '登录' }).click();
-  await expect(page).toHaveURL(/\/admin\/packaging-design$/);
+  await expect(page).toHaveURL(/\/admin\/workbench$/);
 
   const refresh = await page.request.post('/api/v1/auth/refresh', { data: {} });
   const { accessToken } = (await refresh.json()) as { accessToken: string };

@@ -51,6 +51,14 @@ enum TenantSource {
   @@map("tenant_source")
 }
 
+// 租户首页模式（R-平台布局-005 / R-租户-005）：通用首页 / 指定模块首页。
+enum TenantHomeMode {
+  GENERIC
+  MODULE
+
+  @@map("tenant_home_mode")
+}
+
 // 租户品牌右栏策略（R-租户-006）：中性品牌 / 自定义图片 / 隐藏。
 enum BrandingRightPanelMode {
   NEUTRAL
@@ -92,9 +100,10 @@ model Tenant {
   sessionEpoch Int          @default(0) @map("session_epoch")
   note         String       @default("") @map("note")
 
-  // 登录默认落地模块（平台运营统一配置，R-租户-005）：空 = 登录后进首页；
-  // 只存模块标识，页面路径由前端映射，停用该扩展时自动清空。
-  defaultModuleKey String? @map("default_module_key")
+  // 首页模式（平台运营统一配置，R-平台布局-005 / R-租户-005）：
+  // GENERIC = 通用首页 /admin；MODULE = 指定模块首页，登录与首页标签都指向该模块。
+  homeMode      TenantHomeMode @default(GENERIC) @map("home_mode")
+  homeModuleKey String?        @map("home_module_key")
 
   featureOverrides     TenantFeature[]
   extensionDefinitions TenantFeatureDefinition[]

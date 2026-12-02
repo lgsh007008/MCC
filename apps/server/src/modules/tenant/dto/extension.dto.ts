@@ -43,7 +43,7 @@ export class TenantExtensionCreateBodyDto {
   @ApiProperty({ type: String })
   name!: string;
 
-  @ApiProperty({ type: String, description: '代码模块标识：order / customer / purchase / supplier / production / finance / packaging' })
+  @ApiProperty({ type: String, description: '代码模块标识：order / customer / purchase / supplier / production / finance / packaging / sawmill_workbench' })
   moduleKey!: string;
 
   @ApiProperty({ type: String, description: '租户内唯一标识，如 tn00001_order' })

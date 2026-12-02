@@ -16,7 +16,7 @@ test('角色管理：新建 / 编辑 / 复制 / 删除自定义角色', async ({
   await page.getByPlaceholder('请输入 11 位手机号').fill('13800000001');
   await page.getByPlaceholder('请输入密码').fill('Mcc@2026');
   await page.getByRole('button', { name: '登录' }).click();
-  await expect(page).toHaveURL(/\/admin\/packaging-design$/);
+  await expect(page).toHaveURL(/\/admin\/workbench$/);
 
   await page.goto('/admin/roles');
   await expect(page.getByRole('heading', { name: '角色' })).toBeVisible();

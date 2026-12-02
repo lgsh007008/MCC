@@ -48,7 +48,7 @@ test('采购单：列表与详情展示金额，移动入口可达', async ({ pa
     await page.getByPlaceholder('请输入 11 位手机号').fill('13800000001');
     await page.getByPlaceholder('请输入密码').fill('Mcc@2026');
     await page.getByRole('button', { name: '登录' }).click();
-    await expect(page).toHaveURL(/\/admin\/packaging-design/);
+    await expect(page).toHaveURL(/\/admin\/workbench$/);
 
     await page.goto('/admin/purchases');
     await expect(page.getByText(supplierName).first()).toBeVisible();
@@ -57,7 +57,16 @@ test('采购单：列表与详情展示金额，移动入口可达', async ({ pa
     await expect(page.locator('input[type="date"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '采购日期' })).toBeVisible();
     await expect(page.getByRole('button', { name: '合计金额' })).toBeVisible();
+    // 排序可发现性：可排序列带 aria-sort（默认采购日期倒序），不可排序列没有
+    const purchaseDateHead = page.getByRole('columnheader', { name: '采购日期' });
+    const totalAmountHead = page.getByRole('columnheader', { name: '合计金额' });
+    const supplierHead = page.getByRole('columnheader', { name: '供应商' });
+    await expect(purchaseDateHead).toHaveAttribute('aria-sort', 'descending');
+    await expect(totalAmountHead).toHaveAttribute('aria-sort', 'none');
+    await expect(supplierHead).not.toHaveAttribute('aria-sort');
     await page.getByRole('button', { name: '合计金额' }).click();
+    await expect(totalAmountHead).toHaveAttribute('aria-sort', 'descending');
+    await expect(purchaseDateHead).toHaveAttribute('aria-sort', 'none');
     await expect(page.getByText('120.00').first()).toBeVisible();
 
     // 多选：选中一行出现批量删除按钮，取消后按钮消失

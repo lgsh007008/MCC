@@ -45,7 +45,9 @@ test.beforeEach(async ({ page }) => {
   await page.getByPlaceholder('请输入 11 位手机号').fill('13800000001');
   await page.getByPlaceholder('请输入密码').fill('Mcc@2026');
   await page.getByRole('button', { name: '登录' }).click();
-  await expect(page).toHaveURL(/\/admin\/packaging-design$/);
+  await expect(page).toHaveURL(/\/admin\/workbench$/);
+  // 切到包装设计，保持设计分组为当前分组（首页标签仍固定最左）
+  await page.goto('/admin/packaging-design');
   await expect(page.getByRole('button', { name: '收起侧边栏' })).toBeVisible();
 });
 
@@ -115,9 +117,9 @@ test('头部只显示图标，选中态只用底色与字重区分', async ({ pa
   const header = page.locator('[data-sidebar="header"]');
   await expect(header.getByRole('link', { name: '合拍' })).toHaveAttribute(
     'href',
-    '/admin',
+    '/admin/workbench',
   );
-  await expect(header.getByRole('img', { name: '合拍' })).toBeVisible();
+  await expect(header.locator('img')).toBeVisible();
   await expect(header).toHaveText(/^\s*$/);
 
   await collapseSidebar(page);

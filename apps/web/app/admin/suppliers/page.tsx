@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BanIcon, CircleCheckIcon, EyeIcon, PencilIcon, Trash2Icon, ArrowDownIcon, ArrowUpIcon } from 'lucide-react';
+import { BanIcon, CircleCheckIcon, EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { absMoney } from '@mcc/shared';
 import type { ApiSchemas } from '@mcc/shared';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { SortableTableHead } from '@/components/ui/sortable-table-head';
 import {
   Table,
   TableBody,
@@ -384,23 +385,16 @@ export default function SuppliersPage(): React.ReactElement {
               <TableHead>状态</TableHead>
               <TableHead className="text-right">应付</TableHead>
               <TableHead>备注</TableHead>
-              <TableHead>
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
-                  onClick={() => {
-                    setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
-                    setPage(1);
-                  }}
-                >
-                  创建日期
-                  {sortOrder === 'asc' ? (
-                    <ArrowUpIcon className="size-3.5" />
-                  ) : (
-                    <ArrowDownIcon className="size-3.5" />
-                  )}
-                </button>
-              </TableHead>
+              <SortableTableHead
+                label="创建日期"
+                sortKey="createdAt"
+                activeKey="createdAt"
+                order={sortOrder}
+                onSort={() => {
+                  setSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+                  setPage(1);
+                }}
+              />
               <TableHead className="w-28 text-right">操作</TableHead>
             </TableRow>
           </TableHeader>

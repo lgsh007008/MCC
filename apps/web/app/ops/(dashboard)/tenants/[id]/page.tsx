@@ -127,8 +127,9 @@ export default function OpsTenantDetailPage({
     packageKey: '',
     moduleKeys: new Set<string>(),
   });
-  const [defaultOpen, setDefaultOpen] = useState(false);
-  const [defaultModule, setDefaultModule] = useState('');
+  const [homeOpen, setHomeOpen] = useState(false);
+  const [homeModeInput, setHomeModeInput] = useState<'generic' | 'module'>('generic');
+  const [homeModule, setHomeModule] = useState('');
 
   // Next 15 的 params 为 Promise，客户端组件用 use() 解包
   const resolvedId = useMemo(() => id, [id]);
@@ -217,13 +218,16 @@ export default function OpsTenantDetailPage({
   const registerableModules = registerableModulesQuery.data?.items ?? [];
 
   const activeExtensions = extensions.filter((item) => item.status === 'active');
-  const defaultModuleLabel =
-    activeExtensions.find((item) => item.moduleKey === detail?.defaultModuleKey)?.name ??
-    (detail?.defaultModuleKey ? detail.defaultModuleKey : '未设置（登录进首页）');
-  const defaultModuleOptions = [
-    { value: '', label: '不设置（登录进首页）' },
-    ...activeExtensions.map((item) => ({ value: item.moduleKey, label: item.name })),
-  ];
+  const homeModuleOptions = activeExtensions.map((item) => ({
+    value: item.moduleKey,
+    label: item.name,
+  }));
+  const currentHomeLabel =
+    detail?.homeMode === 'module'
+      ? activeExtensions.find((item) => item.moduleKey === detail.homeModuleKey)?.name ??
+        detail.homeModuleKey ??
+        '未知模块'
+      : '通用首页';
 
   const packagesQuery = useQuery({
     queryKey: ['ops-packages'],
@@ -412,23 +416,26 @@ export default function OpsTenantDetailPage({
     }
   }
 
-  async function handleSaveDefaultModule(): Promise<void> {
+  async function handleSaveHome(): Promise<void> {
     setDialogError(null);
     setSubmitting(true);
     try {
       const { error: apiError, response } = await opsApi.PUT(
-        '/api/v1/ops/tenants/{id}/default-module',
+        '/api/v1/ops/tenants/{id}/home',
         {
           params: { path: { id: resolvedId } },
-          body: { moduleKey: defaultModule === '' ? null : defaultModule },
+          body:
+            homeModeInput === 'module'
+              ? { mode: 'module', moduleKey: homeModule || null }
+              : { mode: 'generic', moduleKey: null },
         },
       );
       if (!response.ok) {
         setDialogError(apiErrorMessage(apiError, response.status));
         return;
       }
-      setDefaultOpen(false);
-      showFeedback('登录默认落地已更新，租户重新登录后生效');
+      setHomeOpen(false);
+      showFeedback('首页设置已更新，租户重新登录或刷新会话后生效');
       await invalidate();
     } catch {
       setDialogError(networkErrorMessage());
@@ -679,12 +686,12 @@ export default function OpsTenantDetailPage({
                 onClick={() => {
                   setDialogError(null);
                   clearFeedback();
-                  setDefaultModule(detail.defaultModuleKey ?? '');
-                  setDefaultOpen(true);
+                  setHomeModeInput(detail.homeMode === 'module' ? 'module' : 'generic');
+                  setHomeModule(detail.homeModuleKey ?? '');
+                  setHomeOpen(true);
                 }}
-                disabled={activeExtensions.length === 0}
               >
-                默认落地
+                首页设置
               </Button>
               <Button
                 type="button"
@@ -719,7 +726,7 @@ export default function OpsTenantDetailPage({
             </div>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            登录默认落地：{defaultModuleLabel}
+            当前首页：{currentHomeLabel}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             业务模块由「安装行业包」或手工登记开通；启用后租户重新登录即可见对应菜单，停用后接口同步拒绝。
@@ -920,30 +927,50 @@ export default function OpsTenantDetailPage({
       </Dialog>
 
       <Dialog
-        open={defaultOpen}
+        open={homeOpen}
         onOpenChange={(open) => {
           if (!open) {
             setDialogError(null);
           }
-          setDefaultOpen(open);
+          setHomeOpen(open);
         }}
       >
-        <DialogContent className="sm:max-w-[420px]">
+        <DialogContent className="sm:max-w-[440px]">
           <DialogHeader>
-            <DialogTitle>登录默认落地</DialogTitle>
+            <DialogTitle>首页设置</DialogTitle>
             <DialogDescription>
-              平台统一配置；未设置、模块停用或账号无权限时，登录后进入首页。
+              同时决定租户 PC 登录后的落地页和顶部「首页」标签内容；移动端仍进入 /m。
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="defaultModule">默认落地模块</Label>
-            <Select
-              id="defaultModule"
-              value={defaultModule}
-              onChange={setDefaultModule}
-              options={defaultModuleOptions}
-              className="w-full"
-            />
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label htmlFor="homeMode">首页模式</Label>
+              <Select
+                id="homeMode"
+                value={homeModeInput}
+                onChange={(value) => setHomeModeInput(value as 'generic' | 'module')}
+                options={[
+                  { value: 'generic', label: '通用首页（/admin）' },
+                  { value: 'module', label: '指定模块首页' },
+                ]}
+                className="w-full"
+              />
+            </div>
+            {homeModeInput === 'module' ? (
+              <div className="space-y-2">
+                <Label htmlFor="homeModule">首页模块</Label>
+                <Select
+                  id="homeModule"
+                  value={homeModule}
+                  onChange={setHomeModule}
+                  options={homeModuleOptions}
+                  className="w-full"
+                />
+                <p className="text-xs text-muted-foreground">
+                  只列当前启用中的扩展；该模块的菜单入口会合并到「首页」，不再单独显示。
+                </p>
+              </div>
+            ) : null}
           </div>
           <InlineFeedback text={dialogError} tone="error" />
           <DialogFooter>
@@ -951,7 +978,7 @@ export default function OpsTenantDetailPage({
               type="button"
               variant="outline"
               onClick={() => {
-                setDefaultOpen(false);
+                setHomeOpen(false);
                 setDialogError(null);
               }}
             >
@@ -959,8 +986,8 @@ export default function OpsTenantDetailPage({
             </Button>
             <Button
               type="button"
-              onClick={() => void handleSaveDefaultModule()}
-              disabled={submitting}
+              onClick={() => void handleSaveHome()}
+              disabled={submitting || (homeModeInput === 'module' && !homeModule)}
             >
               {submitting ? '保存中…' : '保存'}
             </Button>

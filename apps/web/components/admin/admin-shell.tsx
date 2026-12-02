@@ -64,6 +64,8 @@ import {
 import {
   featureForPath,
   findNavByPath,
+  hideHomeNavItem,
+  resolveHomePath,
   scopeForPath,
   visibleNavGroups,
   type NavGroup,
@@ -207,10 +209,12 @@ function AdminSidebar({
   groups,
   currentGroupLabel,
   currentHref,
+  homePath,
 }: {
   groups: NavGroup[];
   currentGroupLabel: string | null;
   currentHref?: string;
+  homePath: string;
 }): React.ReactElement {
   const pathname = usePathname();
   const { state, isMobile } = useSidebar();
@@ -343,7 +347,7 @@ function AdminSidebar({
       <Sidebar collapsible="icon">
         <SidebarHeader className="h-14 flex-row items-center border-b border-border px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           <Link
-            href="/admin"
+            href={homePath}
             aria-label={brand.name}
             title={brand.name}
             className="flex size-8 items-center justify-center rounded-md transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset"
@@ -575,7 +579,16 @@ function AdminShellInner({
     }
   }
 
-  const groups = visibleNavGroups(permissions, features, extensions, menuSettings);
+  const homePath = resolveHomePath(
+    authSession.homeMode(),
+    authSession.homeModuleKey(),
+    permissions,
+    extensions,
+  );
+  const groups = hideHomeNavItem(
+    visibleNavGroups(permissions, features, extensions, menuSettings),
+    homePath,
+  );
   const current = findNavByPath(pathname, groups);
   const username = currentUsername();
   // 包装设计工作台占满主内容区（design/包装设计.md §9.1 / design/平台布局.md §1.5）；
@@ -620,6 +633,7 @@ function AdminShellInner({
         groups={groups}
         currentGroupLabel={current?.groupLabel ?? null}
         currentHref={current?.itemHref}
+        homePath={homePath}
       />
 
       <SidebarInset>

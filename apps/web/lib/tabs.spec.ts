@@ -10,12 +10,16 @@ import {
   type TabsState,
 } from './tabs';
 
-const stateWith = (paths: string[], activePath?: string): TabsState => {
+const stateWith = (
+  paths: string[],
+  activePath?: string,
+  homePath: string = HOME_PATH,
+): TabsState => {
   const tabs = [
-    { path: HOME_PATH, title: HOME_TITLE, lastActiveAt: 0 },
+    { path: homePath, title: HOME_TITLE, lastActiveAt: 0 },
     ...paths.map((path, index) => ({ path, title: path, lastActiveAt: index + 1 })),
   ];
-  return { tabs, activePath: activePath ?? paths[paths.length - 1] ?? HOME_PATH };
+  return { tabs, activePath: activePath ?? paths[paths.length - 1] ?? homePath, homePath };
 };
 
 describe('deriveTabTitle', () => {
@@ -47,6 +51,18 @@ describe('tabsReducer sync', () => {
     });
     expect(next.tabs.map((tab) => tab.path)).toEqual([HOME_PATH, '/admin/sale-orders']);
     expect(next.activePath).toBe('/admin/sale-orders');
+  });
+
+  it('模块首页模式下 /admin 视为首页别名，不生成第二个首页标签', () => {
+    const state = initialTabsState('/admin/workbench');
+    const next = tabsReducer(state, {
+      type: 'sync',
+      path: '/admin',
+      title: '/admin',
+      now: 5,
+    });
+    expect(next.tabs.map((tab) => tab.path)).toEqual(['/admin/workbench']);
+    expect(next.activePath).toBe('/admin/workbench');
   });
 
   it('重复进入同一路径只激活并刷新最近使用时间', () => {
@@ -103,6 +119,13 @@ describe('tabsReducer close', () => {
     expect(next.activePath).toBe(HOME_PATH);
   });
 
+  it('模块首页模式下关闭最后一个业务标签回模块首页', () => {
+    const state = stateWith(['/a'], '/a', '/admin/workbench');
+    const next = tabsReducer(state, { type: 'close', path: '/a' });
+    expect(next.tabs.map((tab) => tab.path)).toEqual(['/admin/workbench']);
+    expect(next.activePath).toBe('/admin/workbench');
+  });
+
   it('关闭非当前标签不改变当前页', () => {
     const state = stateWith(['/a', '/b'], '/b');
     const next = tabsReducer(state, { type: 'close', path: '/a' });
@@ -143,6 +166,7 @@ describe('tabsReducer restore / reset', () => {
         { path: HOME_PATH, title: '不合法首页标题', lastActiveAt: 9 },
       ],
       activePath: '/b',
+      homePath: HOME_PATH,
     });
     expect(next.tabs.map((tab) => tab.path)).toEqual([HOME_PATH, '/b']);
     expect(next.tabs[0]?.title).toBe(HOME_TITLE);
@@ -154,26 +178,67 @@ describe('tabsReducer restore / reset', () => {
       type: 'restore',
       tabs: [{ path: '/a', title: 'A', lastActiveAt: 1 }],
       activePath: '/missing',
+      homePath: HOME_PATH,
     });
     expect(next.activePath).toBe(HOME_PATH);
   });
 
-  it('阶段切换后丢弃旧首页 /admin 标签', () => {
-    const next = tabsReducer(initialTabsState(), {
+  it('模块首页模式下还原时丢弃旧 /admin 标签', () => {
+    const next = tabsReducer(initialTabsState('/admin/workbench'), {
       type: 'restore',
       tabs: [
         { path: '/admin', title: '首页', lastActiveAt: 9 },
         { path: '/b', title: 'B', lastActiveAt: 2 },
       ],
       activePath: '/admin',
+      homePath: '/admin/workbench',
     });
-    expect(next.tabs.map((tab) => tab.path)).toEqual([HOME_PATH, '/b']);
-    expect(next.activePath).toBe(HOME_PATH);
+    expect(next.tabs.map((tab) => tab.path)).toEqual(['/admin/workbench', '/b']);
+    expect(next.activePath).toBe('/admin/workbench');
   });
 
   it('reset 回到仅首页', () => {
     const state = stateWith(['/a', '/b'], '/b');
     expect(tabsReducer(state, { type: 'reset' })).toEqual(initialTabsState());
+  });
+});
+
+describe('tabsReducer set-home', () => {
+  it('initialTabsState 支持模块首页路径', () => {
+    expect(initialTabsState('/admin/workbench')).toEqual({
+      tabs: [{ path: '/admin/workbench', title: HOME_TITLE, lastActiveAt: 0 }],
+      activePath: '/admin/workbench',
+      homePath: '/admin/workbench',
+    });
+  });
+
+  it('会话恢复后把首页槽位切到模块首页，并合并同路径标签', () => {
+    const state: TabsState = {
+      tabs: [
+        { path: HOME_PATH, title: HOME_TITLE, lastActiveAt: 9 },
+        { path: '/admin/workbench', title: '经营工作台', lastActiveAt: 3 },
+        { path: '/a', title: '/a', lastActiveAt: 4 },
+      ],
+      activePath: HOME_PATH,
+      homePath: HOME_PATH,
+    };
+    const next = tabsReducer(state, { type: 'set-home', path: '/admin/workbench' });
+    expect(next.tabs.map((tab) => tab.path)).toEqual(['/admin/workbench', '/a']);
+    expect(next.tabs[0]?.title).toBe(HOME_TITLE);
+    expect(next.activePath).toBe('/admin/workbench');
+    expect(next.homePath).toBe('/admin/workbench');
+  });
+
+  it('当前不在首页时不改变活动标签', () => {
+    const state = stateWith(['/a'], '/a');
+    const next = tabsReducer(state, { type: 'set-home', path: '/admin/workbench' });
+    expect(next.activePath).toBe('/a');
+    expect(next.tabs.map((tab) => tab.path)).toEqual(['/admin/workbench', '/a']);
+  });
+
+  it('首页路径未变化时返回原状态', () => {
+    const state = initialTabsState();
+    expect(tabsReducer(state, { type: 'set-home', path: HOME_PATH })).toBe(state);
   });
 });
 

@@ -21,6 +21,7 @@ export const SCOPES = [
   'packaging:view',
   'packaging:manage',
   'profit:view',
+  'workbench:view',
   'account:manage',
   'audit:view',
 ] as const;
@@ -133,6 +134,11 @@ export const SCOPE_DOMAINS: readonly ScopeDomain[] = [
     domain: 'profit',
     label: '材料毛利',
     scopes: [{ scope: 'profit:view', label: '查看' }],
+  },
+  {
+    domain: 'workbench',
+    label: '经营工作台',
+    scopes: [{ scope: 'workbench:view', label: '查看' }],
   },
   {
     domain: 'account',

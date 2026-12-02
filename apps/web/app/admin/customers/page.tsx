@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownIcon, ArrowUpIcon, BanIcon, CircleCheckIcon, EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { BanIcon, CircleCheckIcon, EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { absMoney } from '@mcc/shared';
 import type { ApiSchemas } from '@mcc/shared';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { SortableTableHead } from '@/components/ui/sortable-table-head';
 import {
   Table,
   TableBody,
@@ -429,39 +430,6 @@ export default function CustomersPage(): React.ReactElement {
     setPage(1);
   };
 
-  const SortHead = ({
-    label,
-    field,
-    right,
-    disabled,
-    disabledHint,
-  }: {
-    label: string;
-    field: SortField;
-    right?: boolean;
-    disabled?: boolean;
-    disabledHint?: string;
-  }): React.ReactElement => (
-    <TableHead className={right ? 'text-right' : undefined}>
-      <button
-        type="button"
-        disabled={disabled}
-        title={disabled ? disabledHint : undefined}
-        className="inline-flex items-center gap-1 transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-        onClick={() => toggleSort(field)}
-      >
-        {label}
-        {effectiveSortField === field ? (
-          effectiveSortOrder === 'asc' ? (
-            <ArrowUpIcon className="size-3.5" />
-          ) : (
-            <ArrowDownIcon className="size-3.5" />
-          )
-        ) : null}
-      </button>
-    </TableHead>
-  );
-
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const resetFilters = (): void => {
@@ -563,10 +531,13 @@ export default function CustomersPage(): React.ReactElement {
               <TableHead>客户名称</TableHead>
               <TableHead>联系信息</TableHead>
               <TableHead>状态</TableHead>
-              <SortHead
+              <SortableTableHead
                 label="累计下单方量(m³)"
-                field="totalVolume"
-                right
+                sortKey="totalVolume"
+                activeKey={effectiveSortField}
+                order={effectiveSortOrder}
+                onSort={toggleSort}
+                align="right"
                 disabled={!volumeSortable}
                 disabledHint={
                   !canViewOrders ? '无订单查看权限' : '客户数超过 500，暂不支持全量排序'
@@ -574,7 +545,13 @@ export default function CustomersPage(): React.ReactElement {
               />
               <TableHead className="text-right">欠款</TableHead>
               <TableHead>备注</TableHead>
-              <SortHead label="创建日期" field="createdAt" />
+              <SortableTableHead
+                label="创建日期"
+                sortKey="createdAt"
+                activeKey={effectiveSortField}
+                order={effectiveSortOrder}
+                onSort={toggleSort}
+              />
               <TableHead className="w-28 text-right">操作</TableHead>
             </TableRow>
           </TableHeader>

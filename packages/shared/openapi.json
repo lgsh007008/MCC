@@ -780,9 +780,9 @@
         ]
       }
     },
-    "/api/v1/ops/tenants/{id}/default-module": {
+    "/api/v1/ops/tenants/{id}/home": {
       "put": {
-        "operationId": "TenantController_setDefaultModule",
+        "operationId": "TenantController_setHomeMode",
         "parameters": [
           {
             "name": "id",
@@ -798,7 +798,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TenantDefaultModuleBodyDto"
+                "$ref": "#/components/schemas/TenantHomeBodyDto"
               }
             }
           }
@@ -815,7 +815,7 @@
             }
           }
         },
-        "summary": "设置 / 清除登录默认落地模块（只接受该租户启用中的模块）",
+        "summary": "设置租户首页模式：通用首页或指定模块首页（模块须已启用）",
         "tags": [
           "ops-tenants"
         ]
@@ -5735,6 +5735,28 @@
           "packaging"
         ]
       }
+    },
+    "/api/v1/workbench/context": {
+      "get": {
+        "operationId": "WorkbenchController_context",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkbenchContextDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "经营工作台上下文：卡片目录与模块启用确认",
+        "tags": [
+          "workbench"
+        ]
+      }
     }
   },
   "info": {
@@ -6176,10 +6198,18 @@
               "$ref": "#/components/schemas/TenantFeatureOverrideDto"
             }
           },
-          "defaultModuleKey": {
+          "homeMode": {
+            "type": "string",
+            "enum": [
+              "generic",
+              "module"
+            ],
+            "description": "首页模式（R-平台布局-005）：通用首页 / 指定模块首页"
+          },
+          "homeModuleKey": {
             "type": "string",
             "nullable": true,
-            "description": "登录默认落地模块（R-租户-005）；空表示登录后进首页"
+            "description": "模块首页的模块标识；generic 模式为空"
           }
         },
         "required": [
@@ -6194,7 +6224,8 @@
           "note",
           "createdAt",
           "effectiveFeatures",
-          "overrides"
+          "overrides",
+          "homeMode"
         ]
       },
       "TenantExtensionDto": {
@@ -6284,7 +6315,7 @@
           },
           "moduleKey": {
             "type": "string",
-            "description": "代码模块标识：order / customer / purchase / supplier / production / finance / packaging"
+            "description": "代码模块标识：order / customer / purchase / supplier / production / finance / packaging / sawmill_workbench"
           },
           "extensionCode": {
             "type": "string",
@@ -6593,17 +6624,25 @@
           "status"
         ]
       },
-      "TenantDefaultModuleBodyDto": {
+      "TenantHomeBodyDto": {
         "type": "object",
         "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "generic",
+              "module"
+            ],
+            "description": "首页模式：generic 通用首页 / module 指定模块首页"
+          },
           "moduleKey": {
             "type": "string",
             "nullable": true,
-            "description": "模块标识；null 表示清除，登录后进首页"
+            "description": "module 模式必填；generic 模式必须为空"
           }
         },
         "required": [
-          "moduleKey"
+          "mode"
         ]
       },
       "TenantPlanBodyDto": {
@@ -7343,10 +7382,18 @@
               }
             ]
           },
-          "defaultModuleKey": {
+          "homeMode": {
+            "type": "string",
+            "enum": [
+              "generic",
+              "module"
+            ],
+            "description": "租户首页模式（R-平台布局-005）：通用首页 / 指定模块首页"
+          },
+          "homeModuleKey": {
             "type": "string",
             "nullable": true,
-            "description": "登录默认落地模块（R-租户-005）；空表示进首页"
+            "description": "模块首页的模块标识；generic 模式为空"
           },
           "mustChangePassword": {
             "type": "boolean",
@@ -7374,7 +7421,8 @@
           "features",
           "extensions",
           "menuSettings",
-          "defaultModuleKey",
+          "homeMode",
+          "homeModuleKey",
           "mustChangePassword",
           "themePalette"
         ]
@@ -7642,10 +7690,18 @@
               }
             ]
           },
-          "defaultModuleKey": {
+          "homeMode": {
+            "type": "string",
+            "enum": [
+              "generic",
+              "module"
+            ],
+            "description": "租户首页模式（刷新后重新下发）"
+          },
+          "homeModuleKey": {
             "type": "string",
             "nullable": true,
-            "description": "登录默认落地模块（刷新后重新下发）；空表示进首页"
+            "description": "模块首页的模块标识（刷新后重新下发）；generic 模式为空"
           },
           "mustChangePassword": {
             "type": "boolean",
@@ -7672,7 +7728,8 @@
           "features",
           "extensions",
           "menuSettings",
-          "defaultModuleKey",
+          "homeMode",
+          "homeModuleKey",
           "mustChangePassword",
           "themePalette"
         ]
@@ -12600,6 +12657,53 @@
           "fumigation",
           "color",
           "applicableUnitTypes"
+        ]
+      },
+      "WorkbenchCardDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "卡片标识，如 finance.summary"
+          },
+          "title": {
+            "type": "string",
+            "description": "卡片标题"
+          },
+          "description": {
+            "type": "string",
+            "description": "卡片说明"
+          },
+          "moduleKey": {
+            "type": "string",
+            "description": "卡片所属业务模块"
+          },
+          "scope": {
+            "type": "string",
+            "description": "查看该卡片所需的数据源 scope"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "description",
+          "moduleKey",
+          "scope"
+        ]
+      },
+      "WorkbenchContextDto": {
+        "type": "object",
+        "properties": {
+          "cards": {
+            "description": "当前工作台可用的卡片目录",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkbenchCardDto"
+            }
+          }
+        },
+        "required": [
+          "cards"
         ]
       }
     }
