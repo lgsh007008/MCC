@@ -106,12 +106,31 @@ describe('平台运营与多租户（契约/集成）', () => {
     expect(duplicate.body.id).toBe(planId);
 
     const subdomain = `t${String(stamp).slice(-8)}`;
+    // 编号生成取业务段最大流水 +1。先补齐模块绑定租户（TN-00001 / TN-00002 / TN-00003），
+    // 确保本用例新建的租户落在非绑定编号上；否则并行 / 前置用例留下的编号会
+    // 让“非绑定租户”相关断言随执行顺序漂移。占位租户若由本用例创建，用完即删。
+    const placeholderCodes = ['TN-00001', 'TN-00002', 'TN-00003'];
+    const createdPlaceholders: string[] = [];
+    for (const code of placeholderCodes) {
+      const exists = await prisma.client.tenant.findUnique({ where: { code } });
+      if (!exists) {
+        await prisma.client.tenant.create({
+          data: { code, name: `it-占位-${code}-${stamp}`, planId, status: 'ACTIVE' },
+        });
+        createdPlaceholders.push(code);
+      }
+    }
     const created = await ops(http().post(`/${API_PREFIX}/ops/tenants`)).send({
       name: tenantName,
       planId,
       subdomain,
       note: '集成测试租户',
     });
+    if (createdPlaceholders.length > 0) {
+      await prisma.client.tenant.deleteMany({
+        where: { code: { in: createdPlaceholders } },
+      });
+    }
     expect(created.status).toBe(201);
     expect(created.body.code).toMatch(/^TN-\d{5}$/);
     expect(Number.parseInt(String(created.body.code).slice('TN-'.length), 10)).toBeLessThan(90001);
