@@ -69,8 +69,8 @@ export class SupplierController {
   @ApiQuery({ name: 'page', required: false, type: Number, description: '页码，默认 1' })
   @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页条数，默认 20（最大 100）' })
   @ApiOkResponse({ type: SupplierListDto })
-  list(@Query(new ZodValidationPipe(supplierListQuerySchema)) query: SupplierListQuery): Promise<SupplierListDto> {
-    return this.supplierService.list(query);
+  list(@CurrentUser() user: AuthUser, @Query(new ZodValidationPipe(supplierListQuerySchema)) query: SupplierListQuery): Promise<SupplierListDto> {
+    return this.supplierService.list(query, user);
   }
 
   // 注意：具体路径须声明在 :id 之前，否则会被 ParseUUIDPipe 当作 id 校验。
@@ -81,17 +81,18 @@ export class SupplierController {
   @ApiQuery({ name: 'excludeId', required: false, type: String, description: '排除的供应商 id（编辑时传自身）' })
   @ApiOkResponse({ type: SupplierNameCheckDto })
   nameCheck(
+    @CurrentUser() user: AuthUser,
     @Query(new ZodValidationPipe(supplierNameCheckQuerySchema)) query: SupplierNameCheckQuery,
   ): Promise<{ duplicate: boolean }> {
-    return this.supplierService.nameCheck(query);
+    return this.supplierService.nameCheck(query, user);
   }
 
   @Get(':id')
   @RequireScopes('supplier:view')
   @ApiOperation({ summary: '供应商详情' })
   @ApiOkResponse({ type: SupplierDto })
-  detail(@Param('id', ParseUUIDPipe) id: string): Promise<SupplierDto> {
-    return this.supplierService.detail(id);
+  detail(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<SupplierDto> {
+    return this.supplierService.detail(id, user);
   }
 
   @Post()
@@ -108,7 +109,7 @@ export class SupplierController {
   ): Promise<SupplierDto> {
     // 幂等（技术方案 §6.3）：重复提交返回首请求结果，处理中返回 409
     return withIdempotency(this.redis, user.userId, 'suppliers', idempotencyKey, () =>
-      this.supplierService.create(body),
+      this.supplierService.create(body, user),
     );
   }
 
@@ -119,10 +120,11 @@ export class SupplierController {
   @ApiBody({ type: SupplierBodyDto })
   @ApiOkResponse({ type: SupplierDto })
   update(
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(supplierUpdateSchema)) body: SupplierUpdateInput,
   ): Promise<SupplierDto> {
-    return this.supplierService.update(id, body);
+    return this.supplierService.update(id, body, user);
   }
 
   @Patch(':id/status')
@@ -132,10 +134,11 @@ export class SupplierController {
   @ApiBody({ type: SupplierStatusBodyDto })
   @ApiOkResponse({ type: SupplierDto })
   setStatus(
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(supplierStatusInputSchema)) body: SupplierStatusInput,
   ): Promise<SupplierDto> {
-    return this.supplierService.setStatus(id, body);
+    return this.supplierService.setStatus(id, body, user);
   }
 
   @Post('batch-status')
@@ -146,9 +149,10 @@ export class SupplierController {
   @ApiBody({ type: SupplierBatchStatusBodyDto })
   @ApiOkResponse({ type: SupplierBatchStatusResponseDto })
   setStatusMany(
+    @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(supplierBatchStatusInputSchema)) body: SupplierBatchStatusInput,
   ): Promise<{ updated: number }> {
-    return this.supplierService.setStatusMany(body);
+    return this.supplierService.setStatusMany(body, user);
   }
 
   @Post('batch-delete')
@@ -159,9 +163,10 @@ export class SupplierController {
   @ApiBody({ type: SupplierBatchDeleteBodyDto })
   @ApiOkResponse({ type: SupplierBatchDeleteResponseDto })
   removeMany(
+    @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(supplierBatchDeleteInputSchema)) body: SupplierBatchDeleteInput,
   ): Promise<{ deleted: number }> {
-    return this.supplierService.removeMany(body);
+    return this.supplierService.removeMany(body, user);
   }
 
   @Delete(':id')
@@ -169,7 +174,7 @@ export class SupplierController {
   @AuditAction({ domain: 'supplier', action: 'delete', label: '删除供应商', objectType: 'supplier' })
   @HttpCode(204)
   @ApiOperation({ summary: '删除供应商（软删除，编号不回收）' })
-  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-    await this.supplierService.remove(id);
+  async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    await this.supplierService.remove(id, user);
   }
 }

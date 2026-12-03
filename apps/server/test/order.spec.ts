@@ -105,6 +105,7 @@ describe('订单接口（契约/集成）', () => {
     await db.saleOrder.deleteMany({ where: { customerId } });
     await db.customer.deleteMany({ where: { name: { startsWith: 'it-order-' } } });
     await db.user.deleteMany({ where: { username: { startsWith: 'it-order-user-' } } });
+    await db.role.deleteMany({ where: { code: { startsWith: 'IT_ORDER_SELF_' } } });
     await db.eventLog.deleteMany({ where: { actorUsername: username } });
     await app.close();
   });
@@ -331,5 +332,72 @@ describe('订单接口（契约/集成）', () => {
       .delete(`/${API_PREFIX}/sale-orders/${created.id}`)
       .set('Authorization', `Bearer ${accessToken}`);
     expect(delAgain.status).toBe(404);
+  });
+
+  it('数据范围：仅本人时列表不返回他人单据，详情 404，写 403', async () => {
+    const stamp = Date.now();
+    const role = await db.role.create({
+      data: {
+        tenantId: TEST_TENANT_ID,
+        code: `IT_ORDER_SELF_${stamp}`,
+        name: `IT 订单仅本人 ${stamp}`,
+      },
+    });
+    await db.rolePermission.createMany({
+      data: ['order:view', 'order:manage'].map((scope) => ({
+        tenantId: TEST_TENANT_ID,
+        roleId: role.id,
+        scope,
+      })),
+    });
+    await db.roleDataScope.createMany({
+      data: [
+        { tenantId: TEST_TENANT_ID, roleId: role.id, scope: 'order:view', scopeType: 'SELF' },
+        { tenantId: TEST_TENANT_ID, roleId: role.id, scope: 'order:manage', scopeType: 'SELF' },
+      ],
+    });
+    const selfUsername = `it-order-user-self-${stamp}`;
+    await db.user.create({
+      data: {
+        tenantId: TEST_TENANT_ID,
+        username: selfUsername,
+        phone: testPhone(selfUsername),
+        passwordHash: await hash(password),
+        role: 'SALES',
+        roleId: role.id,
+      },
+    });
+    const login = await request(app.getHttpServer())
+      .post(`/${API_PREFIX}/auth/login`)
+      .send({ phone: testPhone(selfUsername), password, rememberMe: false });
+    expect(login.status).toBe(200);
+    const selfToken = login.body.accessToken as string;
+
+    const createdRes = await http()
+      .post(`/${API_PREFIX}/sale-orders`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ ...body(), note: '数据范围测试单' });
+    expect(createdRes.status).toBe(201);
+    expect(createdRes.body.ownerId).toBeTruthy();
+    expect(createdRes.body.ownerName).toBe(username);
+
+    const list = await http()
+      .get(`/${API_PREFIX}/sale-orders`)
+      .query({ page: 1, pageSize: 20 })
+      .set('Authorization', `Bearer ${selfToken}`);
+    expect(list.status).toBe(200);
+    expect(list.body.total).toBe(0);
+
+    const detail = await http()
+      .get(`/${API_PREFIX}/sale-orders/${createdRes.body.id}`)
+      .set('Authorization', `Bearer ${selfToken}`);
+    expect(detail.status).toBe(404);
+
+    const update = await http()
+      .put(`/${API_PREFIX}/sale-orders/${createdRes.body.id}`)
+      .set('Authorization', `Bearer ${selfToken}`)
+      .send({ ...body(), note: '越权修改' });
+    expect(update.status).toBe(403);
+    expect(update.body.code).toBe('DATA_SCOPE_FORBIDDEN');
   });
 });

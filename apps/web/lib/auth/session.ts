@@ -23,6 +23,8 @@ let mustChangePassword = false;
 // 租户首页模式（R-平台布局-005 / R-租户-005）：登录 / 刷新时下发。
 let homeMode: 'generic' | 'module' = 'generic';
 let homeModuleKey: string | null = null;
+// 首页标签自定义名（R-租户-005）：空串表示自动——模块显示名 /「首页」。
+let homeTabTitle = '';
 
 // 会话变更订阅（design/平台布局.md §1.3）：菜单与标签标题依赖登录 / 刷新后下发的权限、
 // 功能与扩展清单；用版本号让壳层之外的组件（如 TabsProvider）也能在会话恢复后重算。
@@ -59,6 +61,7 @@ export interface AuthSessionPayload {
   mustChangePassword?: boolean;
   homeMode?: 'generic' | 'module';
   homeModuleKey?: string | null;
+  homeTabTitle?: string;
 }
 
 const readPayload = (): { sub?: string; username?: string } | null => {
@@ -108,6 +111,9 @@ export const authSession = {
     if (payload.homeModuleKey !== undefined) {
       homeModuleKey = payload.homeModuleKey;
     }
+    if (payload.homeTabTitle !== undefined) {
+      homeTabTitle = payload.homeTabTitle;
+    }
     emitSessionChange();
   },
   features(): FeatureCode[] | null {
@@ -134,6 +140,9 @@ export const authSession = {
   homeModuleKey(): string | null {
     return homeModuleKey;
   },
+  homeTabTitle(): string {
+    return homeTabTitle;
+  },
   clear(): void {
     accessToken = null;
     features = null;
@@ -144,6 +153,7 @@ export const authSession = {
     mustChangePassword = false;
     homeMode = 'generic';
     homeModuleKey = null;
+    homeTabTitle = '';
     emitSessionChange();
   },
 };
@@ -191,4 +201,9 @@ export function currentHomeMode(): 'generic' | 'module' {
 
 export function currentHomeModuleKey(): string | null {
   return homeModuleKey;
+}
+
+// 首页标签自定义名（R-租户-005）；空串表示自动。
+export function currentHomeTabTitle(): string {
+  return homeTabTitle;
 }

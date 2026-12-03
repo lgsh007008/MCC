@@ -23,7 +23,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <html lang="zh-CN" className={brandSans.variable}>
+    // 租户主题由后台 / 移动布局的内联脚本在水合前写入 <html data-tenant-theme>，
+    // 根布局 HTML 本身不带该属性；抑制该元素上的属性水合告警（主题行为不变）。
+    <html lang="zh-CN" className={brandSans.variable} suppressHydrationWarning>
       <body className="bg-bg text-fg">
         <AppQueryProvider>{children}</AppQueryProvider>
       </body>

@@ -26,6 +26,7 @@ import {
   type PalletMaterialLike,
   type PartSourceInfo,
 } from '@mcc/shared';
+import { OwnerSelect } from '@/components/admin/owner-select';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { CuttingView } from './cutting-view';
@@ -432,6 +433,15 @@ export function Inspector({
               <span className="font-mono text-wb-meta text-muted-foreground">{projectCode}</span>
             </div>
             <Section title="基本信息">
+              <Field label="负责人">
+                <OwnerSelect
+                  value={project.ownerId}
+                  onChange={(value) => onUpdateProject({ ownerId: value })}
+                  fallbackName={project.ownerName}
+                  disabled={!editable}
+                  className="h-8 text-wb-body"
+                />
+              </Field>
               <Field label="客户名称">
                 <Input
                   value={project.customerName}

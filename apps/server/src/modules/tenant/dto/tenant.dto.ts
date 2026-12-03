@@ -67,6 +67,12 @@ export class TenantDetailDto {
     description: '模块首页的模块标识；generic 模式为空',
   })
   homeModuleKey?: string | null;
+
+  @ApiProperty({
+    type: String,
+    description: '首页标签自定义名（R-租户-005）；空串表示自动：模块显示名 /「首页」',
+  })
+  homeTabTitle!: string;
 }
 
 export class TenantHomeBodyDto {
@@ -83,6 +89,14 @@ export class TenantHomeBodyDto {
     description: 'module 模式必填；generic 模式必须为空',
   })
   moduleKey?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: '首页标签自定义名；留空表示自动（模块显示名 /「首页」），trim 后最长 16 字',
+    maxLength: 16,
+    default: '',
+  })
+  homeTabTitle?: string;
 }
 
 export class TenantPlanChangeDto {

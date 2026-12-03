@@ -96,6 +96,9 @@ export default function PurchaseDetailPage(): React.ReactElement {
             供应商：<strong>{order.supplierName}</strong>
           </span>
           <span>
+            负责人：<strong>{order.ownerName || '—'}</strong>
+          </span>
+          <span>
             采购日期：<strong>{order.purchaseDate}</strong>
           </span>
           <span>

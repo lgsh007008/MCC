@@ -1,4 +1,4 @@
-﻿﻿import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '@mcc/db';
 import type {
@@ -49,6 +49,8 @@ export interface LoginResult {
   // 租户首页模式（R-平台布局-005 / R-租户-005）：登录与首页标签使用同一目标。
   homeMode: 'generic' | 'module';
   homeModuleKey: string | null;
+  // 首页标签自定义名（R-租户-005）：空串表示自动——模块显示名 /「首页」。
+  homeTabTitle: string;
   // 租户主题色板（R-租户-006）：登录 / 刷新响应与 mcc_theme Cookie 同源
   themePalette: TenantThemeKey;
 }
@@ -82,6 +84,29 @@ export class AuthService {
     private readonly branding: TenantBrandingService,
     private readonly roles: RolesService,
   ) {}
+
+  // 只读用户目录（design/账号与权限.md §3）：供业务模块负责人选择器与名称校验使用。
+  async listUserOptions(): Promise<Array<{ id: string; name: string }>> {
+    const rows = await this.prisma.client.user.findMany({
+      where: { deletedAt: null, status: 'ACTIVE' },
+      orderBy: { username: 'asc' },
+      take: 500,
+      select: { id: true, username: true },
+    });
+    return rows.map((row) => ({ id: row.id, name: row.username }));
+  }
+
+  // 负责人校验与姓名快照（ADR-021）：业务模块新建 / 改派负责人时调用。
+  async assertActiveUser(id: string): Promise<{ id: string; name: string }> {
+    const row = await this.prisma.client.user.findFirst({
+      where: { id, deletedAt: null, status: 'ACTIVE' },
+      select: { id: true, username: true },
+    });
+    if (!row) {
+      throw problem(400, 'OWNER_NOT_FOUND', '负责人不存在或已停用');
+    }
+    return { id: row.id, name: row.username };
+  }
 
   // 登录：手机号反查用户与租户（未知手机号 / 停用租户 / 凭证错误统一提示）
   // → 租户作用域内校验账号 → Redis 失败计数锁定（5 次 / 15 分钟）→ 签发带租户与 epoch 的双令牌。
@@ -246,6 +271,7 @@ export class AuthService {
       menuSettings,
       homeMode: tenant.homeMode,
       homeModuleKey: tenant.homeModuleKey,
+      homeTabTitle: tenant.homeTabTitle,
       themePalette,
     };
   }
@@ -299,6 +325,7 @@ export class AuthService {
     menuSettings: TenantMenuSettingsDto;
     homeMode: 'generic' | 'module';
     homeModuleKey: string | null;
+    homeTabTitle: string;
     mustChangePassword: boolean;
     themePalette: TenantThemeKey;
   }> {
@@ -355,6 +382,7 @@ export class AuthService {
       menuSettings,
       homeMode: tenant.homeMode,
       homeModuleKey: tenant.homeModuleKey,
+      homeTabTitle: tenant.homeTabTitle,
       mustChangePassword: record.user.mustChangePassword,
       themePalette,
     };

@@ -12,6 +12,14 @@ import type {
 import { problem } from '../../common/http-problem.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { currentTenantId } from '../../common/prisma-tenant.extension.js';
+import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  AuthService,
+  assertRowInDataScope,
+  dataScopeOwnerIds,
+  grantedDataScopeOwnerIds,
+  isRowInDataScope,
+} from '../auth/index.js';
 import type { SupplierDto, SupplierListDto } from './dto/supplier.dto.js';
 
 // 供应商档案（product/supplier.md R-供应商-001；design/supplier.md）。
@@ -32,6 +40,8 @@ interface SupplierRow {
   status: 'ACTIVE' | 'INACTIVE';
   note: string;
   openingPayable: Prisma.Decimal;
+  ownerId: string;
+  ownerName: string;
   createdAt: Date;
 }
 
@@ -43,8 +53,23 @@ const toDto = (row: SupplierRow): SupplierDto => ({
   status: row.status === 'ACTIVE' ? 'active' : 'inactive',
   note: row.note,
   openingPayable: row.openingPayable.toFixed(2),
+  ownerId: row.ownerId,
+  ownerName: row.ownerName,
   createdAt: isoDate(row.createdAt),
 });
+
+const SUPPLIER_SELECT = {
+  id: true,
+  code: true,
+  name: true,
+  contact: true,
+  status: true,
+  note: true,
+  openingPayable: true,
+  ownerId: true,
+  ownerName: true,
+  createdAt: true,
+} satisfies Prisma.SupplierSelect;
 
 export interface SelectableSupplier {
   id: string;
@@ -56,7 +81,44 @@ export interface SelectableSupplier {
 
 @Injectable()
 export class SupplierService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auth: AuthService,
+  ) {}
+
+  private ownerWhere(user: AuthUser): { ownerId?: { in: string[] } } {
+    const ids = dataScopeOwnerIds(user, 'supplier:view');
+    return ids === null ? {} : { ownerId: { in: ids } };
+  }
+
+  private async resolveOwner(
+    ownerId: string | undefined,
+    current: { ownerId: string; ownerName: string } | null,
+    user: AuthUser,
+  ): Promise<{ ownerId: string; ownerName: string }> {
+    const targetId = ownerId ?? current?.ownerId ?? user.userId;
+    if (current && targetId === current.ownerId) {
+      return { ownerId: current.ownerId, ownerName: current.ownerName };
+    }
+    const owner = await this.auth.assertActiveUser(targetId);
+    return { ownerId: owner.id, ownerName: owner.name };
+  }
+
+  private async findManaged(id: string, user: AuthUser): Promise<{
+    id: string;
+    ownerId: string;
+    ownerName: string;
+  }> {
+    const row = await this.prisma.client.supplier.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, ownerId: true, ownerName: true },
+    });
+    if (!row) {
+      throw problem(404, 'NOT_FOUND', '供应商不存在');
+    }
+    assertRowInDataScope(user, 'supplier:manage', row.ownerId);
+    return row;
+  }
 
   // 编号：取当前最大流水 +1（design/supplier.md §3）；唯一约束兜底并发，冲突重试。
   // 按数值取最大：字符串倒序在 SP-99999 → SP-100000 时会退化，导致永远生成已存在编号。
@@ -70,8 +132,8 @@ export class SupplierService {
     return `${CODE_PREFIX}${String(seq).padStart(CODE_PAD, '0')}`;
   }
 
-  async list(query: SupplierListQuery): Promise<SupplierListDto> {
-    const where: Prisma.SupplierWhereInput = { deletedAt: null };
+  async list(query: SupplierListQuery, user: AuthUser): Promise<SupplierListDto> {
+    const where: Prisma.SupplierWhereInput = { deletedAt: null, ...this.ownerWhere(user) };
     if (query.name) {
       where.name = { contains: query.name };
     }
@@ -97,6 +159,8 @@ export class SupplierService {
           status: true,
           note: true,
           openingPayable: true,
+          ownerId: true,
+          ownerName: true,
           createdAt: true,
         },
       }),
@@ -104,27 +168,19 @@ export class SupplierService {
     return { total, items: rows.map((row) => toDto(row)) };
   }
 
-  async detail(id: string): Promise<SupplierDto> {
+  async detail(id: string, user: AuthUser): Promise<SupplierDto> {
     const row = await this.prisma.client.supplier.findFirst({
       where: { id, deletedAt: null },
-      select: {
-        id: true,
-        code: true,
-        name: true,
-        contact: true,
-        status: true,
-        note: true,
-        openingPayable: true,
-        createdAt: true,
-      },
+      select: SUPPLIER_SELECT,
     });
-    if (!row) {
+    if (!row || !isRowInDataScope(user, 'supplier:view', row.ownerId)) {
       throw problem(404, 'NOT_FOUND', '供应商不存在');
     }
     return toDto(row);
   }
 
-  async create(input: SupplierInput): Promise<SupplierDto> {
+  async create(input: SupplierInput, user: AuthUser): Promise<SupplierDto> {
+    const owner = await this.resolveOwner(input.ownerId, null, user);
     for (let attempt = 0; attempt < CODE_RETRY_LIMIT; attempt++) {
       try {
         const row = await this.prisma.client.$transaction(async (tx) => {
@@ -137,6 +193,8 @@ export class SupplierService {
               contact: input.contact,
               openingPayable: input.openingPayable,
               note: input.note,
+              ownerId: owner.ownerId,
+              ownerName: owner.ownerName,
             },
             select: {
               id: true,
@@ -146,6 +204,8 @@ export class SupplierService {
               status: true,
               note: true,
               openingPayable: true,
+              ownerId: true,
+              ownerName: true,
               createdAt: true,
             },
           });
@@ -165,7 +225,9 @@ export class SupplierService {
     throw new Error('unreachable');
   }
 
-  async update(id: string, input: SupplierUpdateInput): Promise<SupplierDto> {
+  async update(id: string, input: SupplierUpdateInput, user: AuthUser): Promise<SupplierDto> {
+    const current = await this.findManaged(id, user);
+    const owner = await this.resolveOwner(input.ownerId, current, user);
     const result = await this.prisma.client.supplier.updateMany({
       where: { id, deletedAt: null },
       data: {
@@ -173,15 +235,18 @@ export class SupplierService {
         contact: input.contact,
         openingPayable: input.openingPayable,
         note: input.note,
+        ownerId: owner.ownerId,
+        ownerName: owner.ownerName,
       },
     });
     if (result.count === 0) {
       throw problem(404, 'NOT_FOUND', '供应商不存在');
     }
-    return this.detail(id);
+    return this.detail(id, user);
   }
 
-  async setStatus(id: string, input: SupplierStatusInput): Promise<SupplierDto> {
+  async setStatus(id: string, input: SupplierStatusInput, user: AuthUser): Promise<SupplierDto> {
+    await this.findManaged(id, user);
     const result = await this.prisma.client.supplier.updateMany({
       where: { id, deletedAt: null },
       data: { status: input.status === 'active' ? 'ACTIVE' : 'INACTIVE' },
@@ -189,14 +254,21 @@ export class SupplierService {
     if (result.count === 0) {
       throw problem(404, 'NOT_FOUND', '供应商不存在');
     }
-    return this.detail(id);
+    return this.detail(id, user);
   }
 
-  async setStatusMany(input: SupplierBatchStatusInput): Promise<{ updated: number }> {
+  async setStatusMany(input: SupplierBatchStatusInput, user: AuthUser): Promise<{ updated: number }> {
+    const targets = await this.prisma.client.supplier.findMany({
+      where: { id: { in: input.ids }, deletedAt: null },
+      select: { id: true, ownerId: true },
+    });
+    for (const row of targets) {
+      assertRowInDataScope(user, 'supplier:manage', row.ownerId);
+    }
     const target = input.status === 'active' ? 'ACTIVE' : 'INACTIVE';
     const result = await this.prisma.client.supplier.updateMany({
       where: {
-        id: { in: input.ids },
+        id: { in: targets.map((row) => row.id) },
         deletedAt: null,
         status: { not: target },
       },
@@ -205,15 +277,23 @@ export class SupplierService {
     return { updated: result.count };
   }
 
-  async removeMany(input: SupplierBatchDeleteInput): Promise<{ deleted: number }> {
-    const result = await this.prisma.client.supplier.updateMany({
+  async removeMany(input: SupplierBatchDeleteInput, user: AuthUser): Promise<{ deleted: number }> {
+    const targets = await this.prisma.client.supplier.findMany({
       where: { id: { in: input.ids }, deletedAt: null },
+      select: { id: true, ownerId: true },
+    });
+    for (const row of targets) {
+      assertRowInDataScope(user, 'supplier:manage', row.ownerId);
+    }
+    const result = await this.prisma.client.supplier.updateMany({
+      where: { id: { in: targets.map((row) => row.id) }, deletedAt: null },
       data: { deletedAt: new Date() },
     });
     return { deleted: result.count };
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, user: AuthUser): Promise<void> {
+    await this.findManaged(id, user);
     const result = await this.prisma.client.supplier.updateMany({
       where: { id, deletedAt: null },
       data: { deletedAt: new Date() },
@@ -223,12 +303,13 @@ export class SupplierService {
     }
   }
 
-  async nameCheck(query: SupplierNameCheckQuery): Promise<{ duplicate: boolean }> {
+  async nameCheck(query: SupplierNameCheckQuery, user: AuthUser): Promise<{ duplicate: boolean }> {
     const count = await this.prisma.client.supplier.count({
       where: {
         name: query.name,
         deletedAt: null,
         ...(query.excludeId ? { id: { not: query.excludeId } } : {}),
+        ...this.ownerWhere(user),
       },
     });
     return { duplicate: count > 0 };
@@ -237,13 +318,19 @@ export class SupplierService {
   // ── 公开接口（供 purchase / finance 跨模块调用，技术方案 §4.2）──────────
 
   // 校验供应商存在且为启用态：新建采购单或更换供应商时调用。
-  async assertSelectable(id: string): Promise<SelectableSupplier> {
+  async assertSelectable(id: string, user?: AuthUser): Promise<SelectableSupplier> {
     const row = await this.prisma.client.supplier.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, code: true, name: true, status: true },
+      select: { id: true, code: true, name: true, status: true, ownerId: true },
     });
     if (!row) {
       throw problem(400, 'SUPPLIER_NOT_FOUND', '供应商不存在');
+    }
+    if (user !== undefined) {
+      const allowed = grantedDataScopeOwnerIds(user, 'supplier:view');
+      if (allowed !== null && !allowed.includes(row.ownerId)) {
+        throw problem(400, 'SUPPLIER_NOT_FOUND', '供应商不存在');
+      }
     }
     if (row.status !== 'ACTIVE') {
       throw problem(400, 'SUPPLIER_INACTIVE', '供应商已停用，不能开新单');

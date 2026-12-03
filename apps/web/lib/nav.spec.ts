@@ -11,10 +11,10 @@ import {
 import {
   GENERIC_HOME_PATH,
   findNavByPath,
-  hideHomeNavItem,
   mobileEntryVisibility,
   platformNavItems,
   resolveHomePath,
+  resolveHomeTitle,
   scopeForMobilePath,
   scopeForPath,
   visibleNavGroups,
@@ -38,6 +38,7 @@ const productionExtension = extensionOf('production', '生产与库存');
 const financeExtension = extensionOf('finance', '财务');
 const packagingExtension = extensionOf('packaging', '包装设计');
 const workbenchExtension = extensionOf('sawmill_workbench', '经营工作台');
+const groupStandardExtension = extensionOf('group_standard', '团标管理');
 const allExtensions = [
   orderExtension,
   customerExtension,
@@ -68,7 +69,10 @@ describe('菜单目录', () => {
   });
 
   it('分组与菜单项的图标互不重复', () => {
-    const groups = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, allExtensions);
+    const groups = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [
+      ...allExtensions,
+      groupStandardExtension,
+    ]);
     const icons = [
       ...groups.flatMap((group) => [group.icon, ...group.items.map((item) => item.icon)]),
       ...platformNavItems.map((item) => item.icon),
@@ -125,14 +129,11 @@ describe('租户首页目标', () => {
   });
 
   it('首页目标不受菜单显隐影响', () => {
-    const groups = hideHomeNavItem(
-      visibleNavGroups(
-        SYSTEM_ROLE_SCOPES,
-        null,
-        [productionExtension],
-        settingsOf({ items: [{ key: 'production.batches', sort: 10, visible: false }] }),
-      ),
-      '/admin/production/batches',
+    const groups = visibleNavGroups(
+      SYSTEM_ROLE_SCOPES,
+      null,
+      [productionExtension],
+      settingsOf({ items: [{ key: 'production.batches', sort: 10, visible: false }] }),
     );
     expect(
       resolveHomePath('module', 'production', SYSTEM_ROLE_SCOPES, [productionExtension]),
@@ -146,33 +147,64 @@ describe('租户首页目标', () => {
   });
 });
 
-// 首页菜单项合并（R-平台布局-005）：只隐藏与首页目标完全相同的入口。
-describe('首页菜单项合并', () => {
-  it('通用首页不隐藏任何菜单项', () => {
-    const groups = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, allExtensions);
-    expect(hideHomeNavItem(groups, GENERIC_HOME_PATH)).toBe(groups);
+// 首页标签标题（R-租户-005）：自定义名 > 模块显示名 >「首页」。
+describe('首页标签标题', () => {
+  it('自定义名非空时优先，忽略首尾空白', () => {
+    expect(
+      resolveHomeTitle('  工作台  ', 'module', 'sawmill_workbench', SYSTEM_ROLE_SCOPES, [
+        workbenchExtension,
+      ]),
+    ).toBe('工作台');
+    expect(
+      resolveHomeTitle('首页', 'generic', null, SYSTEM_ROLE_SCOPES, allExtensions),
+    ).toBe('首页');
   });
 
-  it('模块首页隐藏同路径菜单项，同模块其他项保留', () => {
-    const groups = hideHomeNavItem(
-      visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [productionExtension]),
-      '/admin/production/batches',
-    );
-    expect(groups.map((group) => group.label)).toEqual(['生产']);
-    expect(groups[0]?.items.map((item) => item.title)).toEqual([
-      '原木领用',
-      '方木产出',
-      '库存',
-      '库存盘点',
-    ]);
+  it('自定义名为空时取模块显示名，单菜单项模块取扩展名称', () => {
+    expect(
+      resolveHomeTitle('', 'module', 'sawmill_workbench', SYSTEM_ROLE_SCOPES, [
+        workbenchExtension,
+      ]),
+    ).toBe('经营工作台');
+    expect(
+      resolveHomeTitle('   ', 'module', 'order', SYSTEM_ROLE_SCOPES, [
+        extensionOf('order', '订单管理'),
+      ]),
+    ).toBe('订单管理');
+    expect(
+      resolveHomeTitle('', 'module', 'production', SYSTEM_ROLE_SCOPES, [
+        productionExtension,
+      ]),
+    ).toBe('生产批次');
   });
 
-  it('分组无剩余项时整组不显示', () => {
-    const groups = hideHomeNavItem(
-      visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [workbenchExtension]),
-      '/admin/workbench',
+  it('通用首页或未配置模块时回「首页」', () => {
+    expect(resolveHomeTitle('', 'generic', null, SYSTEM_ROLE_SCOPES, allExtensions)).toBe('首页');
+    expect(resolveHomeTitle('', 'module', null, SYSTEM_ROLE_SCOPES, allExtensions)).toBe('首页');
+  });
+
+  it('模块未启用或账号无权限时回「首页」', () => {
+    expect(resolveHomeTitle('', 'module', 'packaging', SYSTEM_ROLE_SCOPES, [])).toBe('首页');
+    expect(
+      resolveHomeTitle('', 'module', 'order', ['customer:view'], [orderExtension]),
+    ).toBe('首页');
+  });
+});
+
+// 与首页同路径的入口不再强制合并（R-平台布局-005）：显示/隐藏完全由菜单设置决定。
+describe('首页同路径菜单项', () => {
+  it('模块启用时正常显示，菜单设置隐藏后整组不显示', () => {
+    const shown = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [workbenchExtension]);
+    expect(shown.map((group) => group.label)).toEqual(['工作台']);
+    expect(shown[0]?.items.map((item) => item.title)).toEqual(['经营工作台']);
+
+    const hidden = visibleNavGroups(
+      SYSTEM_ROLE_SCOPES,
+      null,
+      [workbenchExtension],
+      settingsOf({ items: [{ key: 'workbench.home', sort: 10, visible: false }] }),
     );
-    expect(groups).toEqual([]);
+    expect(hidden).toEqual([]);
   });
 });
 
@@ -289,6 +321,28 @@ describe('菜单可见性', () => {
     expect(workbench?.items.map((item) => item.title)).toEqual(['经营工作台']);
     expect(workbench?.items[0]?.href).toBe('/admin/workbench');
   });
+
+  it('团标 6 项在「业务管理」分组（随 group_standard 扩展出现）', () => {
+    const group = visibleNavGroups(SYSTEM_ROLE_SCOPES, null, [groupStandardExtension]).find(
+      (item) => item.label === '业务管理',
+    );
+    expect(group?.items.map((item) => item.title)).toEqual([
+      '数据看板',
+      '项目台账',
+      '选题规划池',
+      '征集意见',
+      '参编单位',
+      '归口协会',
+    ]);
+    expect(group?.items.map((item) => item.href)).toEqual([
+      '/admin/group-standards',
+      '/admin/group-standards/projects',
+      '/admin/group-standards/topics',
+      '/admin/group-standards/opinions',
+      '/admin/group-standards/members',
+      '/admin/group-standards/associations',
+    ]);
+  });
 });
 
 describe('平台机制页', () => {
@@ -367,6 +421,14 @@ describe('路由 scope', () => {
     expect(scopeForPath('/admin/production/inventory/counts')).toBe('inventory:view');
     expect(scopeForPath('/admin/production/inventory/counts/abc')).toBe('inventory:view');
     expect(scopeForPath('/admin/production/inventory/counts/new')).toBe('inventory:manage');
+    expect(scopeForPath('/admin/group-standards')).toBe('group_standard:dashboard:view');
+    expect(scopeForPath('/admin/group-standards/projects')).toBe('group_standard:project:view');
+    expect(scopeForPath('/admin/group-standards/projects/abc')).toBe('group_standard:project:view');
+    expect(scopeForPath('/admin/group-standards/topics')).toBe('group_standard:topic:view');
+    expect(scopeForPath('/admin/group-standards/opinions')).toBe('group_standard:opinion:view');
+    expect(scopeForPath('/admin/group-standards/opinions/abc')).toBe('group_standard:opinion:view');
+    expect(scopeForPath('/admin/group-standards/members')).toBe('group_standard:member:view');
+    expect(scopeForPath('/admin/group-standards/associations')).toBe('group_standard:association:view');
     expect(scopeForPath('/admin')).toBeNull();
   });
 });

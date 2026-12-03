@@ -14,7 +14,7 @@ import { problem } from '../../common/http-problem.js';
 import { currentTenantId } from '../../common/prisma-tenant.extension.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { TenantService } from '../tenant/index.js';
-import type { UserDto, UserListDto } from './dto/user.dto.js';
+import type { UserDto, UserListDto, UserOptionListDto } from './dto/user.dto.js';
 import { RolesService, type AssignableRole } from './roles.service.js';
 
 // 账号管理（design/账号与权限.md §2、§3）：
@@ -119,6 +119,18 @@ export class UsersService {
       this.tenants.getQuota(currentTenantId()),
     ]);
     return { total, items: rows.map(toDto), quota: { used, maxAccounts } };
+  }
+
+  // 只读用户目录（design/账号与权限.md §3）：业务模块负责人选择器使用；
+  // 只返回启用账号 id + 姓名，不返回手机号 / 角色，避免业务模块直读 users 表。
+  async options(): Promise<UserOptionListDto> {
+    const rows = await this.prisma.client.user.findMany({
+      where: { deletedAt: null, status: ACTIVE },
+      orderBy: { username: 'asc' },
+      take: 500,
+      select: { id: true, username: true },
+    });
+    return { items: rows.map((row) => ({ id: row.id, name: row.username })) };
   }
 
   async create(input: UserCreateInput): Promise<UserDto> {

@@ -23,6 +23,13 @@
   --shadow-landing-card: var(--mcc-shadow-landing-card);
   --shadow-landing-card-hover: var(--mcc-shadow-landing-card-hover);
   --shadow-landing-stage: var(--mcc-shadow-landing-stage);
+  /* 落地页现代感扩展：shadow-soft / shadow-float / shadow-window / shadow-card-lg / rounded-card-lg / glow-primary */
+  --shadow-soft: var(--mcc-shadow-soft);
+  --shadow-float: var(--mcc-shadow-float);
+  --shadow-window: var(--mcc-shadow-window);
+  --shadow-card-lg: var(--mcc-shadow-card-lg);
+  --radius-card-lg: var(--mcc-radius-card-lg);
+  --glow-primary: var(--mcc-glow-primary);
   --radius-base: var(--mcc-radius-base);
   --spacing: var(--mcc-space-unit);
 }

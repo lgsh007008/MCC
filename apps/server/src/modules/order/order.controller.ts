@@ -67,9 +67,10 @@ export class OrderController {
   @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'], type: String, description: '排序方向，默认 desc' })
   @ApiOkResponse({ type: SaleOrderListDto })
   list(
+    @CurrentUser() user: AuthUser,
     @Query(new ZodValidationPipe(saleOrderListQuerySchema)) query: SaleOrderListQuery,
   ): Promise<SaleOrderListDto> {
-    return this.orderService.list(query);
+    return this.orderService.list(query, user);
   }
 
   // 注意：具体路径须声明在 :id 之前，否则会被 ParseUUIDPipe 当作 id 校验。
@@ -79,26 +80,27 @@ export class OrderController {
   @ApiQuery({ name: 'customerIds', required: true, type: String, description: '客户 id，逗号分隔（1~200）' })
   @ApiOkResponse({ type: CustomerVolumeSummaryDto })
   customerVolumeSummary(
+    @CurrentUser() user: AuthUser,
     @Query(new ZodValidationPipe(customerVolumeSummaryQuerySchema))
     query: CustomerVolumeSummaryQuery,
   ): Promise<{ items: Array<{ customerId: string; totalVolume: string }> }> {
-    return this.orderService.customerVolumeSummary(query.customerIds);
+    return this.orderService.customerVolumeSummary(query.customerIds, user);
   }
 
   @Get(':id/profit')
   @RequireScopes('profit:view')
   @ApiOperation({ summary: '销售单材料毛利快照（成本待补时毛利为 null）' })
   @ApiOkResponse({ type: SaleOrderProfitDto })
-  profit(@Param('id', ParseUUIDPipe) id: string): Promise<SaleOrderProfitDto> {
-    return this.orderService.profit(id);
+  profit(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<SaleOrderProfitDto> {
+    return this.orderService.profit(id, user);
   }
 
   @Get(':id')
   @RequireScopes('order:view')
   @ApiOperation({ summary: '销售单详情（含明细）' })
   @ApiOkResponse({ type: SaleOrderDto })
-  detail(@Param('id', ParseUUIDPipe) id: string): Promise<SaleOrderDto> {
-    return this.orderService.detail(id);
+  detail(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<SaleOrderDto> {
+    return this.orderService.detail(id, user);
   }
 
   @Post()
@@ -115,7 +117,7 @@ export class OrderController {
   ): Promise<SaleOrderDto> {
     // 幂等（技术方案 §6.3）：同键并发/重复提交返回首请求结果，处理中返回 409
     return withIdempotency(this.redis, user.userId, 'sale-orders', idempotencyKey, () =>
-      this.orderService.create(body),
+      this.orderService.create(body, user),
     );
   }
 
@@ -126,10 +128,11 @@ export class OrderController {
   @ApiBody({ type: SaleOrderUpdateBodyDto })
   @ApiOkResponse({ type: SaleOrderDto })
   update(
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(saleOrderUpdateSchema)) body: SaleOrderUpdateInput,
   ): Promise<SaleOrderDto> {
-    return this.orderService.update(id, body);
+    return this.orderService.update(id, body, user);
   }
 
   @Post('batch-delete')
@@ -140,9 +143,10 @@ export class OrderController {
   @ApiBody({ type: SaleOrderBatchDeleteBodyDto })
   @ApiOkResponse({ type: SaleOrderBatchDeleteResponseDto })
   batchDelete(
+    @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(saleOrderBatchDeleteSchema)) body: SaleOrderBatchDeleteInput,
   ): Promise<{ deleted: number }> {
-    return this.orderService.removeMany(body.ids);
+    return this.orderService.removeMany(body.ids, user);
   }
 
   @Delete(':id')
@@ -150,8 +154,8 @@ export class OrderController {
   @AuditAction({ domain: 'order', action: 'delete', label: '删除销售单', objectType: 'sale_order' })
   @HttpCode(204)
   @ApiOperation({ summary: '删除销售单（软删除，编号不回收）' })
-  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-    await this.orderService.remove(id);
+  async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    await this.orderService.remove(id, user);
   }
 
   @Post(':id/print-events')
@@ -160,8 +164,8 @@ export class OrderController {
   @HttpCode(200)
   @ApiOperation({ summary: '记录销售单打印审计（无业务副作用）' })
   @ApiOkResponse({ type: SaleOrderPrintEventDto })
-  async recordPrint(@Param('id', ParseUUIDPipe) id: string): Promise<SaleOrderPrintEventDto> {
-    const code = await this.orderService.codeOf(id);
+  async recordPrint(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<SaleOrderPrintEventDto> {
+    const code = await this.orderService.codeOf(id, user);
     return { id, code };
   }
 }

@@ -15,6 +15,8 @@ export const customerInputSchema = z.object({
   // 期初欠款：上线前已发生的净欠款，只作欠款基数；默认 0、非负、最多 2 位小数
   openingDebt: zeroOrPositiveMoneySchema.default('0.00'),
   note: noteSchema,
+  // 负责人（ADR-021）：未传时服务端取当前登录人；编辑未传保留原负责人
+  ownerId: z.string().uuid().optional(),
 });
 export type CustomerInput = z.infer<typeof customerInputSchema>;
 
@@ -44,6 +46,7 @@ export type CustomerBatchDeleteInput = z.infer<typeof customerBatchDeleteInputSc
 export const customerListQuerySchema = paginationQuerySchema.extend({
   name: z.string().trim().max(100).optional(),
   status: customerStatusSchema.optional(),
+  ownerId: z.string().uuid().optional(),
   sortOrder: z.enum(['asc', 'desc']).optional(),
 });
 export type CustomerListQuery = z.infer<typeof customerListQuerySchema>;

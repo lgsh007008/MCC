@@ -31,13 +31,24 @@ modules/customer/
 
 | 表 | 字段要点 | 备注 |
 | --- | --- | --- |
-| `customer` | 编号（唯一）、名称（≤100）、联系信息（≤200）、期初欠款、状态、备注（≤500） | 通用字段（主键、`tenant_id`、`created_at/updated_at`、`deleted_at`）按技术方案 §5.1；编号唯一约束按租户复合 `(tenant_id, code)`；长度限制由 `@mcc/shared` 的 `customerInputSchema` 统一校验 |
+| `customer` | 编号（唯一）、名称（≤100）、联系信息（≤200）、期初欠款、状态、备注（≤500）、负责人（`owner_id` + `owner_name`） | 通用字段（主键、`tenant_id`、`created_at/updated_at`、`deleted_at`）按技术方案 §5.1；编号唯一约束按租户复合 `(tenant_id, code)`；长度限制由 `@mcc/shared` 的 `customerInputSchema` 统一校验 |
 
 - 客户名称**不建唯一索引**（需求：只做重名提示）；重名为服务层查询，命中即回提示，不阻断写入
 - 状态存可读字符串枚举 `active` / `inactive`（§6.5 禁魔法数字）
 - 期初欠款 `opening_debt` 为 `decimal(14,2)`，非空、默认 `0.00`、校验 ≥ 0；只作 finance 计算欠款的基数，不参与方量 / 销售 / 收款 / 经营收支的任何统计；新建与编辑都可在表单修改，修改后欠款随即重算
 - 创建日期即 `created_at`，不单列业务字段
 - 删除为软删除（`deleted_at` 落值），仅用于误建、重复与测试数据清理；编号不回收，历史单据靠名称快照保留（删除规则见 `product/customer.md`）
+- **负责人**：`owner_id` 关联租户内启用账号，`owner_name` 保存选择时的姓名快照；新建未传时默认当前登录人，编辑可改派；负责人只用于数据范围归属，不改变客户名称快照与单据往来口径
+
+### 2.1 数据范围资源（ADR-021）
+
+| resource | label | scopeMode | ownerField | parentResource |
+| --- | --- | --- | --- | --- |
+| `customer:customer` | 客户 | OWNED | `ownerId` | — |
+
+- 列表与重名检查按 `customer:view` 的解析范围过滤（`owner_id IN 范围`）；详情范围外返回 404；更新、启停用、删除范围外返回 403。
+- 新建负责人取入参 `ownerId`，未传取当前登录人；编辑未传保留原负责人，传入则校验账号存在且启用后改派。
+- 存量客户由迁移按租户回填负责人（管理员优先，无管理员时取最早创建的启用账号）。
 
 ## 3. 编号生成
 
@@ -80,13 +91,15 @@ modules/customer/
 
 **公开接口**（供他模块跨模块调用，经 `index.ts` 导出）：
 
-- `assertSelectable(id)`：校验客户存在且为启用态；order 新建单或更换客户时调用，不满足则拒绝（已删客户视为不存在）
+- `assertSelectable(id, user?)`：校验客户存在且为启用态；order 新建单或更换客户时调用，不满足则拒绝（已删客户视为不存在）。传入 `user` 时同时校验 `customer:view` 数据范围，范围外按「客户不存在」返回 400，避免泄露他人在归属范围外的客户
 - `findById(id)`：取客户基本信息（供需要展示当前客户名或编号的场景）；**包含已软删记录**并返回 `deleted` 标志，供历史订单详情标注「已删除」
 - `findOpeningDebts(ids)`：批量取客户的期初欠款（返回 `id → 金额字符串` 映射），供 finance 批量计算应收；不暴露其他客户字段
 
 ## 6. 前端实现节（web）
 
-- 列表页（`/admin/customers`）：筛选 / 排序 / 分页按列表页模式（组件拼装见 `design/平台布局.md` §1.5）；首列多选与表头本页全选，翻页 / 改筛选 / 改排序清空选择；行操作 = 查看 / 编辑 / 停用（启用）/ 删除；选中后批量操作区出现批量启用 / 批量停用 / 批量删除，按钮可用性按「将有变更的行数」计算（为 0 时禁用），动作经 `useConfirm` 确认并在弹层内执行（design/平台布局.md §1.7）；单条停用与删除确认、单条启用直接执行；删除确认文案中的销售单数量取自 order 方量汇总接口的 `orderCount`，历史保留与编号不回收写入正文
+- 列表页（`/admin/customers`）：筛选 / 排序 / 分页按列表页模式（组件拼装见 `design/平台布局.md` §1.5）；首列多选与表头本页全选，翻页 / 改筛选 / 改排序清空选择；行操作 = 查看 / 编辑 / 停用（启用）/ 删除；选中后批量操作区出现批量启用 / 批量停用 / 批量删除，按钮可用性按「将有变更的行数」计算（为 0 时禁用），动作经 `useConfirm` 确认并在弹层内执行（design/平台布局.md §1.7）；单条停用与删除确认、单条启用直接执行；删除确认文案中的销售单数量取自 order 方量汇总接口的 `orderCount`，历史保留与编号不回收写入正文；列表列增加「负责人」，展示 `ownerName`
+- **负责人选择**：表单与列表筛选复用一个负责人员下拉，选项取 `GET /api/v1/users/options`；新建默认当前登录人，编辑沿用已保存负责人
+- **数据范围交互**：列表、详情、重名检查与写操作由服务端按 `customer:view` / `customer:manage` 范围收窄；范围外详情返回 404、写操作返回 403，页面按通用错误提示处理，不在前端自行过滤
 - **应收取数（引用 finance）**：与方量同一批 id 并行调用 `GET /api/v1/finance/receivables?customerIds=`（每批 ≤200）；列表只取 `outstanding` 一列（右对齐，负数显示「金额（预收）」），详情取 `sales` / `receipts` / `outstanding` 三项（期初欠款直接取客户本体字段，非 0 时展示）；不参与排序、不改变分页策略；接口失败时显示 `0.00`，不阻断列表加载
 - **派生列权限**：`useCan('order:view')` 为假时累计方量显示「—」且排序头禁用（`disabledHint` =「无订单查看权限」），删除 / 批量删除确认中的销售单数改为「销售单数不可见（无订单查看权限）」；`useCan('finance:view')` 为假时欠款列显示「—」；派生接口失败或无权限（403）时该列保持「—」，不把缺失数据当 0 展示
 - **累计方量排序的取数策略（受控例外，技术方案 §6.3）**：
@@ -95,9 +108,9 @@ modules/customer/
   - 比较口径：方量以放大整数比较（禁浮点），并列时按创建日期倒序、编号升序兜底，保证翻页顺序稳定
   - 数量守卫：客户总数 > 500 时回退服务端分页，累计方量列禁用排序并提示；方量仍按当前页展示
   - 退出方案：达到阈值后改由 order 域（数据主人）提供「客户方量排行」查询接口——接收 customer 域给出的筛选后 id 集合，返回按方量排序的一页数据与总数；customer 页面只取当前页 20 条明细，客户端分页与本例外一并删除
-- 表单页：新建与编辑共用；名称失焦调 `name-check`，命中则显示「已存在同名客户」提示，不阻断保存；编号字段始终渲染，新建时只读显示占位「系统生成」，编辑时只读显示真实编号；PC 页面用 `components/admin/page-frame.tsx`，标题由页面传入（新建客户 / 编辑客户 + 编号），保存 / 取消与错误提示放固定操作区，中间内容独立滚动
-- 详情页：只读展示 + 编辑入口；不嵌销售单列表（需求明确不做）；累计下单方量同列表页取数方式（单 id 调汇总接口），应收三项单 id 调 finance 批量应收接口（负数为预收）；PC 页面用 `PageFrame`，标题 = 名称 + 编号括注，编辑 / 返回列表放固定操作区，信息条与主体随内容区滚动
-- 移动页（移动 Web `/m`，ADR-011）：路由 `/m/customers`（列表）、`/m/customers/new`、`/m/customers/[id]`（详情）、`/m/customers/[id]/edit`；列表用 `components/mobile/list.tsx` 的 `MobileListPage` 骨架与共用件（搜索框按 `name` 模糊、卡片、加载更多、空态），`customer:manage` 时底部固定「新建客户」主按钮（与销售单同位置同形态）；详情复用 `GET /api/v1/customers/{id}`，启停用调 `PATCH /api/v1/customers/{id}/status`（停用 `useConfirm` 确认、启用直接执行），删除前调 `GET /api/v1/sale-orders/customer-volume-summary?customerIds=` 取 `orderCount` 写入确认文案，删除调 `DELETE /api/v1/customers/{id}` 后 `router.replace('/m/customers')`；表单组件 `components/mobile/customer-form.tsx` 新建 / 编辑共用，名称失焦调 `name-check` 提示重名但不阻断，联系信息用 `Textarea`（`min-h-12`，可分行填写）；**移动端不展示编号（累计四项展示：并发调 `sale-orders/customer-volume-summary` 取方量、`finance/receivables` 取销售 / 收款 / 欠款，与 PC 同源，失败降级为 0 且不阻塞页面）、不解析拨号、不做批量**；权限：查看 `customer:view`、写操作 `customer:manage`
+- 表单页：新建与编辑共用；名称失焦调 `name-check`，命中则显示「已存在同名客户」提示，不阻断保存；编号字段始终渲染，新建时只读显示占位「系统生成」，编辑时只读显示真实编号；字段增加「负责人」下拉（默认当前登录人）；PC 页面用 `components/admin/page-frame.tsx`，标题由页面传入（新建客户 / 编辑客户 + 编号），保存 / 取消与错误提示放固定操作区，中间内容独立滚动
+- 详情页：只读展示 + 编辑入口；不嵌销售单列表（需求明确不做）；累计下单方量同列表页取数方式（单 id 调汇总接口），应收三项单 id 调 finance 批量应收接口（负数为预收）；信息条增加「负责人」；PC 页面用 `PageFrame`，标题 = 名称 + 编号括注，编辑 / 返回列表放固定操作区，信息条与主体随内容区滚动
+- 移动页（移动 Web `/m`，ADR-011）：路由 `/m/customers`（列表）、`/m/customers/new`、`/m/customers/[id]`（详情）、`/m/customers/[id]/edit`；列表用 `components/mobile/list.tsx` 的 `MobileListPage` 骨架与共用件（搜索框按 `name` 模糊、卡片、加载更多、空态），`customer:manage` 时底部固定「新建客户」主按钮（与销售单同位置同形态）；详情复用 `GET /api/v1/customers/{id}`，启停用调 `PATCH /api/v1/customers/{id}/status`（停用 `useConfirm` 确认、启用直接执行），删除前调 `GET /api/v1/sale-orders/customer-volume-summary?customerIds=` 取 `orderCount` 写入确认文案，删除调 `DELETE /api/v1/customers/{id}` 后 `router.replace('/m/customers')`；表单组件 `components/mobile/customer-form.tsx` 新建 / 编辑共用，名称失焦调 `name-check` 提示重名但不阻断，联系信息用 `Textarea`（`min-h-12`，可分行填写），负责人下拉默认当前登录人；**移动端不展示编号（累计四项展示：并发调 `sale-orders/customer-volume-summary` 取方量、`finance/receivables` 取销售 / 收款 / 欠款，与 PC 同源，失败降级为 0 且不阻塞页面）、不解析拨号、不做批量**；权限：查看 `customer:view`、写操作 `customer:manage`
 - 菜单与路由：`/admin/customers` 登记入 `product/平台布局.md` 菜单表，并在 `apps/web/lib/nav.ts` 增「客户」分组；路由与守卫结构见 `design/平台布局.md` §1.2
 
 ## 7. 与其他领域的边界
@@ -165,6 +178,13 @@ modules/customer/
 | 6 前端实现节 · 列表 | 新增 | 派生列始终展示 | 无 `order:view` 时累计方量显示「—」、排序头禁用、删除确认销售单数提示不可见；无 `finance:view` 时欠款显示「—」；派生接口失败或无权限时保持「—」 | 派生值来自订单 / 财务接口，无权限角色不应看到，也不能用 0 误导 |
 | 6 前端实现节 · 移动页 | 修改 | 联系信息为单行 `Input` | 改为 `Textarea`（`min-h-12`），支持分行填写多值 | 现场录入电话、微信、地址等混合信息单行不便 |
 | 2 数据模型 / 4.1 审计 / 5 接口清单 | 修改 | 表概览未记字段长度；审计只写状态切换；新建接口未写幂等键 | 表概览补名称 ≤100 / 联系信息 ≤200 / 备注 ≤500；新增「4.1 审计」覆盖全部写操作（含批量）；create 标注 `Idempotency-Key` | 代码已有、设计文档未记，补齐文档债 |
+
+### v20261203
+
+| 位置 | 类型 | 原本 | 现在 | 原因 |
+| --- | --- | --- | --- | --- |
+| 2.1 数据范围资源 | 新增 | — | 登记 `customer:customer`（`SHARED`，P2 升级 `OWNED` / `ownerId`） | ADR-021 / R-账号与权限-008：业务模块必须登记数据范围资源 |
+| 2 数据模型 / 2.1 / 5 接口 / 6 前端 | 修改 | 客户为共享数据，无归属人；数据范围只允许 `ALL` | 客户升级 `OWNED`（`ownerId`），新增 `owner_id` / `owner_name`；新建默认当前登录人；列表 / 重名检查按查看范围过滤，详情越权 404，写越权 403；`assertSelectable` 增加可选 `user` 校验；PC / 移动表单增加负责人选择，列表与详情展示负责人 | 订单 / 采购等业务模块需要按负责人收窄客户档案，平台数据范围内核升级到业务主数据 |
 
 ---
 

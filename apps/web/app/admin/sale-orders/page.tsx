@@ -304,6 +304,7 @@ export default function SaleOrdersPage(): React.ReactElement {
                 onSort={toggleSort}
               />
               <TableHead>客户</TableHead>
+              <TableHead>负责人</TableHead>
               <SortableTableHead
                 label="合计方量(m³)"
                 sortKey="totalVolume"
@@ -357,6 +358,7 @@ export default function SaleOrdersPage(): React.ReactElement {
                   </TableCell>
                   <TableCell>{order.saleDate}</TableCell>
                   <TableCell>{order.customerName}</TableCell>
+                  <TableCell>{order.ownerName}</TableCell>
                   <TableCell className="text-right tabular-nums">{order.totalVolume}</TableCell>
                   <TableCell className="text-right tabular-nums">{order.subtotalAmount}</TableCell>
                   <TableCell className="text-right tabular-nums">{order.otherAmount}</TableCell>

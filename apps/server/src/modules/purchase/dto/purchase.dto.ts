@@ -10,6 +10,9 @@ export class PurchaseOrderBodyDto {
   @ApiProperty({ type: String, description: '采购日期', example: '2026-11-14' })
   purchaseDate!: string;
 
+  @ApiPropertyOptional({ type: String, description: '负责人账号 id；新建未传默认当前登录人，编辑未传保留原负责人' })
+  ownerId?: string;
+
   @ApiProperty({ type: String, description: '送货吨数（实际过磅，最多 3 位小数）', example: '1.500' })
   deliveredTons!: string;
 
@@ -41,6 +44,8 @@ export class PurchaseOrderDto {
   @ApiProperty({ type: String }) purchaseDate!: string;
   @ApiProperty({ type: String }) supplierId!: string;
   @ApiProperty({ type: String }) supplierName!: string;
+  @ApiProperty({ type: String, description: '负责人账号 id' }) ownerId!: string;
+  @ApiProperty({ type: String, description: '负责人姓名快照' }) ownerName!: string;
   @ApiProperty({ type: String }) deliveredTons!: string;
   @ApiProperty({ type: String }) settledTons!: string;
   @ApiProperty({ type: String }) unitPrice!: string;

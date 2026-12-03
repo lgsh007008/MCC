@@ -4,19 +4,22 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { findNavByPath, resolveHomePath, visibleNavGroups } from '@/lib/nav';
+import { findNavByPath, resolveHomePath, resolveHomeTitle, visibleNavGroups } from '@/lib/nav';
 import {
+  authSession,
   currentExtensions,
   currentFeatures,
   currentHomeMode,
   currentHomeModuleKey,
+  currentHomeTabTitle,
   currentMenuSettings,
   currentPermissions,
   useAuthSessionVersion,
 } from '@/lib/auth/session';
 import {
-  HOME_TITLE,
+  HOME_PATH,
   clearTabsStorage,
   deriveTabTitle,
   initialTabsState,
@@ -33,6 +36,8 @@ import { usePageBreadcrumb } from './page-breadcrumb';
 
 interface TabsContextValue {
   state: TabsState;
+  /** 标签栏是否已就绪：会话恢复与标签状态校正完成前渲染骨架，避免闪烁临时标题 */
+  ready: boolean;
   activate: (path: string) => void;
   close: (path: string) => void;
   reset: () => void;
@@ -62,9 +67,21 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
       currentExtensions(),
     );
   }, [sessionVersion]);
+  // 首页标签标题（R-租户-005）：自定义名 > 模块显示名 >「首页」；会话恢复后随版本号重算。
+  const homeTitle = useMemo(() => {
+    void sessionVersion;
+    return resolveHomeTitle(
+      currentHomeTabTitle(),
+      currentHomeMode(),
+      currentHomeModuleKey(),
+      currentPermissions(),
+      currentExtensions(),
+    );
+  }, [sessionVersion]);
   const initialHomePath = useRef(homePath).current;
+  const initialHomeTitle = useRef(homeTitle).current;
   const [state, dispatch] = useReducer(tabsReducer, undefined, () =>
-    initialTabsState(initialHomePath),
+    initialTabsState(initialHomePath, initialHomeTitle),
   );
   // 首帧只渲染初始态；restored 置真后才允许持久化，避免把初始态覆盖进会话存储
   const [restored, setRestored] = useState(false);
@@ -89,10 +106,28 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
   const title = useMemo(
     () =>
       pathname === homePath
-        ? HOME_TITLE
-        : deriveTabTitle(menuTitle, crumbs.map((crumb) => crumb.title), pathname),
-    [homePath, menuTitle, crumbs, pathname],
+        ? homeTitle
+        : deriveTabTitle(menuTitle, crumbs.map((crumb) => crumb.title)),
+    [homePath, homeTitle, menuTitle, crumbs, pathname],
   );
+
+  // 就绪门控（design/平台布局.md §1.6）：整页刷新后会话只存内存，refresh 完成前菜单与首页都无法解析，
+  // 此时不渲染标签栏，避免「首页 → 原始路径 → 最终标题」三段闪烁；置真后不再回退，正常导航不受影响。
+  // 条件：会话已恢复、会话存储已还原、首页重定向与当前路径同步都已应用到 reducer 状态。
+  const sessionReady = authSession.get() !== null;
+  const expectedActivePath = pathname === HOME_PATH ? homePath : pathname;
+  const [booted, setBooted] = useState(false);
+  useEffect(() => {
+    if (
+      !booted &&
+      sessionReady &&
+      restored &&
+      state.homePath === homePath &&
+      state.activePath === expectedActivePath
+    ) {
+      setBooted(true);
+    }
+  }, [booted, sessionReady, restored, state.homePath, state.activePath, homePath, expectedActivePath]);
 
   // 刷新恢复：首帧用初始态渲染（避免服务端/客户端不一致），挂载后再用会话存储覆盖。
   // 同一次提交里 restore 与 restored 一起生效，之后才允许持久化，防止初始态回写覆盖已保存标签。
@@ -104,15 +139,16 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
         tabs: loaded.tabs,
         activePath: loaded.activePath,
         homePath: initialHomePath,
+        homeTitle: initialHomeTitle,
       });
     }
     setRestored(true);
-  }, [initialHomePath]);
+  }, [initialHomePath, initialHomeTitle]);
 
-  // 会话恢复后首页目标可能从通用首页切到模块首页：同一槽位重定向，不新增标签。
+  // 会话恢复后首页目标与标题可能变化（通用首页 ↔ 模块首页、运营改自定义名）：同一槽位重定向，不新增标签。
   useEffect(() => {
-    dispatch({ type: 'set-home', path: homePath });
-  }, [homePath]);
+    dispatch({ type: 'set-home', path: homePath, title: homeTitle });
+  }, [homePath, homeTitle]);
 
   // 路径或标题变化：激活或新增标签（浏览器前进后退、深链接同样生效）
   useEffect(() => {
@@ -152,14 +188,14 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
   }, []);
 
   const value = useMemo(
-    () => ({ state, activate, close, reset }),
-    [state, activate, close, reset],
+    () => ({ state, ready: booted, activate, close, reset }),
+    [state, booted, activate, close, reset],
   );
   return <TabsContext.Provider value={value}>{children}</TabsContext.Provider>;
 }
 
 export function TabBar(): React.ReactElement {
-  const { state, activate, close } = useTabs();
+  const { state, ready, activate, close } = useTabs();
   const activeRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [canLeft, setCanLeft] = useState(false);
@@ -191,9 +227,9 @@ export function TabBar(): React.ReactElement {
       container.scrollLeft = right - container.clientWidth;
     }
     updateScrollState();
-  }, [state.activePath, state.tabs.length, updateScrollState]);
+  }, [ready, state.activePath, state.tabs.length, updateScrollState]);
 
-  // 标签数量或容器尺寸变化后刷新按钮可用性
+  // 标签数量或容器尺寸变化后刷新按钮可用性；ready 切换时重新挂载滚动容器，需要重跑以免漏挂 ResizeObserver
   useEffect(() => {
     updateScrollState();
     const el = scrollerRef.current;
@@ -203,7 +239,7 @@ export function TabBar(): React.ReactElement {
     const observer = new ResizeObserver(() => updateScrollState());
     observer.observe(el);
     return () => observer.disconnect();
-  }, [state.tabs.length, updateScrollState]);
+  }, [ready, state.tabs.length, updateScrollState]);
 
   // 一次滚动约可视宽度的 80%，标签多时不必逐个点
   const scrollByPage = (direction: -1 | 1): void => {
@@ -216,6 +252,16 @@ export function TabBar(): React.ReactElement {
   };
 
   const showArrows = canLeft || canRight;
+
+  if (!ready) {
+    // 与标签同高的占位骨架：保持顶栏高度稳定，恢复完成后一次性呈现最终标签
+    return (
+      <div className="flex min-w-0 flex-1 items-center gap-1" aria-hidden="true">
+        <Skeleton className="h-8 w-20 shrink-0" />
+        <Skeleton className="h-8 w-28 shrink-0" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">

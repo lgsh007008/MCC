@@ -31,6 +31,8 @@ export default function SupplierEditPage(): React.ReactElement {
         contact: supplier.contact,
         openingPayable: supplier.openingPayable,
         note: supplier.note,
+        ownerId: supplier.ownerId,
+        ownerName: supplier.ownerName,
       }
     : undefined;
   const error = supplierQuery.isError ? '供应商不存在或加载失败' : null;

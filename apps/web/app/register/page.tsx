@@ -94,6 +94,7 @@ export default function RegisterPage(): React.ReactElement {
           mustChangePassword: data.mustChangePassword,
           homeMode: data.homeMode,
           homeModuleKey: data.homeModuleKey,
+          homeTabTitle: data.homeTabTitle,
         });
         const target = resolveHomePath(
           authSession.homeMode(),

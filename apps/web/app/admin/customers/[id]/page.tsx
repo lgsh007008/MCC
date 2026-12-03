@@ -115,6 +115,9 @@ export default function CustomerDetailPage(): React.ReactElement {
           状态：<strong>{customer.status === 'active' ? '启用' : '停用'}</strong>
         </span>
         <span>
+          负责人：<strong>{customer.ownerName || '—'}</strong>
+        </span>
+        <span>
           累计下单方量：<strong>{volume}</strong> m³
         </span>
         <span>

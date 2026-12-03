@@ -4,7 +4,10 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  DATA_SCOPE_TYPE_LABELS,
+  dataScopeMetaForScope,
   inviteCreateSchema,
+  isScope,
   userCreateSchema,
   userPhoneInputSchema,
   userResetPasswordSchema,
@@ -138,6 +141,32 @@ export default function UsersPage(): React.ReactElement {
       label: `${role.name}${role.isSystem ? '（系统）' : ''}${role.isActive === false ? '（已停用）' : ''}`,
     }));
   };
+  // 角色选项的数据范围摘要：只列收窄到「仅本人 / 指定人员」的动作，全部时一句话说明。
+  const dataScopeSummary = (role: RoleRow): string => {
+    if (role.isSystem) {
+      return '全部数据范围';
+    }
+    const parts: string[] = [];
+    for (const row of role.dataScopes) {
+      if (row.scopeType !== 'SELF' && row.scopeType !== 'CUSTOM') {
+        continue;
+      }
+      if (!isScope(row.scope)) {
+        continue;
+      }
+      const meta = dataScopeMetaForScope(row.scope);
+      if (!meta) {
+        continue;
+      }
+      parts.push(
+        `${meta.resource.label}·${meta.action.label} ${DATA_SCOPE_TYPE_LABELS[row.scopeType]}${
+          row.scopeType === 'CUSTOM' ? `（${row.userIds.length} 人）` : ''
+        }`,
+      );
+    }
+    return parts.length > 0 ? parts.join('；') : '全部数据范围';
+  };
+  const createRole = roles.find((role) => role.id === createForm.roleId);
 
   const inviteRoles = roles.filter((role) => !role.isSystem && role.isActive);
   const invitesQuery = useQuery({
@@ -687,8 +716,8 @@ export default function UsersPage(): React.ReactElement {
                     className="w-full"
                   />
                   <p className="text-xs text-muted-foreground">
-                    {createForm.roleId
-                      ? roles.find((role) => role.id === createForm.roleId)?.description || ''
+                    {createRole
+                      ? `${createRole.description ? `${createRole.description} · ` : ''}数据范围：${dataScopeSummary(createRole)}`
                       : '请选择角色'}
                   </p>
                 </>

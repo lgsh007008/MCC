@@ -1,4 +1,4 @@
-﻿﻿import { Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AuditInterceptor } from './common/audit.interceptor.js';
 import { HealthController } from './common/health.controller.js';
@@ -16,6 +16,7 @@ import { AuditModule } from './modules/audit/index.js';
 import { AuthModule } from './modules/auth/index.js';
 import { CustomerModule } from './modules/customer/index.js';
 import { FinanceModule } from './modules/finance/index.js';
+import { GroupStandardModule } from './modules/group-standard/index.js';
 import { OrderModule } from './modules/order/index.js';
 import { PackagingModule } from './modules/packaging/index.js';
 import { ProductionModule } from './modules/production/index.js';
@@ -42,6 +43,7 @@ import { WorkbenchModule } from './modules/workbench/index.js';
     PurchaseModule,
     PackagingModule,
     WorkbenchModule,
+    GroupStandardModule,
   ],
   controllers: [HealthController],
   providers: [

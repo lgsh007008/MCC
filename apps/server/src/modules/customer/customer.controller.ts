@@ -55,15 +55,16 @@ export class CustomerController {
 
   @Get()
   @RequireScopes('customer:view')
-  @ApiOperation({ summary: '客户列表：筛选（名称模糊、状态）+ 分页' })
+  @ApiOperation({ summary: '客户列表：筛选（名称模糊、状态、负责人）+ 分页' })
   @ApiQuery({ name: 'name', required: false, type: String, description: '客户名称模糊' })
   @ApiQuery({ name: 'status', required: false, enum: ['active', 'inactive'], type: String, description: '状态' })
+  @ApiQuery({ name: 'ownerId', required: false, type: String, description: '负责人账号 id' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: '页码，默认 1' })
   @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页条数，默认 20（最大 100）' })
   @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'], type: String, description: '创建日期排序，默认 desc' })
   @ApiOkResponse({ type: CustomerListDto })
-  list(@Query(new ZodValidationPipe(customerListQuerySchema)) query: CustomerListQuery): Promise<CustomerListDto> {
-    return this.customerService.list(query);
+  list(@CurrentUser() user: AuthUser, @Query(new ZodValidationPipe(customerListQuerySchema)) query: CustomerListQuery): Promise<CustomerListDto> {
+    return this.customerService.list(query, user);
   }
 
   // 注意：具体路径须声明在 :id 之前，否则会被 ParseUUIDPipe 当作 id 校验。
@@ -74,17 +75,18 @@ export class CustomerController {
   @ApiQuery({ name: 'excludeId', required: false, type: String, description: '排除的客户 id（编辑时传自身）' })
   @ApiOkResponse({ type: CustomerNameCheckDto })
   nameCheck(
+    @CurrentUser() user: AuthUser,
     @Query(new ZodValidationPipe(customerNameCheckQuerySchema)) query: CustomerNameCheckQuery,
   ): Promise<{ duplicate: boolean }> {
-    return this.customerService.nameCheck(query);
+    return this.customerService.nameCheck(query, user);
   }
 
   @Get(':id')
   @RequireScopes('customer:view')
   @ApiOperation({ summary: '客户详情' })
   @ApiOkResponse({ type: CustomerDto })
-  detail(@Param('id', ParseUUIDPipe) id: string): Promise<CustomerDto> {
-    return this.customerService.detail(id);
+  detail(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<CustomerDto> {
+    return this.customerService.detail(id, user);
   }
 
   @Post()
@@ -101,7 +103,7 @@ export class CustomerController {
   ): Promise<CustomerDto> {
     // 幂等（技术方案 §6.3）：重复提交返回首请求结果，处理中返回 409
     return withIdempotency(this.redis, user.userId, 'customers', idempotencyKey, () =>
-      this.customerService.create(body),
+      this.customerService.create(body, user),
     );
   }
 
@@ -112,10 +114,11 @@ export class CustomerController {
   @ApiBody({ type: CustomerBodyDto })
   @ApiOkResponse({ type: CustomerDto })
   update(
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(customerUpdateSchema)) body: CustomerUpdateInput,
   ): Promise<CustomerDto> {
-    return this.customerService.update(id, body);
+    return this.customerService.update(id, body, user);
   }
 
   @Patch(':id/status')
@@ -125,10 +128,11 @@ export class CustomerController {
   @ApiBody({ type: CustomerStatusBodyDto })
   @ApiOkResponse({ type: CustomerDto })
   setStatus(
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(customerStatusInputSchema)) body: CustomerStatusInput,
   ): Promise<CustomerDto> {
-    return this.customerService.setStatus(id, body);
+    return this.customerService.setStatus(id, body, user);
   }
 
   @Post('batch-status')
@@ -139,9 +143,10 @@ export class CustomerController {
   @ApiBody({ type: CustomerBatchStatusBodyDto })
   @ApiOkResponse({ type: CustomerBatchStatusResponseDto })
   setStatusMany(
+    @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(customerBatchStatusInputSchema)) body: CustomerBatchStatusInput,
   ): Promise<{ updated: number }> {
-    return this.customerService.setStatusMany(body);
+    return this.customerService.setStatusMany(body, user);
   }
 
   @Post('batch-delete')
@@ -152,9 +157,10 @@ export class CustomerController {
   @ApiBody({ type: CustomerBatchDeleteBodyDto })
   @ApiOkResponse({ type: CustomerBatchDeleteResponseDto })
   removeMany(
+    @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(customerBatchDeleteInputSchema)) body: CustomerBatchDeleteInput,
   ): Promise<{ deleted: number }> {
-    return this.customerService.removeMany(body);
+    return this.customerService.removeMany(body, user);
   }
 
   @Delete(':id')
@@ -162,7 +168,7 @@ export class CustomerController {
   @AuditAction({ domain: 'customer', action: 'delete', label: '删除客户', objectType: 'customer' })
   @HttpCode(204)
   @ApiOperation({ summary: '删除客户（软删除，编号不回收）' })
-  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-    await this.customerService.remove(id);
+  async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    await this.customerService.remove(id, user);
   }
 }

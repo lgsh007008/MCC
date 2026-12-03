@@ -147,6 +147,7 @@ export class AuthController {
         menuSettings: result.menuSettings,
         homeMode: result.homeMode,
         homeModuleKey: result.homeModuleKey,
+        homeTabTitle: result.homeTabTitle,
         mustChangePassword: result.mustChangePassword,
         themePalette: result.themePalette,
       };
@@ -261,6 +262,7 @@ export class AuthController {
       menuSettings: result.menuSettings,
       homeMode: result.homeMode,
       homeModuleKey: result.homeModuleKey,
+      homeTabTitle: result.homeTabTitle,
       mustChangePassword: result.mustChangePassword,
       themePalette: result.themePalette,
     };
@@ -344,6 +346,7 @@ export class AuthController {
         menuSettings: result.menuSettings,
         homeMode: result.homeMode,
         homeModuleKey: result.homeModuleKey,
+        homeTabTitle: result.homeTabTitle,
         mustChangePassword: result.mustChangePassword,
         themePalette: result.themePalette,
       };

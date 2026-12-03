@@ -113,7 +113,8 @@ describe('平台运营与多租户（契约/集成）', () => {
       note: '集成测试租户',
     });
     expect(created.status).toBe(201);
-    expect(created.body.code).toMatch(/^TN-\d{5,}$/);
+    expect(created.body.code).toMatch(/^TN-\d{5}$/);
+    expect(Number.parseInt(String(created.body.code).slice('TN-'.length), 10)).toBeLessThan(90001);
     expect(created.body.subdomain).toBe(subdomain);
     tenantId = created.body.id as string;
     tenantCode = created.body.code as string;
@@ -123,32 +124,37 @@ describe('平台运营与多租户（契约/集成）', () => {
     expect(admins.body.total).toBe(0);
   });
 
-  it('编号跨 5 位边界：已有 TN-99999 时仍能生成更大编号', async () => {
+  it('业务段不受测试租户影响：TN-90001 存在时仍生成业务段编号', async () => {
+    const created = await ops(http().post(`/${API_PREFIX}/ops/tenants`)).send({
+      name: `it-业务段-${stamp}`,
+      planId,
+    });
+    expect(created.status).toBe(201);
+    const number = Number.parseInt(String(created.body.code).slice('TN-'.length), 10);
+    expect(number).toBeLessThan(90001);
+    await prisma.client.tenant.deleteMany({ where: { id: created.body.id as string } });
+  });
+
+  it('业务段用尽：已有 TN-90000 时新建返回 409 TENANT_CODE_EXHAUSTED', async () => {
     let boundaryCreated = false;
-    const boundary = await prisma.client.tenant.findUnique({ where: { code: 'TN-99999' } });
+    const boundary = await prisma.client.tenant.findUnique({ where: { code: 'TN-90000' } });
     if (!boundary) {
       await prisma.client.tenant.create({
-        data: { code: 'TN-99999', name: `it-边界-${stamp}`, planId, status: 'ACTIVE' },
+        data: { code: 'TN-90000', name: `it-业务段边界-${stamp}`, planId, status: 'ACTIVE' },
       });
       boundaryCreated = true;
     }
 
-    let createdId = '';
     try {
       const created = await ops(http().post(`/${API_PREFIX}/ops/tenants`)).send({
-        name: `it-边界新租户-${stamp}`,
+        name: `it-业务段用尽-${stamp}`,
         planId,
       });
-      expect(created.status).toBe(201);
-      const number = Number.parseInt(String(created.body.code).slice('TN-'.length), 10);
-      expect(number).toBeGreaterThan(99999);
-      createdId = created.body.id as string;
+      expect(created.status).toBe(409);
+      expect(created.body.code).toBe('TENANT_CODE_EXHAUSTED');
     } finally {
-      if (createdId) {
-        await prisma.client.tenant.deleteMany({ where: { id: createdId } });
-      }
       if (boundaryCreated) {
-        await prisma.client.tenant.deleteMany({ where: { code: 'TN-99999' } });
+        await prisma.client.tenant.deleteMany({ where: { code: 'TN-90000' } });
       }
     }
   });
@@ -513,6 +519,23 @@ describe('平台运营与多租户（契约/集成）', () => {
     expect(set.status).toBe(200);
     expect(set.body.homeMode).toBe('module');
     expect(set.body.homeModuleKey).toBe('customer');
+    expect(set.body.homeTabTitle).toBe('');
+
+    // 首页标签名：trim 后保存；超长拒绝；纯空白按自动处理
+    const titled = await ops(http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/home`)).send({
+      mode: 'module',
+      moduleKey: 'customer',
+      homeTabTitle: '  客户首页  ',
+    });
+    expect(titled.status).toBe(200);
+    expect(titled.body.homeTabTitle).toBe('客户首页');
+
+    const tooLong = await ops(http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/home`)).send({
+      mode: 'module',
+      moduleKey: 'customer',
+      homeTabTitle: '一二三四五六七八九十一二三四五六七',
+    });
+    expect(tooLong.status).toBe(400);
 
     const login = await http().post(`/${API_PREFIX}/auth/login`).send({
       phone: tenantAdminPhone,
@@ -522,6 +545,22 @@ describe('平台运营与多租户（契约/集成）', () => {
     expect(login.status).toBe(200);
     expect(login.body.homeMode).toBe('module');
     expect(login.body.homeModuleKey).toBe('customer');
+    expect(login.body.homeTabTitle).toBe('客户首页');
+
+    const blank = await ops(http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/home`)).send({
+      mode: 'module',
+      moduleKey: 'customer',
+      homeTabTitle: '   ',
+    });
+    expect(blank.status).toBe(200);
+    expect(blank.body.homeTabTitle).toBe('');
+
+    const restoreTitle = await ops(http().put(`/${API_PREFIX}/ops/tenants/${tenantId}/home`)).send({
+      mode: 'module',
+      moduleKey: 'customer',
+      homeTabTitle: '客户首页',
+    });
+    expect(restoreTitle.status).toBe(200);
 
     // 停用首页模块 → 自动回到通用首页，避免指向已关闭模块
     const list = await ops(http().get(`/${API_PREFIX}/ops/tenants/${tenantId}/extensions`));
@@ -538,6 +577,7 @@ describe('平台运营与多租户（契约/集成）', () => {
     expect(detail.status).toBe(200);
     expect(detail.body.homeMode).toBe('generic');
     expect(detail.body.homeModuleKey).toBeNull();
+    expect(detail.body.homeTabTitle).toBe('');
   });
 
   it('改套餐即时生效且不影响业务模块；包装设计过渡期仍走功能门；停用租户后旧令牌立即失效', async () => {

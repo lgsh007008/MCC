@@ -442,6 +442,7 @@ export default function PackagingReportPage(): React.ReactElement {
             {[
               ['方案名称', project.name],
               ['客户名称', project.customerName || '—'],
+              ['负责人', project.ownerName || '—'],
               ['使用范围', project.destination === 'export' ? '出口' : '内销'],
               ['单元数', `${units.length} 个`],
               ['净体积', `${project.totalVolumeM3} m³`],

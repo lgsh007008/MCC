@@ -125,6 +125,7 @@ export default function MobileCashEntryDetailPage(): React.ReactElement {
             />
             <MobileInfoRow label="方式" value={FINANCE_CASH_METHOD_LABELS[entry.method]} />
             <MobileInfoRow label="来源" value={entry.sourceLabel ?? '手工'} />
+            <MobileInfoRow label="登记人" value={entry.createdByName || '—'} />
             <MobileInfoRow label="备注" value={entry.note || '—'} />
           </div>
         </section>

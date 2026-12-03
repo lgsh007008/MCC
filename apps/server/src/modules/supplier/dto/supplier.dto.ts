@@ -19,6 +19,9 @@ export class SupplierBodyDto {
 
   @ApiPropertyOptional({ type: String, description: '备注', default: '' })
   note?: string;
+
+  @ApiPropertyOptional({ type: String, description: '负责人账号 id；新建未传默认当前登录人，编辑未传保留原负责人' })
+  ownerId?: string;
 }
 
 export class SupplierStatusBodyDto {
@@ -70,6 +73,12 @@ export class SupplierDto {
 
   @ApiProperty({ type: String, description: '备注' })
   note!: string;
+
+  @ApiProperty({ type: String, description: '负责人账号 id' })
+  ownerId!: string;
+
+  @ApiProperty({ type: String, description: '负责人姓名快照' })
+  ownerName!: string;
 
   @ApiProperty({ type: String, description: '创建日期（YYYY-MM-DD）' })
   createdAt!: string;

@@ -576,19 +576,20 @@ export default function FinanceCashPage(): React.ReactElement {
                 <TableHead>备注</TableHead>
                 <TableHead className="text-right">金额</TableHead>
                 <TableHead>来源</TableHead>
+                <TableHead>登记人</TableHead>
                 <TableHead className="w-20 text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={11} className="text-muted-foreground">
+                  <TableCell colSpan={12} className="text-muted-foreground">
                     加载中…
                   </TableCell>
                 </TableRow>
               ) : data.items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={11} className="text-muted-foreground">
+                  <TableCell colSpan={12} className="text-muted-foreground">
                     暂无资金流水
                   </TableCell>
                 </TableRow>
@@ -640,6 +641,7 @@ export default function FinanceCashPage(): React.ReactElement {
                         '手工'
                       )}
                     </TableCell>
+                    <TableCell>{entry.createdByName}</TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
                         <Button
@@ -689,6 +691,7 @@ export default function FinanceCashPage(): React.ReactElement {
                   进账 {data.summary.receipts} / 出账 {data.summary.payments}
                 </TableCell>
                 <TableCell className="tabular-nums">净额 {data.summary.net}</TableCell>
+                <TableCell />
                 <TableCell />
               </TableRow>
             </TableFooter>

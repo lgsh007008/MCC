@@ -22,6 +22,8 @@ export const purchaseInputSchema = z
   .object({
     supplierId: z.string().uuid(),
     purchaseDate: purchaseDateSchema,
+    // 负责人（ADR-021）：未传时服务端取当前登录人；编辑未传保留原负责人
+    ownerId: z.string().uuid().optional(),
     deliveredTons: tonsSchema,
     settledTons: tonsSchema,
     unitPrice: zeroOrPositiveMoneySchema,

@@ -37,6 +37,7 @@ export function ProjectCard({
           <h3 className="line-clamp-2 text-sm font-semibold leading-snug">{project.name}</h3>
           <div className="truncate text-xs text-muted-foreground">
             {project.customerName || '未填客户'}
+            {project.ownerName ? ` · 负责人 ${project.ownerName}` : ''}
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
             <span>{unitTypeLabel(project.unitType)}</span>

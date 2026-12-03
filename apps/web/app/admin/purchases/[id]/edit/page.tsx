@@ -29,6 +29,8 @@ export default function PurchaseEditPage(): React.ReactElement {
         code: purchase.code,
         supplierId: purchase.supplierId,
         supplierName: purchase.supplierName,
+        ownerId: purchase.ownerId,
+        ownerName: purchase.ownerName,
         purchaseDate: purchase.purchaseDate,
         deliveredTons: purchase.deliveredTons,
         settledTons: purchase.settledTons,

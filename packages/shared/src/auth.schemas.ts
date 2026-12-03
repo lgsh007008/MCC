@@ -8,6 +8,7 @@ import {
   isReservedRoleCode,
   normalizeScopes,
 } from './auth.permissions';
+import { DATA_SCOPE_TYPES } from './auth.data-scope';
 import { packageKeySchema } from './tenant.schemas';
 
 // 账号与权限领域的边界校验 schema（design/账号与权限.md §3）：
@@ -141,11 +142,36 @@ export const roleScopesSchema = z
   )
   .transform(normalizeScopes);
 
+export const roleDataScopeSchema = z
+  .object({
+    scope: z.enum(SCOPES),
+    scopeType: z.enum(DATA_SCOPE_TYPES),
+    userIds: z.array(z.string().uuid()).default([]),
+  })
+  .superRefine((value, ctx) => {
+    if (value.scopeType === 'CUSTOM' && value.userIds.length === 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: '指定人员至少选择 1 人' });
+    }
+    if (value.scopeType !== 'CUSTOM' && value.userIds.length > 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: '仅「指定人员」可携带人员' });
+    }
+  });
+
+export const roleDataScopesSchema = z
+  .array(roleDataScopeSchema)
+  .refine(
+    (rows) => new Set(rows.map((row) => row.scope)).size === rows.length,
+    '同一权限不能重复配置数据范围',
+  );
+
+export type RoleDataScopeInput = z.infer<typeof roleDataScopeSchema>;
+
 export const roleCreateSchema = z.object({
   name: roleNameSchema,
   code: roleCodeSchema,
   description: roleDescriptionSchema.default(''),
   scopes: roleScopesSchema,
+  dataScopes: roleDataScopesSchema.default([]),
   isActive: z.boolean().default(true),
 });
 export type RoleCreateInput = z.infer<typeof roleCreateSchema>;
@@ -154,6 +180,7 @@ export const roleUpdateSchema = z.object({
   name: roleNameSchema,
   description: roleDescriptionSchema,
   scopes: roleScopesSchema,
+  dataScopes: roleDataScopesSchema.default([]),
 });
 export type RoleUpdateInput = z.infer<typeof roleUpdateSchema>;
 

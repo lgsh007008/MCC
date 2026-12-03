@@ -1,24 +1,25 @@
 import type { Metadata } from 'next';
-import { HomeCapabilities } from '@/components/landing/home-capabilities';
+import { HomeCases } from '@/components/landing/home-cases';
 import { HomeFinalCta } from '@/components/landing/home-final-cta';
+import { HomeFoundation } from '@/components/landing/home-foundation';
 import { HomeHero } from '@/components/landing/home-hero';
-import { HomePlatform } from '@/components/landing/home-platform';
-import { HomeSolution } from '@/components/landing/home-solution';
+import { HomeMethod } from '@/components/landing/home-method';
+import { HomeProblem } from '@/components/landing/home-problem';
+import { HomeProcess } from '@/components/landing/home-process';
 import { LandingHeader } from '@/components/landing/landing-header';
 import { SiteFooter } from '@/components/landing/site-footer';
 import { StickyCta } from '@/components/landing/sticky-cta';
 
-// 商业化平台首页（product/落地页.md R-005 / design/落地页.md）：
-// 公开单页，面向多行业企业；复用落地页暖白表面与行业页的编辑式结构，
-// 但不搬木色 3D、包装内容或在线试算器。
+// AI 原型产品化服务首页（product/落地页.md R-005 / design/落地页.md）：
+// 公开单页，严格按 `.商业推广/主旨.md` 的叙事顺序：主张 → 问题 → 解法 → 结果 → 案例 → 流程。
 export const metadata: Metadata = {
-  title: '合拍｜一个平台，装下每家企业自己的流程',
+  title: '合拍｜让 AI 原型变成能上线的产品',
   description:
-    '共用一套内核，业务按需开通；每家企业独立空间、独立流程，互不干扰。上线期免费，包装行业方案已上线。',
+    '把 VibeCoding 作品重建为在线多人访问且可持续迭代的正式产品。保留业务规则，补齐账号权限、审计、数据与部署底座。先评估，再决定。',
   openGraph: {
-    title: '合拍｜一个平台，装下每家企业自己的流程',
+    title: '合拍｜让 AI 原型变成能上线的产品',
     description:
-      '共用一套内核，业务按需开通；每家企业独立空间、独立流程，互不干扰。上线期免费。',
+      '把 VibeCoding 作品重建为在线多人访问且可持续迭代的正式产品。保留业务规则，补齐工程底座。先评估，再决定。',
     type: 'website',
   },
 };
@@ -29,13 +30,15 @@ export default function HomePage(): React.ReactElement {
       <LandingHeader mode="home" />
       <main>
         <HomeHero />
-        <HomePlatform />
-        <HomeCapabilities />
-        <HomeSolution />
+        <HomeProblem />
+        <HomeFoundation />
+        <HomeMethod />
+        <HomeCases />
+        <HomeProcess />
         <HomeFinalCta />
       </main>
-      <SiteFooter />
-      <StickyCta />
+      <SiteFooter mode="home" />
+      <StickyCta mode="home" targetId="contact" />
     </div>
   );
 }

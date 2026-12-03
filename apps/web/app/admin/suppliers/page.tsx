@@ -383,6 +383,7 @@ export default function SuppliersPage(): React.ReactElement {
               <TableHead>供应商名称</TableHead>
               <TableHead>联系信息</TableHead>
               <TableHead>状态</TableHead>
+              <TableHead>负责人</TableHead>
               <TableHead className="text-right">应付</TableHead>
               <TableHead>备注</TableHead>
               <SortableTableHead
@@ -401,13 +402,13 @@ export default function SuppliersPage(): React.ReactElement {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={canManage ? 9 : 8} className="text-muted-foreground">
+                <TableCell colSpan={canManage ? 10 : 9} className="text-muted-foreground">
                   加载中…
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={canManage ? 9 : 8} className="text-muted-foreground">
+                <TableCell colSpan={canManage ? 10 : 9} className="text-muted-foreground">
                   暂无供应商
                 </TableCell>
               </TableRow>
@@ -437,6 +438,7 @@ export default function SuppliersPage(): React.ReactElement {
                       {supplier.status === 'active' ? '启用' : '停用'}
                     </span>
                   </TableCell>
+                  <TableCell>{supplier.ownerName}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {canViewFinance
                       ? supplier.outstanding.startsWith('-')

@@ -24,6 +24,7 @@ import {
   UserCreateBodyDto,
   UserDto,
   UserListDto,
+  UserOptionListDto,
   UserPhoneBodyDto,
   UserResetPasswordBodyDto,
   UserRoleBodyDto,
@@ -49,6 +50,15 @@ export class UsersController {
   @ApiOkResponse({ type: UserListDto })
   list(@Query(new ZodValidationPipe(userListQuerySchema)) query: UserListQuery): Promise<UserListDto> {
     return this.usersService.list(query);
+  }
+
+  // 只读用户目录：供业务模块负责人选择器使用；只要求登录态，覆盖类级 account:manage。
+  @Get('options')
+  @RequireScopes()
+  @ApiOperation({ summary: '租户启用账号选项（id + 姓名），供负责人选择器使用' })
+  @ApiOkResponse({ type: UserOptionListDto })
+  options(): Promise<UserOptionListDto> {
+    return this.usersService.options();
   }
 
   @Post()

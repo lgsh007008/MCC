@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // 经营工作台（product/workbench.md R-工作台-001 / R-平台布局-005）：
 // TN-00001 首页模式为 MODULE/sawmill_workbench：登录直接进入工作台，
-// 顶部标签为「首页」，侧边菜单不再重复出现「经营工作台」。
+// 顶部标签默认取模块显示名「经营工作台」（运营可自定义）；侧栏同路径入口由菜单设置控制显隐，默认显示。
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const inject = (): void => {
@@ -25,11 +25,11 @@ test('TN-00001 登录 → 首页工作台 → 区块展示', async ({ page }) =>
   await page.getByRole('button', { name: '登录' }).click();
   await expect(page).toHaveURL(/\/admin\/workbench$/);
 
-  // 首页标签固定最左且不可关闭；工作台入口已合并到首页，不再单独出现在侧边菜单
+  // 首页标签固定最左且不可关闭；标题默认取模块显示名（运营可自定义）；侧栏同路径入口由菜单设置控制显隐（默认显示）
   await expect(
-    page.getByRole('tab', { name: '首页', exact: true }),
+    page.getByRole('tab', { name: '经营工作台', exact: true }),
   ).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('link', { name: '经营工作台', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '经营工作台', exact: true })).toBeVisible();
   await expect(page.getByTestId('workbench-page')).toBeVisible();
   await expect(page.getByRole('heading', { name: '经营工作台' })).toBeVisible();
 

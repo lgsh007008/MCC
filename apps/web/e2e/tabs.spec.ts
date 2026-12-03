@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 // 多标签页（product/平台布局.md「多标签页」；design/平台布局.md §1.6）：
-// 首页标签是语义槽位（R-平台布局-005）：TN-00001 首页为工作台，打开页面生成标签、
+// 首页标签是语义槽位（R-平台布局-005）：TN-00001 首页为工作台，标签默认取模块显示名，打开页面生成标签、
 // 同路径去重、关闭当前跳左邻、刷新会话内保留、退出登录清空。
 
 async function login(page: import('@playwright/test').Page): Promise<void> {
@@ -32,8 +32,8 @@ test('多标签页：生成 / 切换 / 关闭 / 刷新保留 / 登出清空', as
   await login(page);
 
   const tablist = page.getByRole('tablist', { name: '页面标签' });
-  await expect(tablist.getByRole('tab', { name: '首页', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('link', { name: '经营工作台', exact: true })).toHaveCount(0);
+  await expect(tablist.getByRole('tab', { name: '经营工作台', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('link', { name: '经营工作台', exact: true })).toBeVisible();
   // 未溢出时不出现左右切换按钮
   await expect(page.getByRole('button', { name: '左移标签' })).toHaveCount(0);
 

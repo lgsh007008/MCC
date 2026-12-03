@@ -89,6 +89,9 @@ export class PackagingProjectBodyDto {
   @ApiPropertyOptional({ type: String, description: '备注', default: '' })
   note?: string;
 
+  @ApiPropertyOptional({ type: String, description: '负责人账号 id；未传取当前登录人' })
+  ownerId?: string;
+
   @ApiProperty({ type: () => [PackagingUnitBodyDto], description: '单元列表（1..n）' })
   units!: PackagingUnitBodyDto[];
 }
@@ -197,6 +200,12 @@ export class PackagingProjectDto {
   @ApiProperty({ type: String, description: '客户名称快照' })
   customerName!: string;
 
+  @ApiProperty({ type: String, description: '负责人账号 id' })
+  ownerId!: string;
+
+  @ApiProperty({ type: String, description: '负责人姓名快照' })
+  ownerName!: string;
+
   @ApiProperty({ type: String, description: '使用范围' })
   destination!: string;
 
@@ -237,6 +246,12 @@ export class PackagingProjectListItemDto {
 
   @ApiProperty({ type: String, description: '客户名称快照' })
   customerName!: string;
+
+  @ApiProperty({ type: String, description: '负责人账号 id' })
+  ownerId!: string;
+
+  @ApiProperty({ type: String, description: '负责人姓名快照' })
+  ownerName!: string;
 
   @ApiProperty({ type: String, description: '首个单元类型' })
   unitType!: string;

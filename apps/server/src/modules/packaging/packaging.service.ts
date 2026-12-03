@@ -34,9 +34,16 @@ import {
   type PalletMaterialLike,
   type PalletTemplateType,
 } from '@mcc/shared';
+import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { problem } from '../../common/http-problem.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { currentTenantId } from '../../common/prisma-tenant.extension.js';
+import {
+  AuthService,
+  assertRowInDataScope,
+  dataScopeOwnerIds,
+  isRowInDataScope,
+} from '../auth/index.js';
 import type {
   PackagingMaterialDto,
   PackagingPartDto,
@@ -189,6 +196,8 @@ const toProjectDto = (row: ProjectWithUnits): PackagingProjectDto => ({
   code: row.code,
   name: row.name,
   customerName: row.customerName,
+  ownerId: row.ownerId,
+  ownerName: row.ownerName,
   destination: row.destination === 'EXPORT' ? 'export' : 'domestic',
   totalVolumeM3: row.totalVolumeM3.toFixed(5),
   totalWeightKg: row.totalWeightKg.toFixed(1),
@@ -210,6 +219,8 @@ const toListDto = (row: ProjectListRow): PackagingProjectListItemDto => {
     code: row.code,
     name: row.name,
     customerName: row.customerName,
+    ownerId: row.ownerId,
+    ownerName: row.ownerName,
     unitType: first ? String(first.unitType) : 'PALLET',
     unitCount: row._count.units,
     firstUnit: first ? toUnitDto(first) : null,
@@ -232,7 +243,28 @@ interface UnitCalc {
 
 @Injectable()
 export class PackagingService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auth: AuthService,
+  ) {}
+
+  private ownerWhere(user: AuthUser): { ownerId?: { in: string[] } } {
+    const ids = dataScopeOwnerIds(user, 'packaging:view');
+    return ids === null ? {} : { ownerId: { in: ids } };
+  }
+
+  private async resolveOwner(
+    ownerId: string | undefined,
+    current: { ownerId: string; ownerName: string } | null,
+    user: AuthUser,
+  ): Promise<{ ownerId: string; ownerName: string }> {
+    const targetId = ownerId ?? current?.ownerId ?? user.userId;
+    if (current && targetId === current.ownerId) {
+      return { ownerId: current.ownerId, ownerName: current.ownerName };
+    }
+    const owner = await this.auth.assertActiveUser(targetId);
+    return { ownerId: owner.id, ownerName: owner.name };
+  }
 
   // 编号：事务内取 PD- 前缀最大流水 +1；唯一约束兜底并发，P2002 重试。
   private nextCode(tx: Prisma.TransactionClient): Promise<string> {
@@ -248,8 +280,11 @@ export class PackagingService {
       });
   }
 
-  async list(query: PackagingListQuery): Promise<PackagingProjectListDto> {
-    const where: Prisma.PackagingProjectWhereInput = { deletedAt: null };
+  async list(query: PackagingListQuery, user: AuthUser): Promise<PackagingProjectListDto> {
+    const where: Prisma.PackagingProjectWhereInput = {
+      deletedAt: null,
+      ...this.ownerWhere(user),
+    };
     if (query.keyword) {
       where.OR = [
         { code: { contains: query.keyword } },
@@ -282,7 +317,7 @@ export class PackagingService {
     return { total, items: rows.map(toListDto) };
   }
 
-  async detail(id: string): Promise<PackagingProjectDto> {
+  async detail(id: string, user: AuthUser): Promise<PackagingProjectDto> {
     const row = await this.prisma.client.packagingProject.findFirst({
       where: { id, deletedAt: null },
       include: {
@@ -298,19 +333,19 @@ export class PackagingService {
         },
       },
     });
-    if (!row) {
+    if (!row || !isRowInDataScope(user, 'packaging:view', row.ownerId)) {
       throw problem(404, 'PACKAGING_NOT_FOUND', '包装方案不存在');
     }
     return toProjectDto(row);
   }
 
   // 打印 / 导出审计端点只回方案编号，供全局审计拦截器记录 objectCode；不加载单元与构件。
-  async codeOf(id: string): Promise<string> {
+  async codeOf(id: string, user: AuthUser): Promise<string> {
     const row = await this.prisma.client.packagingProject.findFirst({
       where: { id, deletedAt: null },
-      select: { code: true },
+      select: { code: true, ownerId: true },
     });
-    if (!row) {
+    if (!row || !isRowInDataScope(user, 'packaging:view', row.ownerId)) {
       throw problem(404, 'PACKAGING_NOT_FOUND', '包装方案不存在');
     }
     return row.code;
@@ -357,7 +392,8 @@ export class PackagingService {
     }
   }
 
-  async create(input: PackagingProjectInput): Promise<PackagingProjectDto> {
+  async create(input: PackagingProjectInput, user: AuthUser): Promise<PackagingProjectDto> {
+    const owner = await this.resolveOwner(input.ownerId, null, user);
     const materials = await this.ensureMaterials();
     const templates = await this.ensureTemplates();
     this.assertUnitTemplates(input.units, templates);
@@ -385,6 +421,8 @@ export class PackagingService {
               code,
               name: input.name,
               customerName: input.customerName,
+              ownerId: owner.ownerId,
+              ownerName: owner.ownerName,
               destination: DESTINATION_TO_DB[input.destination],
               note: input.note,
               totalVolumeM3: totals.totalVolumeM3.toFixed(5),
@@ -448,14 +486,16 @@ export class PackagingService {
     throw problem(500, 'PACKAGING_CODE_CONFLICT', '方案编号生成失败，请重试');
   }
 
-  async update(id: string, input: PackagingProjectInput): Promise<PackagingProjectDto> {
+  async update(id: string, input: PackagingProjectInput, user: AuthUser): Promise<PackagingProjectDto> {
     const existing = await this.prisma.client.packagingProject.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true },
+      select: { id: true, ownerId: true, ownerName: true },
     });
     if (!existing) {
       throw problem(404, 'PACKAGING_NOT_FOUND', '包装方案不存在');
     }
+    assertRowInDataScope(user, 'packaging:manage', existing.ownerId);
+    const owner = await this.resolveOwner(input.ownerId, existing, user);
 
     const materials = await this.ensureMaterials();
     const templates = await this.ensureTemplates();
@@ -496,6 +536,8 @@ export class PackagingService {
         data: {
           name: input.name,
           customerName: input.customerName,
+          ownerId: owner.ownerId,
+          ownerName: owner.ownerName,
           destination: DESTINATION_TO_DB[input.destination],
           note: input.note,
           totalVolumeM3: totals.totalVolumeM3.toFixed(5),
@@ -548,10 +590,18 @@ export class PackagingService {
         });
       }
     });
-    return this.detail(id);
+    return this.detail(id, user);
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, user: AuthUser): Promise<void> {
+    const existing = await this.prisma.client.packagingProject.findFirst({
+      where: { id, deletedAt: null },
+      select: { ownerId: true },
+    });
+    if (!existing) {
+      throw problem(404, 'PACKAGING_NOT_FOUND', '包装方案不存在');
+    }
+    assertRowInDataScope(user, 'packaging:manage', existing.ownerId);
     await this.prisma.client.$transaction(async (tx) => {
       const result = await tx.packagingProject.updateMany({
         where: { id, deletedAt: null },
@@ -571,11 +621,13 @@ export class PackagingService {
     });
   }
 
-  async duplicate(id: string): Promise<PackagingProjectDto> {
-    const source = await this.detail(id);
+  async duplicate(id: string, user: AuthUser): Promise<PackagingProjectDto> {
+    const source = await this.detail(id, user);
+    assertRowInDataScope(user, 'packaging:manage', source.ownerId);
     const input: PackagingProjectInput = {
       name: `${source.name} 副本`,
       customerName: source.customerName,
+      ownerId: user.userId,
       destination: source.destination as 'export' | 'domestic',
       note: source.note,
       units: source.units.map((unit) => ({
@@ -602,7 +654,7 @@ export class PackagingService {
         })),
       })),
     };
-    return this.create(input);
+    return this.create(input, user);
   }
 
   private calcUnit(unit: PackagingUnitInput, materials: MaterialRow[]): UnitCalc {

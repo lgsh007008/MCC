@@ -21,18 +21,35 @@ test('角色管理：新建 / 编辑 / 复制 / 删除自定义角色', async ({
   await page.goto('/admin/roles');
   await expect(page.getByRole('heading', { name: '角色' })).toBeVisible();
 
-  // 新建：填写名称 / code，勾选第一个权限（订单查看），保存
+  // 新建：填写名称 / code；权限按页面展示，动作权限挂在所属页面行
   await page.getByRole('button', { name: '新建', exact: true }).click();
   await page.getByLabel('名称').fill(roleName);
   await page.getByLabel('code（创建后不可改）').fill(roleCode);
+  await expect(page.getByRole('tab', { name: '功能权限' })).toBeVisible();
+  await expect(page.getByRole('checkbox').first()).toBeVisible();
+  await expect(page.getByRole('group', { name: '其他权限' })).toHaveCount(0);
+  // 材料毛利不单独成块，挂在销售单行；勾选后随角色保存
+  const profitCheckbox = page.getByRole('checkbox', { name: '材料毛利' });
+  await expect(profitCheckbox).toBeVisible();
+  await profitCheckbox.check();
   await page.getByRole('checkbox').first().check();
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.getByText('角色已创建')).toBeVisible();
   await expect(page.getByText(roleName, { exact: true })).toBeVisible();
 
-  // 编辑：选中新角色，修改描述后保存
+  // 选中新角色后验证两个 Tab：数据范围只展示已授权动作；功能权限矩阵保持原样
   await page.getByText(roleName, { exact: true }).click();
   await expect(page.getByRole('heading', { name: roleName })).toBeVisible();
+  await page.getByRole('tab', { name: '数据范围' }).click();
+  await expect(page.getByRole('tab', { name: '数据范围' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByText(/数据范围只收窄|还没有数据类功能权限/)).toBeVisible();
+  await page.getByRole('tab', { name: '功能权限' }).click();
+  await expect(profitCheckbox).toBeVisible();
+
+  // 编辑：修改描述后保存
   await page.getByRole('button', { name: '编辑', exact: true }).click();
   const description = `E2E 角色描述 ${stamp}`;
   await page.getByLabel('描述').fill(description);

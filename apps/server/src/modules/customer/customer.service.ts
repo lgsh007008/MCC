@@ -12,6 +12,14 @@ import type {
 import { problem } from '../../common/http-problem.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { currentTenantId } from '../../common/prisma-tenant.extension.js';
+import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  AuthService,
+  assertRowInDataScope,
+  dataScopeOwnerIds,
+  grantedDataScopeOwnerIds,
+  isRowInDataScope,
+} from '../auth/index.js';
 import type { CustomerDto, CustomerListDto } from './dto/customer.dto.js';
 
 // 客户档案（product/customer.md R-客户-001；design/customer.md）。
@@ -32,6 +40,8 @@ interface CustomerRow {
   status: 'ACTIVE' | 'INACTIVE';
   note: string;
   openingDebt: Prisma.Decimal;
+  ownerId: string;
+  ownerName: string;
   createdAt: Date;
 }
 
@@ -43,8 +53,23 @@ const toDto = (row: CustomerRow): CustomerDto => ({
   status: row.status === 'ACTIVE' ? 'active' : 'inactive',
   note: row.note,
   openingDebt: row.openingDebt.toFixed(2),
+  ownerId: row.ownerId,
+  ownerName: row.ownerName,
   createdAt: isoDate(row.createdAt),
 });
+
+const CUSTOMER_SELECT = {
+  id: true,
+  code: true,
+  name: true,
+  contact: true,
+  status: true,
+  note: true,
+  openingDebt: true,
+  ownerId: true,
+  ownerName: true,
+  createdAt: true,
+} satisfies Prisma.CustomerSelect;
 
 export interface SelectableCustomer {
   id: string;
@@ -56,7 +81,44 @@ export interface SelectableCustomer {
 
 @Injectable()
 export class CustomerService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auth: AuthService,
+  ) {}
+
+  private ownerWhere(user: AuthUser): { ownerId?: { in: string[] } } {
+    const ids = dataScopeOwnerIds(user, 'customer:view');
+    return ids === null ? {} : { ownerId: { in: ids } };
+  }
+
+  private async resolveOwner(
+    ownerId: string | undefined,
+    current: { ownerId: string; ownerName: string } | null,
+    user: AuthUser,
+  ): Promise<{ ownerId: string; ownerName: string }> {
+    const targetId = ownerId ?? current?.ownerId ?? user.userId;
+    if (current && targetId === current.ownerId) {
+      return { ownerId: current.ownerId, ownerName: current.ownerName };
+    }
+    const owner = await this.auth.assertActiveUser(targetId);
+    return { ownerId: owner.id, ownerName: owner.name };
+  }
+
+  private async findManaged(id: string, user: AuthUser): Promise<{
+    id: string;
+    ownerId: string;
+    ownerName: string;
+  }> {
+    const row = await this.prisma.client.customer.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, ownerId: true, ownerName: true },
+    });
+    if (!row) {
+      throw problem(404, 'NOT_FOUND', '客户不存在');
+    }
+    assertRowInDataScope(user, 'customer:manage', row.ownerId);
+    return row;
+  }
 
   // 编号：取当前最大流水 +1（design/customer.md §3）；唯一约束兜底并发，冲突重试。
   // 按数值取最大：字符串倒序在 CT-99999 → CT-100000 时会退化，导致永远生成已存在编号。
@@ -70,8 +132,19 @@ export class CustomerService {
     return `${CODE_PREFIX}${String(seq).padStart(CODE_PAD, '0')}`;
   }
 
-  async list(query: CustomerListQuery): Promise<CustomerListDto> {
+  async list(query: CustomerListQuery, user: AuthUser): Promise<CustomerListDto> {
     const where: Prisma.CustomerWhereInput = { deletedAt: null };
+    const scopeOwnerIds = dataScopeOwnerIds(user, 'customer:view');
+    if (query.ownerId) {
+      where.ownerId =
+        scopeOwnerIds === null
+          ? query.ownerId
+          : scopeOwnerIds.includes(query.ownerId)
+            ? query.ownerId
+            : { in: [] };
+    } else if (scopeOwnerIds !== null) {
+      where.ownerId = { in: scopeOwnerIds };
+    }
     if (query.name) {
       where.name = { contains: query.name };
     }
@@ -93,6 +166,8 @@ export class CustomerService {
           status: true,
           note: true,
           openingDebt: true,
+          ownerId: true,
+          ownerName: true,
           createdAt: true,
         },
       }),
@@ -100,27 +175,19 @@ export class CustomerService {
     return { total, items: rows.map((row) => toDto(row)) };
   }
 
-  async detail(id: string): Promise<CustomerDto> {
+  async detail(id: string, user: AuthUser): Promise<CustomerDto> {
     const row = await this.prisma.client.customer.findFirst({
       where: { id, deletedAt: null },
-      select: {
-        id: true,
-        code: true,
-        name: true,
-        contact: true,
-        status: true,
-        note: true,
-        openingDebt: true,
-        createdAt: true,
-      },
+      select: CUSTOMER_SELECT,
     });
-    if (!row) {
+    if (!row || !isRowInDataScope(user, 'customer:view', row.ownerId)) {
       throw problem(404, 'NOT_FOUND', '客户不存在');
     }
     return toDto(row);
   }
 
-  async create(input: CustomerInput): Promise<CustomerDto> {
+  async create(input: CustomerInput, user: AuthUser): Promise<CustomerDto> {
+    const owner = await this.resolveOwner(input.ownerId, null, user);
     for (let attempt = 0; attempt < CODE_RETRY_LIMIT; attempt++) {
       try {
         const row = await this.prisma.client.$transaction(async (tx) => {
@@ -133,6 +200,8 @@ export class CustomerService {
               contact: input.contact,
               openingDebt: input.openingDebt,
               note: input.note,
+              ownerId: owner.ownerId,
+              ownerName: owner.ownerName,
             },
             select: {
               id: true,
@@ -142,6 +211,8 @@ export class CustomerService {
               status: true,
               note: true,
               openingDebt: true,
+              ownerId: true,
+              ownerName: true,
               createdAt: true,
             },
           });
@@ -161,7 +232,9 @@ export class CustomerService {
     throw new Error('unreachable');
   }
 
-  async update(id: string, input: CustomerUpdateInput): Promise<CustomerDto> {
+  async update(id: string, input: CustomerUpdateInput, user: AuthUser): Promise<CustomerDto> {
+    const current = await this.findManaged(id, user);
+    const owner = await this.resolveOwner(input.ownerId, current, user);
     const result = await this.prisma.client.customer.updateMany({
       where: { id, deletedAt: null },
       data: {
@@ -169,15 +242,18 @@ export class CustomerService {
         contact: input.contact,
         openingDebt: input.openingDebt,
         note: input.note,
+        ownerId: owner.ownerId,
+        ownerName: owner.ownerName,
       },
     });
     if (result.count === 0) {
       throw problem(404, 'NOT_FOUND', '客户不存在');
     }
-    return this.detail(id);
+    return this.detail(id, user);
   }
 
-  async setStatus(id: string, input: CustomerStatusInput): Promise<CustomerDto> {
+  async setStatus(id: string, input: CustomerStatusInput, user: AuthUser): Promise<CustomerDto> {
+    await this.findManaged(id, user);
     const result = await this.prisma.client.customer.updateMany({
       where: { id, deletedAt: null },
       data: { status: input.status === 'active' ? 'ACTIVE' : 'INACTIVE' },
@@ -185,16 +261,23 @@ export class CustomerService {
     if (result.count === 0) {
       throw problem(404, 'NOT_FOUND', '客户不存在');
     }
-    return this.detail(id);
+    return this.detail(id, user);
   }
 
   // 批量启用 / 停用（product/customer.md 列表页批量操作）：
   // 只更新与目标状态不同的未删行，已处于目标状态 / 不存在 / 已删的静默跳过，返回实际变更条数。
-  async setStatusMany(input: CustomerBatchStatusInput): Promise<{ updated: number }> {
+  async setStatusMany(input: CustomerBatchStatusInput, user: AuthUser): Promise<{ updated: number }> {
+    const targets = await this.prisma.client.customer.findMany({
+      where: { id: { in: input.ids }, deletedAt: null },
+      select: { id: true, ownerId: true },
+    });
+    for (const row of targets) {
+      assertRowInDataScope(user, 'customer:manage', row.ownerId);
+    }
     const target = input.status === 'active' ? 'ACTIVE' : 'INACTIVE';
     const result = await this.prisma.client.customer.updateMany({
       where: {
-        id: { in: input.ids },
+        id: { in: targets.map((row) => row.id) },
         deletedAt: null,
         status: { not: target },
       },
@@ -204,16 +287,24 @@ export class CustomerService {
   }
 
   // 批量删除（软删除；不存在 / 已删的静默跳过）
-  async removeMany(input: CustomerBatchDeleteInput): Promise<{ deleted: number }> {
-    const result = await this.prisma.client.customer.updateMany({
+  async removeMany(input: CustomerBatchDeleteInput, user: AuthUser): Promise<{ deleted: number }> {
+    const targets = await this.prisma.client.customer.findMany({
       where: { id: { in: input.ids }, deletedAt: null },
+      select: { id: true, ownerId: true },
+    });
+    for (const row of targets) {
+      assertRowInDataScope(user, 'customer:manage', row.ownerId);
+    }
+    const result = await this.prisma.client.customer.updateMany({
+      where: { id: { in: targets.map((row) => row.id) }, deletedAt: null },
       data: { deletedAt: new Date() },
     });
     return { deleted: result.count };
   }
 
   // 删除 = 软删除（product/customer.md 删除规则）：编号不回收；已删返回 404
-  async remove(id: string): Promise<void> {
+  async remove(id: string, user: AuthUser): Promise<void> {
+    await this.findManaged(id, user);
     const result = await this.prisma.client.customer.updateMany({
       where: { id, deletedAt: null },
       data: { deletedAt: new Date() },
@@ -224,12 +315,13 @@ export class CustomerService {
   }
 
   // 重名检查（product/customer.md 重名规则）：只提示不阻断，故单独提供轻量查询。
-  async nameCheck(query: CustomerNameCheckQuery): Promise<{ duplicate: boolean }> {
+  async nameCheck(query: CustomerNameCheckQuery, user: AuthUser): Promise<{ duplicate: boolean }> {
     const count = await this.prisma.client.customer.count({
       where: {
         name: query.name,
         deletedAt: null,
         ...(query.excludeId ? { id: { not: query.excludeId } } : {}),
+        ...this.ownerWhere(user),
       },
     });
     return { duplicate: count > 0 };
@@ -238,13 +330,19 @@ export class CustomerService {
   // ── 公开接口（供 order 等模块跨模块调用，技术方案 §4.2）──────────────
 
   // 校验客户存在且为启用态：新建单或更换客户时调用；停用客户拒绝。
-  async assertSelectable(id: string): Promise<SelectableCustomer> {
+  async assertSelectable(id: string, user?: AuthUser): Promise<SelectableCustomer> {
     const row = await this.prisma.client.customer.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, code: true, name: true, status: true },
+      select: { id: true, code: true, name: true, status: true, ownerId: true },
     });
     if (!row) {
       throw problem(400, 'CUSTOMER_NOT_FOUND', '客户不存在');
+    }
+    if (user !== undefined) {
+      const allowed = grantedDataScopeOwnerIds(user, 'customer:view');
+      if (allowed !== null && !allowed.includes(row.ownerId)) {
+        throw problem(400, 'CUSTOMER_NOT_FOUND', '客户不存在');
+      }
     }
     if (row.status !== 'ACTIVE') {
       throw problem(400, 'CUSTOMER_INACTIVE', '客户已停用，不能开新单');

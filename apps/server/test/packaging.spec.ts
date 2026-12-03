@@ -332,6 +332,7 @@ describe('包装设计接口（契约/集成）', () => {
   let prisma: PrismaService;
   let db: PrismaService['client'];
   let accessToken: string;
+  let userId: string;
   const username = `it-packaging-user-${Date.now()}`;
   const password = 'Secret#12345';
   let projectId: string;
@@ -343,7 +344,7 @@ describe('包装设计接口（契约/集成）', () => {
     await app.init();
     prisma = app.get(PrismaService);
     db = scopedClient(prisma.client);
-    await db.user.create({
+    const user = await db.user.create({
       data: {
         tenantId: TEST_TENANT_ID,
         username,
@@ -353,6 +354,7 @@ describe('包装设计接口（契约/集成）', () => {
         roleId: await testRoleId(db, 'SALES'),
       },
     });
+    userId = user.id;
     const login = await request(app.getHttpServer()).post(`/${API_PREFIX}/auth/login`).send({
       phone: testPhone(username),
       password,
@@ -367,6 +369,7 @@ describe('包装设计接口（契约/集成）', () => {
       where: { name: { startsWith: 'it-packaging-' } },
     });
     await db.user.deleteMany({ where: { username: { startsWith: 'it-packaging-user-' } } });
+    await db.role.deleteMany({ where: { code: { startsWith: 'IT_PACKAGING_SELF_' } } });
     await db.eventLog.deleteMany({ where: { actorUsername: username } });
     await app.close();
   });
@@ -452,6 +455,8 @@ describe('包装设计接口（契约/集成）', () => {
         code: 'PD-99999',
         name: `${projectName}-other`,
         destination: 'EXPORT',
+        ownerId: userId,
+        ownerName: username,
       },
     });
     try {
@@ -771,5 +776,83 @@ describe('包装设计接口（契约/集成）', () => {
     expect(detail.status).toBe(404);
     const row = await db.packagingProject.findFirst({ where: { id: projectId } });
     expect(row?.deletedAt).not.toBeNull();
+  });
+
+  it('数据范围：包装方案按负责人收窄，详情 404、写 403', async () => {
+    const stamp = Date.now();
+    const role = await db.role.create({
+      data: {
+        tenantId: TEST_TENANT_ID,
+        code: `IT_PACKAGING_SELF_${stamp}`,
+        name: `IT 包装仅本人 ${stamp}`,
+      },
+    });
+    await db.rolePermission.createMany({
+      data: ['packaging:view', 'packaging:manage'].map((scope) => ({
+        tenantId: TEST_TENANT_ID,
+        roleId: role.id,
+        scope,
+      })),
+    });
+    await db.roleDataScope.createMany({
+      data: [
+        { tenantId: TEST_TENANT_ID, roleId: role.id, scope: 'packaging:view', scopeType: 'SELF' },
+        { tenantId: TEST_TENANT_ID, roleId: role.id, scope: 'packaging:manage', scopeType: 'SELF' },
+      ],
+    });
+    const selfUsername = `it-packaging-user-self-${stamp}`;
+    await db.user.create({
+      data: {
+        tenantId: TEST_TENANT_ID,
+        username: selfUsername,
+        phone: testPhone(selfUsername),
+        passwordHash: await hash(password),
+        role: 'SALES',
+        roleId: role.id,
+      },
+    });
+    const login = await request(app.getHttpServer())
+      .post(`/${API_PREFIX}/auth/login`)
+      .send({ phone: testPhone(selfUsername), password, rememberMe: false });
+    expect(login.status).toBe(200);
+    const selfToken = login.body.accessToken as string;
+
+    const created = await auth(http().post(`/${API_PREFIX}/packaging/projects`)).send({
+      ...body(),
+      name: `${projectName}-scope`,
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.ownerId).toBeTruthy();
+    expect(created.body.ownerName).toBe(username);
+
+    const list = await request(app.getHttpServer())
+      .get(`/${API_PREFIX}/packaging/projects`)
+      .query({ keyword: `${projectName}-scope`, page: 1, pageSize: 20 })
+      .set('Authorization', `Bearer ${selfToken}`);
+    expect(list.status).toBe(200);
+    expect(list.body.total).toBe(0);
+
+    const detail = await request(app.getHttpServer())
+      .get(`/${API_PREFIX}/packaging/projects/${created.body.id}`)
+      .set('Authorization', `Bearer ${selfToken}`);
+    expect(detail.status).toBe(404);
+
+    const update = await request(app.getHttpServer())
+      .put(`/${API_PREFIX}/packaging/projects/${created.body.id}`)
+      .set('Authorization', `Bearer ${selfToken}`)
+      .send({ ...body(), name: `${projectName}-scope`, note: '越权修改' });
+    expect(update.status).toBe(403);
+    expect(update.body.code).toBe('DATA_SCOPE_FORBIDDEN');
+
+    const removed = await request(app.getHttpServer())
+      .delete(`/${API_PREFIX}/packaging/projects/${created.body.id}`)
+      .set('Authorization', `Bearer ${selfToken}`);
+    expect(removed.status).toBe(403);
+    expect(removed.body.code).toBe('DATA_SCOPE_FORBIDDEN');
+
+    const duplicated = await request(app.getHttpServer())
+      .post(`/${API_PREFIX}/packaging/projects/${created.body.id}/duplicate`)
+      .set('Authorization', `Bearer ${selfToken}`);
+    expect(duplicated.status).toBe(404);
   });
 });

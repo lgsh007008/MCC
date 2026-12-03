@@ -431,17 +431,21 @@ export class ProductionController {
   @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页条数，默认 20（最大 100）' })
   @ApiOkResponse({ type: InventoryCountListDto })
   countList(
+    @CurrentUser() user: AuthUser,
     @Query(new ZodValidationPipe(inventoryCountListQuerySchema)) query: InventoryCountListQuery,
   ): Promise<InventoryCountListDto> {
-    return this.productionService.listCounts(query);
+    return this.productionService.listCounts(query, user);
   }
 
   @Get('inventory/counts/:id')
   @RequireScopes('inventory:view')
   @ApiOperation({ summary: '盘点记录详情（头含盘点类型 + 明细）' })
   @ApiOkResponse({ type: InventoryCountDetailDto })
-  countDetail(@Param('id', ParseUUIDPipe) id: string): Promise<InventoryCountDetailDto> {
-    return this.productionService.getCountDetail(id);
+  countDetail(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<InventoryCountDetailDto> {
+    return this.productionService.getCountDetail(id, user);
   }
 
   @Post('inventory/openings')

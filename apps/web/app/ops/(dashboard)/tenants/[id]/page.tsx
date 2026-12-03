@@ -7,6 +7,7 @@ import {
   FEATURE_LABELS,
   NAV_GROUPS,
   NAV_ITEMS,
+  TENANT_HOME_TAB_TITLE_MAX_LENGTH,
   tenantAdminCreateSchema,
   tenantAdminPhoneInputSchema,
   tenantAdminResetPasswordSchema,
@@ -130,6 +131,7 @@ export default function OpsTenantDetailPage({
   const [homeOpen, setHomeOpen] = useState(false);
   const [homeModeInput, setHomeModeInput] = useState<'generic' | 'module'>('generic');
   const [homeModule, setHomeModule] = useState('');
+  const [homeTabTitleInput, setHomeTabTitleInput] = useState('');
 
   // Next 15 的 params 为 Promise，客户端组件用 use() 解包
   const resolvedId = useMemo(() => id, [id]);
@@ -228,6 +230,7 @@ export default function OpsTenantDetailPage({
         detail.homeModuleKey ??
         '未知模块'
       : '通用首页';
+  const customHomeTabTitle = detail?.homeTabTitle?.trim() ?? '';
 
   const packagesQuery = useQuery({
     queryKey: ['ops-packages'],
@@ -426,8 +429,12 @@ export default function OpsTenantDetailPage({
           params: { path: { id: resolvedId } },
           body:
             homeModeInput === 'module'
-              ? { mode: 'module', moduleKey: homeModule || null }
-              : { mode: 'generic', moduleKey: null },
+              ? {
+                  mode: 'module',
+                  moduleKey: homeModule || null,
+                  homeTabTitle: homeTabTitleInput.trim(),
+                }
+              : { mode: 'generic', moduleKey: null, homeTabTitle: homeTabTitleInput.trim() },
         },
       );
       if (!response.ok) {
@@ -688,6 +695,7 @@ export default function OpsTenantDetailPage({
                   clearFeedback();
                   setHomeModeInput(detail.homeMode === 'module' ? 'module' : 'generic');
                   setHomeModule(detail.homeModuleKey ?? '');
+                  setHomeTabTitleInput(detail.homeTabTitle ?? '');
                   setHomeOpen(true);
                 }}
               >
@@ -727,6 +735,7 @@ export default function OpsTenantDetailPage({
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
             当前首页：{currentHomeLabel}
+            {customHomeTabTitle ? `（标签：${customHomeTabTitle}）` : ''}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             业务模块由「安装行业包」或手工登记开通；启用后租户重新登录即可见对应菜单，停用后接口同步拒绝。
@@ -967,10 +976,24 @@ export default function OpsTenantDetailPage({
                   className="w-full"
                 />
                 <p className="text-xs text-muted-foreground">
-                  只列当前启用中的扩展；该模块的菜单入口会合并到「首页」，不再单独显示。
+                  只列当前启用中的扩展；该模块的菜单入口是否显示由菜单设置决定。
                 </p>
               </div>
             ) : null}
+            <div className="space-y-2">
+              <Label htmlFor="homeTabTitle">首页标签名</Label>
+              <Input
+                id="homeTabTitle"
+                value={homeTabTitleInput}
+                maxLength={TENANT_HOME_TAB_TITLE_MAX_LENGTH}
+                placeholder="留空自动：模块名 /「首页」"
+                onChange={(event) => setHomeTabTitleInput(event.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                只改顶部首页标签文字，不改首页路径与菜单项名称；最长{' '}
+                {TENANT_HOME_TAB_TITLE_MAX_LENGTH} 个字符。
+              </p>
+            </div>
           </div>
           <InlineFeedback text={dialogError} tone="error" />
           <DialogFooter>

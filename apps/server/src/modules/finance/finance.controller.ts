@@ -154,9 +154,10 @@ export class FinanceController {
   @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页条数，默认 20（最大 100）' })
   @ApiOkResponse({ type: FinanceCashEntryListDto })
   listCashEntries(
+    @CurrentUser() user: AuthUser,
     @Query(new ZodValidationPipe(financeCashEntryListQuerySchema)) query: FinanceCashEntryListQuery,
   ): Promise<FinanceCashEntryListDto> {
-    return this.financeService.listCashEntries(query);
+    return this.financeService.listCashEntries(query, user);
   }
 
   @Get('cash-summary')
@@ -207,7 +208,7 @@ export class FinanceController {
   ): Promise<FinanceCashEntryDto> {
     // 幂等（技术方案 §6.3）：重复提交返回首请求结果，处理中返回 409
     return withIdempotency(this.redis, user.userId, 'finance-cash-entries', idempotencyKey, () =>
-      this.financeService.createCashEntry(body),
+      this.financeService.createCashEntry(body, user),
     );
   }
 
@@ -218,18 +219,22 @@ export class FinanceController {
   @ApiBody({ type: FinanceCashEntryBodyDto })
   @ApiOkResponse({ type: FinanceCashEntryDto })
   updateCashEntry(
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(financeCashEntryInputSchema)) body: FinanceCashEntryInput,
   ): Promise<FinanceCashEntryDto> {
-    return this.financeService.updateCashEntry(id, body);
+    return this.financeService.updateCashEntry(id, body, user);
   }
 
   @Get('cash-entries/:id')
   @RequireScopes('finance:view')
   @ApiOperation({ summary: '资金流水详情（单条，含来源与可编辑标记）' })
   @ApiOkResponse({ type: FinanceCashEntryDto })
-  async cashEntryDetail(@Param('id', ParseUUIDPipe) id: string): Promise<FinanceCashEntryDto> {
-    return this.financeService.cashEntryDetail(id);
+  async cashEntryDetail(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<FinanceCashEntryDto> {
+    return this.financeService.cashEntryDetail(id, user);
   }
 
   @Delete('cash-entries/:id')
@@ -237,7 +242,10 @@ export class FinanceController {
   @AuditAction({ domain: 'finance', action: 'delete-cash-entry', label: '删除资金流水', objectType: 'finance_cash_entry' })
   @HttpCode(204)
   @ApiOperation({ summary: '删除资金流水（软删除；余额随之回退）' })
-  async removeCashEntry(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-    await this.financeService.removeCashEntry(id);
+  async removeCashEntry(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.financeService.removeCashEntry(id, user);
   }
 }

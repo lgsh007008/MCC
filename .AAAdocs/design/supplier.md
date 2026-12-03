@@ -30,12 +30,23 @@ modules/supplier/
 
 | 表 | 字段要点 | 备注 |
 | --- | --- | --- |
-| `suppliers` | 编号（唯一）、名称（≤100）、联系方式（≤200）、期初应付、状态、备注（≤500） | 通用字段（主键、`tenant_id`、`created_at/updated_at`、`deleted_at`）按技术方案 §5.1；编号唯一按租户复合 `(tenant_id, code)`；长度限制由 `@mcc/shared` 的 `supplierInputSchema` 统一校验 |
+| `suppliers` | 编号（唯一）、名称（≤100）、联系方式（≤200）、期初应付、状态、备注（≤500）、负责人（`owner_id` + `owner_name`） | 通用字段（主键、`tenant_id`、`created_at/updated_at`、`deleted_at`）按技术方案 §5.1；编号唯一按租户复合 `(tenant_id, code)`；长度限制由 `@mcc/shared` 的 `supplierInputSchema` 统一校验 |
 
 - 名称不建唯一索引，重名只提示不阻断；重名为服务层查询
 - 状态存可读字符串枚举 `active` / `inactive`
 - 期初应付 `opening_payable` 为 `decimal(14,2)`，非空、默认 `0.00`、校验 ≥ 0；只作 finance 计算应付的基数，不计入累计采购与经营收支
 - 删除为软删除；编号不回收，历史采购单靠名称快照保留
+- **负责人**：`owner_id` 关联租户内启用账号，`owner_name` 保存选择时的姓名快照；新建未传时默认当前登录人，编辑可改派
+
+### 2.1 数据范围资源（ADR-021）
+
+| resource | label | scopeMode | ownerField | parentResource |
+| --- | --- | --- | --- | --- |
+| `supplier:supplier` | 供应商 | OWNED | `ownerId` | — |
+
+- 列表与重名检查按 `supplier:view` 的解析范围过滤（`owner_id IN 范围`）；详情范围外返回 404；更新、启停用、删除范围外返回 403。
+- 新建负责人取入参 `ownerId`，未传取当前登录人；编辑未传保留原负责人，传入则校验账号存在且启用后改派。
+- 存量供应商由迁移按租户回填负责人（管理员优先，无管理员时取最早创建的启用账号）。
 
 ## 3. 编号生成
 
@@ -73,16 +84,18 @@ modules/supplier/
 
 **公开接口**：
 
-- `assertSelectable(id)`：校验供应商存在且启用；purchase 新建或更换供应商时调用
+- `assertSelectable(id, user?)`：校验供应商存在且启用；purchase 新建或更换供应商时调用。传入 `user` 时同时校验 `supplier:view` 数据范围，范围外按「供应商不存在」返回 400
 - `findById(id)`：取供应商基本信息（含已软删记录与 `deleted` 标志），供 finance 取名称快照
 - `findOpeningPayables(ids)`：批量取期初应付，返回 `id → 金额字符串` 映射，供 finance 批量计算应付；含已软删记录
 
 ## 6. 前端实现节（web）
 
-- 列表页（`/admin/suppliers`）：筛选 / 排序 / 分页按列表页模式，创建日期表头可点击切换正 / 倒序（默认倒序、切换后回第 1 页）；首列多选与批量启用 / 停用 / 删除；列表只调 `GET /api/v1/finance/payables?supplierIds=`（每批 ≤200）取 `outstanding` 一列；接口失败显示 `0.00`，不阻断加载
+- 列表页（`/admin/suppliers`）：筛选 / 排序 / 分页按列表页模式，创建日期表头可点击切换正 / 倒序（默认倒序、切换后回第 1 页）；首列多选与批量启用 / 停用 / 删除；列表只调 `GET /api/v1/finance/payables?supplierIds=`（每批 ≤200）取 `outstanding` 一列；接口失败显示 `0.00`，不阻断加载；列表列增加「负责人」，展示 `ownerName`
+- **负责人选择**：表单复用一个负责人员下拉，选项取 `GET /api/v1/users/options`；新建默认当前登录人，编辑沿用已保存负责人
+- **数据范围交互**：列表、详情、重名检查与写操作由服务端按 `supplier:view` / `supplier:manage` 范围收窄；范围外详情返回 404、写操作返回 403，页面按通用错误提示处理
 - **派生列权限**：`useCan('finance:view')` 为假时应付列显示「—」（接口失败或无权限 403 同样保持「—」）；`useCan('purchase:view')` 为假时删除 / 批量删除确认中的采购单数改为「采购单数不可见（无采购查看权限）」，不把缺失数据当 0 输出
-- 表单页：新建与编辑共用；编号新建只读占位「系统生成」、编辑只读真实编号；名称失焦调 `name-check`；字段 = 名称、联系方式（多行文本）、期初应付、备注；PC 用 `PageFrame`
-- 详情页：与客户详情同构——横排信息条（编号、名称、状态、创建日期、期初应付非 0、累计采购、累计付款、应付）+ 联系信息 / 备注长文本卡；只读 + 编辑，操作区只放编辑 / 返回列表；应付三项单 id 调 finance 批量接口
+- 表单页：新建与编辑共用；编号新建只读占位「系统生成」、编辑只读真实编号；名称失焦调 `name-check`；字段增加「负责人」下拉（默认当前登录人）；PC 用 `PageFrame`
+- 详情页：与客户详情同构——横排信息条（编号、名称、状态、负责人、创建日期、期初应付非 0、累计采购、累计付款、应付）+ 联系信息 / 备注长文本卡；只读 + 编辑，操作区只放编辑 / 返回列表；应付三项单 id 调 finance 批量接口
 - 移动页（`/m/purchase/suppliers`、`/new`、`/[id]`、`/[id]/edit`）：列表用移动列表骨架（搜索按名称）、卡片显示名称 + 应付 + 状态；详情固定标题「供应商详情」，`MobileInfoRow` 展示应付三项与联系信息，状态标签在名称右侧，`supplier:manage` 提供停用（二次确认）/ 启用（直接）/ 删除（描边 + `Trash2Icon` + 失败提示，确认前调 `supplier-summary` 取采购单数）；加载 / 失败用 `MobileListState`；底部 `MobileActionBar` 只放编辑 / 返回列表；表单用 `MobileActionBar`，控件高 48px；移动端不展示编号、不做批量；权限 `supplier:view` / `supplier:manage`
 - 菜单与路由：菜单「采购 / 供应商」登记入 `product/平台布局.md` 菜单表；`apps/web/lib/nav.ts` 增采购分组；`scopeForPath` 对 `/admin/suppliers` 返回 `supplier:view`
 
@@ -120,3 +133,10 @@ modules/supplier/
 | 6 前端实现节 · 表单页 | 修改 | 联系方式未标注控件形态 | 联系方式用多行文本 `Textarea`，支持分行填写多个联系方式 | 与需求口径「多行文本」对齐 |
 | 6 前端实现节 · 列表 | 新增 | 应付列与删除确认中的采购单数始终展示 | 无 `finance:view` 时应付显示「—」；无 `purchase:view` 时采购单数提示不可见；接口失败或无权限保持「—」 | 派生值来自财务 / 采购接口，无权限角色不应看到，也不能用 0 误导 |
 | 2 数据模型 / 4.1 审计 / 5 接口清单 | 修改 | 表概览未记字段长度；审计只写状态切换；新建接口未写幂等键 | 表概览补名称 ≤100 / 联系方式 ≤200 / 备注 ≤500；新增「4.1 审计」覆盖全部写操作（含批量）；create 标注 `Idempotency-Key` | 代码已有、设计文档未记，补齐文档债 |
+
+### v20261203
+
+| 位置 | 类型 | 原本 | 现在 | 原因 |
+| --- | --- | --- | --- | --- |
+| 2.1 数据范围资源 | 新增 | — | 登记 `supplier:supplier`（`SHARED`，P2 升级 `OWNED` / `ownerId`） | ADR-021 / R-账号与权限-008：业务模块必须登记数据范围资源 |
+| 2 数据模型 / 2.1 / 5 接口 / 6 前端 | 修改 | 供应商为共享数据，无归属人；数据范围只允许 `ALL` | 升级 `OWNED`（`ownerId`），新增 `owner_id` / `owner_name`；新建默认当前登录人；列表 / 重名检查按查看范围过滤，详情越权 404，写越权 403；`assertSelectable` 增加可选 `user` 校验；PC / 移动表单增加负责人选择，列表与详情展示负责人 | 供应商主数据需要按负责人收窄，与客户域镜像 |

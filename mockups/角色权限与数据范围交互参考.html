@@ -1,0 +1,1512 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>角色权限与数据范围 · 交互参考</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --border: #e5e7eb;
+    --border-soft: #f1f5f9;
+    --text: #111827;
+    --muted: #6b7280;
+    --brand: #ea580c;
+    --brand-soft: #fff7ed;
+    --brand-border: #fed7aa;
+    --green: #15803d;
+    --green-soft: #f0fdf4;
+    --green-border: #bbf7d0;
+    --amber: #b45309;
+    --amber-soft: #fffbeb;
+    --amber-border: #fde68a;
+    --red: #b91c1c;
+    --red-soft: #fef2f2;
+    --red-border: #fecaca;
+    --blue: #1d4ed8;
+    --blue-soft: #eff6ff;
+    --blue-border: #bfdbfe;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  button, input, select { font: inherit; }
+  button { cursor: pointer; }
+  .topbar {
+    height: 56px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .logo {
+    width: 30px; height: 30px; border-radius: 9px;
+    background: var(--brand); color: #fff;
+    display: grid; place-items: center; font-weight: 700;
+  }
+  .top-right { display: flex; align-items: center; gap: 10px; }
+  .tenant {
+    font-size: 12px; color: var(--muted);
+    background: #f3f4f6; padding: 6px 10px; border-radius: 999px;
+  }
+  .mock-badge {
+    font-size: 12px; color: var(--brand);
+    background: var(--brand-soft); border: 1px solid var(--brand-border);
+    padding: 4px 8px; border-radius: 999px;
+  }
+  .layout { display: flex; min-height: calc(100vh - 56px); }
+  .sidebar {
+    width: 286px;
+    flex: 0 0 286px;
+    background: #fff;
+    border-right: 1px solid var(--border);
+    padding: 18px 14px;
+  }
+  .sidebar-title {
+    font-size: 12px; font-weight: 600; color: var(--muted);
+    letter-spacing: .04em; text-transform: uppercase;
+    padding: 0 8px 8px;
+  }
+  .role-item {
+    width: 100%;
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    margin-bottom: 4px;
+    color: var(--text);
+  }
+  .role-item:hover { background: #f9fafb; }
+  .role-item.active {
+    background: var(--brand-soft);
+    border-color: var(--brand-border);
+  }
+  .role-name { display: block; font-weight: 600; }
+  .role-sub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .role-side { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .help-card {
+    margin-top: 18px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fafafa;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+  .help-card strong { color: var(--text); }
+  .main {
+    flex: 1;
+    min-width: 0;
+    padding: 22px 28px 56px;
+    max-width: 1480px;
+  }
+  .role-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+  }
+  .title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .title-row h1 { font-size: 22px; margin: 0; letter-spacing: -.02em; }
+  .sub { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .head-actions { display: flex; gap: 8px; align-items: center; }
+  .btn {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 13px;
+    font-weight: 500;
+  }
+  .btn:hover { background: #f9fafb; }
+  .btn.primary {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
+  }
+  .btn.primary:hover { background: #c2410c; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.small { padding: 5px 9px; font-size: 12px; border-radius: 7px; }
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 12px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .pill-blue { background: var(--blue-soft); border-color: var(--blue-border); color: var(--blue); }
+  .pill-green { background: var(--green-soft); border-color: var(--green-border); color: var(--green); }
+  .pill-amber { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
+  .pill-gray { background: #f3f4f6; border-color: #e5e7eb; color: #4b5563; }
+  .summary-note { font-size: 12px; color: var(--muted); }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+    margin: 18px 0 18px;
+  }
+  .tab {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 10px 14px;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    font-weight: 500;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    color: var(--brand);
+    border-bottom-color: var(--brand);
+    font-weight: 600;
+  }
+  .tab-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #f3f4f6;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .tab.active .tab-badge { background: var(--brand-soft); color: var(--brand); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .info-banner {
+    background: var(--blue-soft);
+    border: 1px solid var(--blue-border);
+    color: #1e40af;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.7;
+    margin-bottom: 14px;
+  }
+  .perm-group {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .perm-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    background: #fafafa;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+  }
+  .perm-group-header .muted { font-size: 12px; font-weight: 400; }
+  .perm-row {
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .perm-row:last-child { border-bottom: 0; }
+  .perm-label { font-weight: 500; }
+  .perm-hint { font-size: 12px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+  .perm-actions {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(86px, 1fr));
+    gap: 8px;
+    align-items: center;
+  }
+  .check {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #374151;
+    cursor: pointer;
+    user-select: none;
+  }
+  .check input {
+    accent-color: var(--brand);
+    width: 15px;
+    height: 15px;
+    margin: 0;
+  }
+  .scope-group {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .scope-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: #fafafa;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600;
+  }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td {
+    text-align: left;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-soft);
+    vertical-align: top;
+  }
+  th {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+    background: #fbfbfc;
+    white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: 0; }
+  .scope-table th:nth-child(1), .scope-table td:nth-child(1) { width: 18%; }
+  .scope-table th:nth-child(2), .scope-table td:nth-child(2) { width: 10%; }
+  .scope-table th:nth-child(3), .scope-table td:nth-child(3) { width: 16%; }
+  .object-name { font-weight: 600; }
+  .object-hint { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+    flex-wrap: wrap;
+  }
+  .seg button {
+    border: 0;
+    border-right: 1px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+    padding: 6px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button.active {
+    background: var(--brand);
+    color: #fff;
+  }
+  .seg button:hover:not(.active) { background: #f9fafb; color: var(--text); }
+  .user-area { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #f3f4f6;
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 12px;
+    color: #374151;
+  }
+  .chip button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 0;
+    font-size: 13px;
+    line-height: 1;
+  }
+  .chip button:hover { color: var(--red); }
+  .picker-inline {
+    margin-top: 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    padding: 6px;
+    max-width: 280px;
+    box-shadow: 0 8px 24px rgba(17, 24, 39, .08);
+    position: relative;
+    z-index: 5;
+  }
+  .picker-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .picker-item:hover { background: #f9fafb; }
+  .picker-item .muted { margin-left: auto; font-size: 11px; }
+  .warning {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--amber-soft);
+    border: 1px solid var(--amber-border);
+    color: #92400e;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .error-text { color: var(--red); font-size: 12px; }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 12px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .badge-green { background: var(--green-soft); border-color: var(--green-border); color: var(--green); }
+  .badge-gray { background: #f3f4f6; border-color: #e5e7eb; color: #6b7280; }
+  .badge-blue { background: var(--blue-soft); border-color: var(--blue-border); color: var(--blue); }
+  .badge-amber { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
+  .badge-orange { background: var(--brand-soft); border-color: var(--brand-border); color: var(--brand); }
+  .empty-card {
+    background: #fff;
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .preview-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-top: 16px;
+    overflow: hidden;
+  }
+  .preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #fafafa;
+    border-bottom: 1px solid var(--border);
+  }
+  .preview-head strong { font-size: 14px; }
+  .preview-select {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 8px;
+    background: #fff;
+    color: var(--text);
+    font-size: 12px;
+  }
+  .preview-note { padding: 10px 16px 0; font-size: 12px; color: var(--muted); }
+  .plan-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .plan-card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .plan-card h3 { margin: 0 0 8px; font-size: 14px; }
+  .plan-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+  .plan-list { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.8; }
+  .plan-list code {
+    background: #f3f4f6;
+    border-radius: 4px;
+    padding: 1px 4px;
+    font-size: 12px;
+    color: #374151;
+  }
+  .config-table th, .config-table td { vertical-align: middle; }
+  .config-table td:first-child { white-space: nowrap; font-weight: 600; }
+  .apply-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .muted { color: var(--muted); }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 30px;
+    transform: translateX(-50%) translateY(12px);
+    background: #111827;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 9px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+    z-index: 60;
+    max-width: min(560px, calc(100vw - 32px));
+    text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.error { background: #991b1b; }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 24, 39, .45);
+    display: grid;
+    place-items: center;
+    z-index: 50;
+  }
+  .modal-backdrop.hidden { display: none; }
+  .modal {
+    width: 500px;
+    max-width: calc(100vw - 32px);
+    background: #fff;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .28);
+  }
+  .modal h2 { margin: 0 0 8px; font-size: 17px; }
+  .modal p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+  .modal-list {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    background: var(--amber-soft);
+    border: 1px solid var(--amber-border);
+    border-radius: 9px;
+    color: #92400e;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  @media (max-width: 1100px) {
+    .sidebar { width: 240px; flex-basis: 240px; }
+    .perm-row { grid-template-columns: 160px minmax(0, 1fr); }
+    .perm-actions { grid-template-columns: repeat(2, minmax(100px, 1fr)); }
+    .plan-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 820px) {
+    .layout { display: block; }
+    .sidebar { width: auto; flex-basis: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+    .main { padding: 18px 16px 48px; }
+    .role-head { flex-direction: column; }
+    .perm-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand"><span class="logo">M</span><span>MCC 权限中心</span></div>
+  <div class="top-right">
+    <span class="mock-badge">交互参考 · 非生产页面</span>
+    <span class="tenant">TN-00003 · icourt</span>
+  </div>
+</div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-title">角色</div>
+    <div id="role-list"></div>
+    <div class="help-card">
+      <strong>判定顺序</strong><br />
+      功能权限 → 数据范围 → 记录校验 → 执行。<br /><br />
+      数据范围只收窄，不扩大功能权限；系统 ADMIN 始终全部。
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="role-head">
+      <div id="role-title"></div>
+      <div class="head-actions">
+        <button class="btn" id="reset-btn" type="button">重置为推荐配置</button>
+        <button class="btn primary" id="save-btn" type="button">保存</button>
+      </div>
+    </div>
+
+    <div class="summary" id="summary"></div>
+
+    <nav class="tabs">
+      <button class="tab" data-tab="permissions" type="button">功能权限</button>
+      <button class="tab" data-tab="data" type="button">数据范围<span class="tab-badge" id="scope-count">0</span></button>
+      <button class="tab" data-tab="plan" type="button">方案与 03 配置</button>
+    </nav>
+
+    <section class="tab-panel" id="tab-permissions"></section>
+    <section class="tab-panel" id="tab-data"></section>
+    <section class="tab-panel" id="tab-plan"></section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="modal-backdrop hidden" id="modal">
+  <div class="modal">
+    <h2>确认放宽维护范围？</h2>
+    <p>以下动作的数据范围已从“仅本人”放宽。保存后，拥有该角色的账号可以操作非本人负责的记录。</p>
+    <div class="modal-list" id="modal-list"></div>
+    <div class="modal-actions">
+      <button class="btn" data-modal-cancel type="button">取消</button>
+      <button class="btn primary" data-modal-confirm type="button">确认保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const USERS = [
+    { id: 'u1', name: '张三', role: '业务负责人' },
+    { id: 'u2', name: '李四', role: '业务负责人' },
+    { id: 'u3', name: '王五', role: '管理层' },
+    { id: 'u4', name: '赵六', role: '管理员' },
+  ];
+
+  const MODULES = [
+    {
+      key: 'group_standard',
+      name: '团标',
+      resources: [
+        {
+          key: 'dashboard', name: '数据看板', owner: '租户汇总',
+          scopes: [{ key: 'group_standard:dashboard:view', label: '查看', kind: 'view' }],
+        },
+        {
+          key: 'project', name: '项目台账', owner: '项目负责人',
+          scopes: [
+            { key: 'group_standard:project:view', label: '查看', kind: 'view' },
+            { key: 'group_standard:project:manage', label: '维护', kind: 'manage' },
+            { key: 'group_standard:project:import', label: '导入', kind: 'inherit', inheritKey: 'group_standard:project:view' },
+            { key: 'group_standard:project:export', label: '导出', kind: 'inherit', inheritKey: 'group_standard:project:view' },
+          ],
+        },
+        {
+          key: 'topic', name: '选题规划池', owner: '跟进人',
+          scopes: [
+            { key: 'group_standard:topic:view', label: '查看', kind: 'view' },
+            { key: 'group_standard:topic:manage', label: '维护', kind: 'manage' },
+            { key: 'group_standard:topic:approve', label: '批准', kind: 'inherit', inheritKey: 'group_standard:topic:view' },
+          ],
+        },
+        {
+          key: 'opinion', name: '征集意见', owner: '所属项目负责人',
+          scopes: [
+            { key: 'group_standard:opinion:view', label: '查看', kind: 'view' },
+            { key: 'group_standard:opinion:manage', label: '维护', kind: 'manage' },
+            { key: 'group_standard:opinion:import', label: '导入', kind: 'inherit', inheritKey: 'group_standard:opinion:view' },
+            { key: 'group_standard:opinion:export', label: '导出', kind: 'inherit', inheritKey: 'group_standard:opinion:view' },
+          ],
+        },
+        {
+          key: 'member', name: '参编单位', owner: '关联项目负责人',
+          scopes: [
+            { key: 'group_standard:member:view', label: '查看', kind: 'view' },
+            { key: 'group_standard:member:manage', label: '维护', kind: 'manage' },
+            { key: 'group_standard:member:export', label: '导出', kind: 'inherit', inheritKey: 'group_standard:member:view' },
+          ],
+        },
+        {
+          key: 'association', name: '归口协会', owner: '—', shared: true,
+          scopes: [
+            { key: 'group_standard:association:view', label: '查看', kind: 'view' },
+            { key: 'group_standard:association:manage', label: '维护', kind: 'manage' },
+          ],
+        },
+        {
+          key: 'document', name: '项目文件', owner: '项目负责人',
+          scopes: [
+            { key: 'group_standard:document:upload', label: '上传', kind: 'inherit', inheritKey: 'group_standard:project:view', owner: '项目负责人' },
+            { key: 'group_standard:document:delete', label: '删除', kind: 'delete', owner: '上传人' },
+          ],
+        },
+      ],
+    },
+    {
+      key: 'order',
+      name: '订单',
+      resources: [
+        {
+          key: 'sale-order', name: '销售单', owner: '销售负责人',
+          scopes: [
+            { key: 'order:view', label: '查看', kind: 'view' },
+            { key: 'order:manage', label: '维护', kind: 'manage' },
+          ],
+        },
+        {
+          key: 'customer', name: '客户', owner: '销售负责人',
+          scopes: [
+            { key: 'customer:view', label: '查看', kind: 'view' },
+            { key: 'customer:manage', label: '维护', kind: 'manage' },
+          ],
+        },
+      ],
+    },
+    {
+      key: 'purchase',
+      name: '采购',
+      resources: [
+        {
+          key: 'purchase-order', name: '采购单', owner: '采购负责人',
+          scopes: [
+            { key: 'purchase:view', label: '查看', kind: 'view' },
+            { key: 'purchase:manage', label: '维护', kind: 'manage' },
+          ],
+        },
+        {
+          key: 'supplier', name: '供应商', owner: '采购负责人',
+          scopes: [
+            { key: 'supplier:view', label: '查看', kind: 'view' },
+            { key: 'supplier:manage', label: '维护', kind: 'manage' },
+          ],
+        },
+      ],
+    },
+    {
+      key: 'finance',
+      name: '财务',
+      resources: [
+        {
+          key: 'cash-entry', name: '资金流水', owner: '登记人',
+          scopes: [
+            { key: 'finance:view', label: '查看', kind: 'view' },
+            { key: 'finance:manage', label: '维护', kind: 'manage' },
+          ],
+        },
+        {
+          key: 'account', name: '资金账户', owner: '—', shared: true,
+          scopes: [{ key: 'finance:account:view', label: '查看（共享）', kind: 'view' }],
+        },
+      ],
+    },
+  ];
+
+  const ALL_SCOPES = Array.from(new Set(MODULES.flatMap((m) => m.resources.flatMap((r) => r.scopes.map((s) => s.key)))));
+
+  const MANAGER_SCOPES = [
+    'group_standard:dashboard:view',
+    'group_standard:project:view',
+    'group_standard:project:manage',
+    'group_standard:project:import',
+    'group_standard:project:export',
+    'group_standard:topic:view',
+    'group_standard:topic:manage',
+    'group_standard:topic:approve',
+    'group_standard:opinion:view',
+    'group_standard:opinion:manage',
+    'group_standard:opinion:import',
+    'group_standard:opinion:export',
+    'group_standard:member:view',
+    'group_standard:member:manage',
+    'group_standard:member:export',
+    'group_standard:association:view',
+    'group_standard:document:upload',
+    'group_standard:document:delete',
+  ];
+
+  const LEADER_SCOPES = [
+    'group_standard:dashboard:view',
+    'group_standard:project:view',
+    'group_standard:topic:view',
+    'group_standard:opinion:view',
+    'group_standard:member:view',
+  ];
+
+  const MANAGER_DATA = {
+    'group_standard:project:view': 'ALL',
+    'group_standard:project:manage': 'SELF',
+    'group_standard:project:import': 'INHERIT',
+    'group_standard:project:export': 'INHERIT',
+    'group_standard:topic:view': 'ALL',
+    'group_standard:topic:manage': 'ALL',
+    'group_standard:topic:approve': 'INHERIT',
+    'group_standard:opinion:view': 'ALL',
+    'group_standard:opinion:manage': 'SELF',
+    'group_standard:opinion:import': 'INHERIT',
+    'group_standard:opinion:export': 'INHERIT',
+    'group_standard:member:view': 'ALL',
+    'group_standard:member:manage': 'ALL',
+    'group_standard:member:export': 'INHERIT',
+    'group_standard:association:view': 'ALL',
+    'group_standard:document:upload': 'INHERIT',
+    'group_standard:document:delete': 'SELF',
+    'group_standard:dashboard:view': 'ALL',
+  };
+
+  const LEADER_DATA = {
+    'group_standard:dashboard:view': 'ALL',
+    'group_standard:project:view': 'ALL',
+    'group_standard:topic:view': 'ALL',
+    'group_standard:opinion:view': 'ALL',
+    'group_standard:member:view': 'ALL',
+  };
+
+  const state = {
+    selectedRole: 'manager',
+    activeTab: 'permissions',
+    previewUser: 'u1',
+    openPicker: null,
+    modalOpen: false,
+    toastTimer: null,
+    roles: {
+      admin: {
+        id: 'admin', name: '管理员', code: 'ADMIN', type: '系统角色', members: 1, system: true,
+        permissions: [...ALL_SCOPES], dataScopes: {}, customUsers: {},
+      },
+      manager: {
+        id: 'manager', name: '业务负责人', code: 'GS_MANAGER', type: '自定义角色', members: 1, system: false,
+        permissions: [...MANAGER_SCOPES], dataScopes: { ...MANAGER_DATA }, customUsers: {},
+      },
+      leader: {
+        id: 'leader', name: '管理层', code: 'GS_LEADER', type: '自定义角色', members: 0, system: false,
+        permissions: [...LEADER_SCOPES], dataScopes: { ...LEADER_DATA }, customUsers: {},
+      },
+    },
+  };
+
+  const $ = (selector, root) => (root || document).querySelector(selector);
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (char) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[char]));
+  }
+
+  function findScope(scopeKey) {
+    for (const module of MODULES) {
+      for (const resource of module.resources) {
+        const scope = resource.scopes.find((item) => item.key === scopeKey);
+        if (scope) return { module, resource, scope };
+      }
+    }
+    return null;
+  }
+
+  function defaultScope(kind) {
+    if (kind === 'manage' || kind === 'delete') return 'SELF';
+    if (kind === 'inherit') return 'INHERIT';
+    return 'ALL';
+  }
+
+  function scopeValue(role, scopeKey) {
+    const found = findScope(scopeKey);
+    if (!found) return 'ALL';
+    if (role.system || found.resource.shared) return 'ALL';
+    return role.dataScopes[scopeKey] || defaultScope(found.scope.kind);
+  }
+
+  function resolveScopeValue(role, scopeKey) {
+    const found = findScope(scopeKey);
+    if (!found) return 'ALL';
+    const value = scopeValue(role, scopeKey);
+    if (value !== 'INHERIT') return value;
+    const inheritKey = found.scope.inheritKey;
+    return inheritKey ? scopeValue(role, inheritKey) : 'ALL';
+  }
+
+  function isGranted(role, scopeKey) {
+    return role.system || role.permissions.includes(scopeKey);
+  }
+
+  function scopeOptions(kind) {
+    if (kind === 'inherit') return ['INHERIT', 'ALL', 'SELF', 'CUSTOM'];
+    return ['ALL', 'SELF', 'CUSTOM'];
+  }
+
+  function scopeLabel(value) {
+    return {
+      ALL: '全部',
+      SELF: '仅本人',
+      CUSTOM: '指定人员',
+      INHERIT: '跟随查看',
+    }[value] || value;
+  }
+
+  function getGrantedRows(role) {
+    const rows = [];
+    for (const module of MODULES) {
+      for (const resource of module.resources) {
+        for (const scope of resource.scopes) {
+          if (isGranted(role, scope.key)) rows.push({ module, resource, scope });
+        }
+      }
+    }
+    return rows;
+  }
+
+  function countNarrowed(role) {
+    if (role.system) return 0;
+    return getGrantedRows(role).filter(({ resource, scope }) => {
+      if (resource.shared) return false;
+      const value = scopeValue(role, scope.key);
+      return value === 'SELF' || value === 'CUSTOM';
+    }).length;
+  }
+
+  function customUsers(role, scopeKey) {
+    return role.customUsers[scopeKey] || [];
+  }
+
+  function isWidened(role, scopeKey) {
+    const value = scopeValue(role, scopeKey);
+    return value === 'ALL' || value === 'CUSTOM';
+  }
+
+  function widenedRows(role) {
+    if (role.system) return [];
+    return getGrantedRows(role).filter(({ resource, scope }) => {
+      if (resource.shared) return false;
+      if (scope.kind !== 'manage' && scope.kind !== 'delete') return false;
+      return isWidened(role, scope.key);
+    });
+  }
+
+  function renderRoleList() {
+    const list = $('#role-list');
+    list.innerHTML = Object.values(state.roles).map((role) => `
+      <button type="button" class="role-item ${state.selectedRole === role.id ? 'active' : ''}" data-role="${role.id}">
+        <span>
+          <span class="role-name">${escapeHtml(role.name)}</span>
+          <span class="role-sub">${escapeHtml(role.code)}</span>
+        </span>
+        <span class="role-side">${role.system ? '系统' : role.members + ' 人'}</span>
+      </button>
+    `).join('');
+  }
+
+  function renderHeader() {
+    const role = state.roles[state.selectedRole];
+    $('#role-title').innerHTML = `
+      <div class="title-row">
+        <h1>${escapeHtml(role.name)}</h1>
+        <span class="badge ${role.system ? 'badge-gray' : 'badge-orange'}">${escapeHtml(role.type)}</span>
+      </div>
+      <div class="sub">${escapeHtml(role.code)} · ${role.members} 个账号${role.system ? ' · 不可编辑' : ''}</div>
+    `;
+    $('#save-btn').disabled = role.system;
+    $('#reset-btn').disabled = !role.system && role.id !== 'manager' && role.id !== 'leader';
+  }
+
+  function renderSummary() {
+    const role = state.roles[state.selectedRole];
+    const permissionCount = role.system ? ALL_SCOPES.length : role.permissions.length;
+    const narrowed = countNarrowed(role);
+    let note = '';
+    if (role.system) {
+      note = '系统角色：全部功能权限 · 全部数据范围';
+    } else if (role.id === 'leader') {
+      note = '只读角色：只能查看，不能维护';
+    } else {
+      const projectView = resolveScopeValue(role, 'group_standard:project:view');
+      const projectManage = resolveScopeValue(role, 'group_standard:project:manage');
+      if (projectView === 'ALL' && projectManage === 'SELF') {
+        note = '效果：看全部，只能改自己负责的';
+      } else if (projectView === 'SELF' && projectManage === 'SELF') {
+        note = '效果：只能看和改自己负责的';
+      } else if (projectManage === 'ALL') {
+        note = '效果：维护范围已放宽到全部';
+      } else {
+        note = '效果：按当前数据范围配置生效';
+      }
+    }
+    $('#summary').innerHTML = `
+      <span class="pill pill-blue">功能权限 ${permissionCount} 项</span>
+      <span class="pill ${narrowed > 0 ? 'pill-green' : 'pill-gray'}">数据范围 ${narrowed} 项已收窄</span>
+      <span class="summary-note">${escapeHtml(note)}</span>
+    `;
+    $('#scope-count').textContent = String(narrowed);
+  }
+
+  function renderTabs() {
+    document.querySelectorAll('[data-tab]').forEach((button) => {
+      button.classList.toggle('active', button.dataset.tab === state.activeTab);
+    });
+    document.querySelectorAll('.tab-panel').forEach((panel) => {
+      panel.classList.toggle('active', panel.id === 'tab-' + state.activeTab);
+    });
+  }
+
+  function renderPermissions() {
+    const role = state.roles[state.selectedRole];
+    const panel = $('#tab-permissions');
+    panel.innerHTML = MODULES.map((module) => {
+      const grantedCount = module.resources.reduce((total, resource) => {
+        return total + resource.scopes.filter((scope) => isGranted(role, scope.key)).length;
+      }, 0);
+      return `
+        <section class="perm-group">
+          <div class="perm-group-header">
+            <span>${escapeHtml(module.name)}</span>
+            <span class="muted">${grantedCount} 项已选</span>
+          </div>
+          ${module.resources.map((resource) => `
+            <div class="perm-row">
+              <div class="perm-label">
+                <div>${escapeHtml(resource.name)}</div>
+                <div class="perm-hint">归属：${escapeHtml(resource.owner)}</div>
+              </div>
+              <div class="perm-actions">
+                ${resource.scopes.map((scope) => {
+                  const checked = isGranted(role, scope.key);
+                  return `
+                    <label class="check">
+                      <input type="checkbox" data-perm="${scope.key}" ${checked ? 'checked' : ''} ${role.system ? 'disabled' : ''} />
+                      <span>${escapeHtml(scope.label)}</span>
+                    </label>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </section>
+      `;
+    }).join('');
+  }
+
+  function renderScopeControl(role, resource, scope) {
+    if (resource.shared) {
+      return `<span class="badge badge-gray">全部（共享数据）</span>`;
+    }
+    const value = scopeValue(role, scope.key);
+    const options = scopeOptions(scope.kind);
+    return `
+      <div class="seg" role="group" aria-label="${escapeHtml(resource.name + ' ' + scope.label + '数据范围')}">
+        ${options.map((option) => `
+          <button type="button" class="${value === option ? 'active' : ''}" data-scope="${scope.key}" data-value="${option}">
+            ${escapeHtml(scopeLabel(option))}
+          </button>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  function renderUserPicker(role, scopeKey) {
+    const selected = customUsers(role, scopeKey);
+    return `
+      <div class="picker-inline">
+        ${USERS.map((user) => `
+          <div class="picker-item" data-user="${user.id}" data-scope="${scopeKey}">
+            <input type="checkbox" ${selected.includes(user.id) ? 'checked' : ''} />
+            <span>${escapeHtml(user.name)}</span>
+            <span class="muted">${escapeHtml(user.role)}</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  function renderCustomUsers(role, scopeKey) {
+    const selected = customUsers(role, scopeKey);
+    const chips = selected.map((userId) => {
+      const user = USERS.find((item) => item.id === userId);
+      if (!user) return '';
+      return `
+        <span class="chip">
+          ${escapeHtml(user.name)}
+          <button type="button" title="移除" data-remove-user="${userId}" data-scope="${scopeKey}">×</button>
+        </span>
+      `;
+    }).join('');
+    const picker = state.openPicker === scopeKey ? renderUserPicker(role, scopeKey) : '';
+    return `
+      <div class="user-area">
+        ${chips || '<span class="error-text">请至少选择 1 人</span>'}
+        <button type="button" class="btn small" data-pick="${scopeKey}">
+          ${state.openPicker === scopeKey ? '收起' : '+ 选择人员'}
+        </button>
+      </div>
+      ${picker}
+    `;
+  }
+
+  function renderWarning(role, resource, scope) {
+    if (resource.shared) return '';
+    if (!isWidened(role, scope.key)) return '';
+    if (scope.key === 'group_standard:project:manage' || scope.key === 'group_standard:opinion:manage') {
+      return `<div class="warning">已放宽维护范围：非负责人也能编辑对应记录。保存时会二次确认。</div>`;
+    }
+    if (scope.key === 'group_standard:document:delete') {
+      return `<div class="warning">已放宽删除范围：非上传人也能删除附件。保存时会二次确认。</div>`;
+    }
+    return `<div class="warning">已放宽维护范围：非本人负责的数据也可操作。保存时会二次确认。</div>`;
+  }
+
+  function renderScopeRow(role, resource, scope) {
+    const value = scopeValue(role, scope.key);
+    const owner = scope.owner || resource.owner;
+    const custom = value === 'CUSTOM' ? renderCustomUsers(role, scope.key) : '';
+    return `
+      <tr>
+        <td>
+          <div class="object-name">${escapeHtml(resource.name)}</div>
+          <div class="object-hint">${escapeHtml(scope.key)}</div>
+        </td>
+        <td>${escapeHtml(scope.label)}</td>
+        <td>${escapeHtml(owner)}</td>
+        <td>
+          ${renderScopeControl(role, resource, scope)}
+          ${custom}
+          ${renderWarning(role, resource, scope)}
+        </td>
+      </tr>
+    `;
+  }
+
+  function renderPreview(role) {
+    const viewKey = 'group_standard:project:view';
+    const manageKey = 'group_standard:project:manage';
+    const hasView = isGranted(role, viewKey);
+    const hasManage = isGranted(role, manageKey);
+    const viewValue = resolveScopeValue(role, viewKey);
+    const manageValue = resolveScopeValue(role, manageKey);
+    const previewUser = USERS.find((user) => user.id === state.previewUser) || USERS[0];
+    const projects = [
+      { name: '数据合规团标', owner: '张三' },
+      { name: '智能体评测团标', owner: '李四' },
+      { name: '行业应用指南', owner: '王五' },
+    ];
+
+    function matches(value, scopeKey, ownerName) {
+      const ownerId = (USERS.find((user) => user.name === ownerName) || {}).id;
+      if (value === 'ALL') return true;
+      if (value === 'SELF') return ownerName === previewUser.name;
+      if (value === 'CUSTOM') return customUsers(role, scopeKey).includes(ownerId);
+      return true;
+    }
+
+    const rows = projects.map((project) => {
+      const visible = hasView && matches(viewValue, viewKey, project.owner);
+      const editable = hasManage && matches(manageValue, manageKey, project.owner);
+      return `
+        <tr>
+          <td>${escapeHtml(project.name)}</td>
+          <td>${escapeHtml(project.owner)}</td>
+          <td>${visible ? '<span class="badge badge-green">可见</span>' : '<span class="badge badge-gray">不可见</span>'}</td>
+          <td>${editable ? '<span class="badge badge-blue">可编辑</span>' : '<span class="badge badge-gray">只读</span>'}</td>
+        </tr>
+      `;
+    }).join('');
+
+    return `
+      <div class="preview-card">
+        <div class="preview-head">
+          <strong>效果预览</strong>
+          <label class="muted" style="font-size:12px">
+            模拟登录人
+            <select class="preview-select" data-preview-user>
+              ${USERS.map((user) => `<option value="${user.id}" ${user.id === state.previewUser ? 'selected' : ''}>${escapeHtml(user.name)} · ${escapeHtml(user.role)}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+        <div class="preview-note">
+          项目查看 = ${escapeHtml(scopeLabel(viewValue))}；项目维护 = ${escapeHtml(scopeLabel(manageValue))}。
+          ${hasView ? '' : '该角色没有项目查看权限。'}
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>项目</th><th>负责人</th><th>列表可见</th><th>能否编辑</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderDataScope() {
+    const role = state.roles[state.selectedRole];
+    const panel = $('#tab-data');
+    if (role.system) {
+      panel.innerHTML = `
+        <div class="empty-card">
+          系统 ADMIN 始终拥有全部功能权限与全部数据范围，不需要配置。
+        </div>
+      `;
+      return;
+    }
+
+    const groups = [];
+    for (const module of MODULES) {
+      const rows = [];
+      for (const resource of module.resources) {
+        // 看板是聚合结果，第一阶段不单独配数据范围；在“方案与 03 配置”里说明。
+        if (resource.key === 'dashboard') continue;
+        for (const scope of resource.scopes) {
+          if (isGranted(role, scope.key)) rows.push({ resource, scope });
+        }
+      }
+      if (rows.length > 0) groups.push({ module, rows });
+    }
+
+    if (groups.length === 0) {
+      panel.innerHTML = `
+        <div class="empty-card">该角色还没有功能权限，数据范围无需配置。</div>
+      `;
+      return;
+    }
+
+    panel.innerHTML = `
+      <div class="info-banner">
+        数据范围只收窄可见 / 可操作的数据，不扩大功能权限。只展示该角色已获得的功能权限对应的动作；“跟随查看”表示复用查看动作的范围。
+      </div>
+      ${groups.map(({ module, rows }) => `
+        <section class="scope-group">
+          <div class="scope-group-header">
+            <span>${escapeHtml(module.name)}</span>
+            <span class="muted" style="font-size:12px;font-weight:400">${rows.length} 个动作</span>
+          </div>
+          <div class="table-wrap">
+            <table class="scope-table">
+              <thead>
+                <tr><th>数据对象</th><th>动作</th><th>归属字段</th><th>数据范围</th></tr>
+              </thead>
+              <tbody>
+                ${rows.map(({ resource, scope }) => renderScopeRow(role, resource, scope)).join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      `).join('')}
+      ${renderPreview(role)}
+    `;
+  }
+
+  function renderPlan() {
+    const panel = $('#tab-plan');
+    panel.innerHTML = `
+      <div class="plan-grid">
+        <div class="plan-card">
+          <h3>最终内核模型</h3>
+          <p>功能权限决定“能不能做”，数据范围决定“能做哪些行”，记录校验决定“这一行是否允许”。</p>
+          <ul class="plan-list">
+            <li>功能权限：现有 <code>scope</code>，页面 / 动作级。</li>
+            <li>数据范围：按 <code>scope</code> 配置，支持 <code>全部 / 仅本人 / 指定人员 / 跟随查看</code>。</li>
+            <li>写操作：先按租户取行，再校验范围；范围外返回 <code>403</code>。</li>
+            <li>读操作：列表 / 详情 / 统计 / 导出统一过滤；详情越权返回 <code>404</code>。</li>
+            <li>系统 <code>ADMIN</code>：始终全部，不受范围限制。</li>
+          </ul>
+        </div>
+        <div class="plan-card">
+          <h3>默认值与迁移</h3>
+          <p>为了升级后行为不变，存量角色按以下默认值回填：</p>
+          <ul class="plan-list">
+            <li>查看类：<code>全部</code>。</li>
+            <li>项目 / 意见维护：<code>仅本人</code>，保持“仅负责人可改”。</li>
+            <li>附件删除：<code>仅本人</code>，按上传人。</li>
+            <li>导入 / 导出 / 批准 / 上传：<code>跟随查看</code>。</li>
+            <li>新建角色：维护默认 <code>仅本人</code>，放宽需二次确认。</li>
+          </ul>
+        </div>
+        <div class="plan-card">
+          <h3>角色管理页</h3>
+          <ul class="plan-list">
+            <li>Tab：<code>功能权限</code> / <code>数据范围</code>，一次保存两个 Tab。</li>
+            <li>功能权限勾选框左对齐，动作按列对齐。</li>
+            <li>数据范围只显示已勾选的动作，避免配置无用项。</li>
+            <li>共享资源显示 <code>全部（共享数据）</code>，不可切换。</li>
+            <li>维护范围放宽时二次确认，并记录审计。</li>
+          </ul>
+        </div>
+        <div class="plan-card">
+          <h3>验收口径</h3>
+          <p>“非负责人编辑返回 403”按角色配置验收：</p>
+          <ul class="plan-list">
+            <li>业务负责人 <code>project:manage = 仅本人</code>：编辑他人项目 → 403。</li>
+            <li>若把范围改为 <code>全部</code>：允许编辑，这是配置结果。</li>
+            <li>系统 <code>ADMIN</code>：始终允许。</li>
+          </ul>
+        </div>
+      </div>
+
+      <section class="scope-group">
+        <div class="scope-group-header">
+          <span>TN-00003 推荐配置</span>
+          <span class="muted" style="font-size:12px;font-weight:400">系统 ADMIN / 业务负责人 / 管理层</span>
+        </div>
+        <div class="table-wrap">
+          <table class="config-table">
+            <thead>
+              <tr><th>角色</th><th>功能权限</th><th>数据范围</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>系统 ADMIN</td>
+                <td>全部 19 个团标 scope + 账号管理</td>
+                <td>全部（不跨租户）</td>
+              </tr>
+              <tr>
+                <td>业务负责人</td>
+                <td>看板、项目、选题、意见、参编单位、协会查看、附件</td>
+                <td>项目查看全部 / <strong>项目维护仅本人</strong>；意见查看全部 / <strong>意见维护仅本人</strong>；选题维护全部；参编单位维护全部；<strong>附件删除仅本人</strong></td>
+              </tr>
+              <tr>
+                <td>管理层</td>
+                <td>看板、项目、选题、意见、参编单位仅查看</td>
+                <td>全部查看，无维护</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="apply-row" style="padding: 12px 16px 16px;">
+          <button class="btn primary" type="button" data-apply="manager">应用推荐配置到「业务负责人」</button>
+          <button class="btn" type="button" data-apply="leader">应用推荐配置到「管理层」</button>
+        </div>
+      </section>
+
+      <div class="info-banner" style="margin-top:14px">
+        业务负责人仍然是“能看全部、只能改自己负责的”；管理层只读。若以后需要“项目管理员”可以改全部，单独建角色并把 <code>project:manage</code> 设为“全部”，保存时二次确认即可。
+      </div>
+    `;
+  }
+
+  function render() {
+    renderRoleList();
+    renderHeader();
+    renderSummary();
+    renderTabs();
+    renderPermissions();
+    renderDataScope();
+    renderPlan();
+    $('#modal').classList.toggle('hidden', !state.modalOpen);
+  }
+
+  function showToast(message, tone) {
+    const toast = $('#toast');
+    toast.textContent = message;
+    toast.className = 'toast show' + (tone === 'error' ? ' error' : '');
+    if (state.toastTimer) window.clearTimeout(state.toastTimer);
+    state.toastTimer = window.setTimeout(() => {
+      toast.className = 'toast';
+    }, 2800);
+  }
+
+  function validateRole(role) {
+    if (role.system) return true;
+    for (const { resource, scope } of getGrantedRows(role)) {
+      if (resource.shared) continue;
+      const value = scopeValue(role, scope.key);
+      if (value === 'CUSTOM' && customUsers(role, scope.key).length === 0) {
+        showToast(`「${resource.name} · ${scope.label}」选择了指定人员，但还没有选人。`, 'error');
+        state.activeTab = 'data';
+        render();
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function saveRole() {
+    const role = state.roles[state.selectedRole];
+    if (role.system) {
+      showToast('系统角色不可修改。', 'error');
+      return;
+    }
+    if (!validateRole(role)) return;
+
+    const widened = widenedRows(role);
+    if (widened.length > 0) {
+      $('#modal-list').innerHTML = widened.map(({ resource, scope }) => {
+        return `· ${escapeHtml(resource.name)} / ${escapeHtml(scope.label)}：${escapeHtml(scopeLabel(scopeValue(role, scope.key)))}`;
+      }).join('<br />');
+      state.modalOpen = true;
+      render();
+      return;
+    }
+    showToast('角色已保存（含功能权限与数据范围）。');
+  }
+
+  function applyRecommended(roleId) {
+    const role = state.roles[roleId];
+    if (!role) return;
+    if (roleId === 'manager') {
+      role.permissions = [...MANAGER_SCOPES];
+      role.dataScopes = { ...MANAGER_DATA };
+      role.customUsers = {};
+    } else if (roleId === 'leader') {
+      role.permissions = [...LEADER_SCOPES];
+      role.dataScopes = { ...LEADER_DATA };
+      role.customUsers = {};
+    }
+    state.selectedRole = roleId;
+    state.activeTab = 'data';
+    state.openPicker = null;
+    render();
+    showToast(`已应用推荐配置到「${role.name}」。`);
+  }
+
+  function resetCurrentRole() {
+    const role = state.roles[state.selectedRole];
+    if (role.system) return;
+    if (role.id === 'manager') {
+      state.roles.manager.permissions = [...MANAGER_SCOPES];
+      state.roles.manager.dataScopes = { ...MANAGER_DATA };
+      state.roles.manager.customUsers = {};
+      showToast('已重置「业务负责人」为推荐配置。');
+    } else if (role.id === 'leader') {
+      state.roles.leader.permissions = [...LEADER_SCOPES];
+      state.roles.leader.dataScopes = { ...LEADER_DATA };
+      state.roles.leader.customUsers = {};
+      showToast('已重置「管理层」为推荐配置。');
+    }
+    state.openPicker = null;
+    render();
+  }
+
+  document.addEventListener('click', (event) => {
+    const roleButton = event.target.closest('[data-role]');
+    if (roleButton) {
+      state.selectedRole = roleButton.dataset.role;
+      state.activeTab = 'permissions';
+      state.openPicker = null;
+      render();
+      return;
+    }
+
+    const tabButton = event.target.closest('[data-tab]');
+    if (tabButton) {
+      state.activeTab = tabButton.dataset.tab;
+      state.openPicker = null;
+      render();
+      return;
+    }
+
+    const segmentButton = event.target.closest('[data-scope][data-value]');
+    if (segmentButton) {
+      const role = state.roles[state.selectedRole];
+      const scopeKey = segmentButton.dataset.scope;
+      const value = segmentButton.dataset.value;
+      role.dataScopes[scopeKey] = value;
+      if (value === 'CUSTOM') {
+        state.openPicker = scopeKey;
+      } else if (state.openPicker === scopeKey) {
+        state.openPicker = null;
+      }
+      render();
+      return;
+    }
+
+    const pickButton = event.target.closest('[data-pick]');
+    if (pickButton) {
+      const scopeKey = pickButton.dataset.pick;
+      state.openPicker = state.openPicker === scopeKey ? null : scopeKey;
+      render();
+      return;
+    }
+
+    const userItem = event.target.closest('[data-user][data-scope]');
+    if (userItem) {
+      const role = state.roles[state.selectedRole];
+      const scopeKey = userItem.dataset.scope;
+      const userId = userItem.dataset.user;
+      const list = new Set(customUsers(role, scopeKey));
+      if (list.has(userId)) list.delete(userId); else list.add(userId);
+      role.customUsers[scopeKey] = Array.from(list);
+      render();
+      return;
+    }
+
+    const removeUser = event.target.closest('[data-remove-user]');
+    if (removeUser) {
+      const role = state.roles[state.selectedRole];
+      const scopeKey = removeUser.dataset.scope;
+      const userId = removeUser.dataset.removeUser;
+      role.customUsers[scopeKey] = customUsers(role, scopeKey).filter((id) => id !== userId);
+      render();
+      return;
+    }
+
+    const applyButton = event.target.closest('[data-apply]');
+    if (applyButton) {
+      applyRecommended(applyButton.dataset.apply);
+      return;
+    }
+
+    if (event.target.closest('#save-btn')) {
+      saveRole();
+      return;
+    }
+
+    if (event.target.closest('#reset-btn')) {
+      resetCurrentRole();
+      return;
+    }
+
+    if (event.target.closest('[data-modal-cancel]')) {
+      state.modalOpen = false;
+      render();
+      return;
+    }
+
+    if (event.target.closest('[data-modal-confirm]')) {
+      state.modalOpen = false;
+      render();
+      showToast('角色已保存（含功能权限与数据范围）。');
+      return;
+    }
+
+    if (state.openPicker) {
+      const insidePicker = event.target.closest('.picker-inline');
+      const trigger = event.target.closest('[data-pick]');
+      if (!insidePicker && !trigger) {
+        state.openPicker = null;
+        render();
+      }
+    }
+  });
+
+  document.addEventListener('change', (event) => {
+    const previewSelect = event.target.closest('[data-preview-user]');
+    if (previewSelect) {
+      state.previewUser = previewSelect.value;
+      render();
+      return;
+    }
+
+    const checkbox = event.target.closest('[data-perm]');
+    if (!checkbox) return;
+    const role = state.roles[state.selectedRole];
+    if (role.system) return;
+    const found = findScope(checkbox.dataset.perm);
+    if (!found) return;
+    const scopeKey = found.scope.key;
+    const checked = checkbox.checked;
+
+    if (checked) {
+      role.permissions = Array.from(new Set([...role.permissions, scopeKey]));
+      if (found.scope.kind === 'manage') {
+        const viewScope = found.resource.scopes.find((scope) => scope.kind === 'view');
+        if (viewScope) role.permissions = Array.from(new Set([...role.permissions, viewScope.key]));
+      }
+    } else {
+      role.permissions = role.permissions.filter((key) => key !== scopeKey);
+      if (found.scope.kind === 'view') {
+        const manageScope = found.resource.scopes.find((scope) => scope.kind === 'manage');
+        if (manageScope) {
+          role.permissions = role.permissions.filter((key) => key !== manageScope.key);
+        }
+      }
+    }
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

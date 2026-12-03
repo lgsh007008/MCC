@@ -53,6 +53,8 @@ type PackagingProjectDto = ApiSchemas['PackagingProjectDto'];
 export interface ProjectState {
   name: string;
   customerName: string;
+  ownerId: string;
+  ownerName: string;
   destination: PackagingDestination;
   note: string;
 }
@@ -186,6 +188,8 @@ export const resolveInnerDimensions = (
 export const defaultProject: ProjectState = {
   name: '',
   customerName: '',
+  ownerId: '',
+  ownerName: '',
   destination: 'export',
   note: '',
 };
@@ -959,11 +963,12 @@ export const createDunnageDraft = (): UnitDraft => {
   };
 };
 
-export const createNewDocument = (): PackagingDocument => {
+export const createNewDocument = (ownerId = ''): PackagingDocument => {
   const unit = createPalletDraft();
   return {
     project: {
       ...defaultProject,
+      ownerId,
       name: '未命名方案',
     },
     units: [unit],
@@ -1336,6 +1341,8 @@ export const fromProjectDto = (item: PackagingProjectDto): PackagingDocument => 
   project: {
     name: item.name,
     customerName: item.customerName,
+    ownerId: item.ownerId ?? '',
+    ownerName: item.ownerName ?? '',
     destination: item.destination as PackagingDestination,
     note: item.note,
   },
@@ -1778,6 +1785,7 @@ export const projectPayload = (
 ) => ({
   name: override?.name ?? document.project.name,
   customerName: override?.customerName ?? document.project.customerName,
+  ownerId: document.project.ownerId || undefined,
   destination: document.project.destination,
   note: document.project.note,
   // 工作台 1:1：只提交当前（首个）单元；API 契约仍接受数组。

@@ -20,6 +20,7 @@ describe('客户接口（契约/集成）', () => {
   let prisma: PrismaService;
   let db: PrismaService['client'];
   let accessToken: string;
+  let userId: string;
   const username = `it-customer-user-${Date.now()}`;
   const password = 'Secret#12345';
   const customerName = `it-customer-${Date.now()}`;
@@ -40,7 +41,7 @@ describe('客户接口（契约/集成）', () => {
     await app.init();
     prisma = app.get(PrismaService);
     db = scopedClient(prisma.client);
-    await db.user.create({
+    const user = await db.user.create({
       data: {
         tenantId: TEST_TENANT_ID,
         username,
@@ -50,6 +51,7 @@ describe('客户接口（契约/集成）', () => {
         roleId: await testRoleId(db, 'SALES'),
       },
     });
+    userId = user.id;
     const login = await request(app.getHttpServer()).post(`/${API_PREFIX}/auth/login`).send({
       phone: testPhone(username),
       password,
@@ -65,6 +67,7 @@ describe('客户接口（契约/集成）', () => {
     await db.customer.deleteMany({ where: { name: { startsWith: 'it-boundary-' } } });
     await db.customer.deleteMany({ where: { name: { startsWith: 'it-customer-boundary-' } } });
     await db.user.deleteMany({ where: { username: { startsWith: 'it-customer-user-' } } });
+    await db.role.deleteMany({ where: { code: { startsWith: 'IT_CUSTOMER_SELF_' } } });
     await db.eventLog.deleteMany({ where: { actorUsername: username } });
     await app.close();
   });
@@ -91,7 +94,13 @@ describe('客户接口（契约/集成）', () => {
     const existing = await db.customer.findFirst({ where: { code: 'CT-99999' } });
     if (!existing) {
       await db.customer.create({
-        data: { tenantId: TEST_TENANT_ID, code: 'CT-99999', name: boundaryName },
+        data: {
+          tenantId: TEST_TENANT_ID,
+          code: 'CT-99999',
+          name: boundaryName,
+          ownerId: userId,
+          ownerName: username,
+        },
       });
     }
     const res = await auth(http().post(`/${API_PREFIX}/customers`)).send({
@@ -385,5 +394,79 @@ describe('客户接口（契约/集成）', () => {
     });
     expect(batch.status).toBe(200);
     expect(batch.body.deleted).toBe(1);
+  });
+
+  it('数据范围：查看仅本人时列表不返回他人档案，详情 404，写 403', async () => {
+    const stamp = Date.now();
+    const role = await db.role.create({
+      data: {
+        tenantId: TEST_TENANT_ID,
+        code: `IT_CUSTOMER_SELF_${stamp}`,
+        name: `IT 客户仅本人 ${stamp}`,
+      },
+    });
+    await db.rolePermission.createMany({
+      data: ['customer:view', 'customer:manage'].map((scope) => ({
+        tenantId: TEST_TENANT_ID,
+        roleId: role.id,
+        scope,
+      })),
+    });
+    await db.roleDataScope.createMany({
+      data: [
+        { tenantId: TEST_TENANT_ID, roleId: role.id, scope: 'customer:view', scopeType: 'SELF' },
+        { tenantId: TEST_TENANT_ID, roleId: role.id, scope: 'customer:manage', scopeType: 'SELF' },
+      ],
+    });
+    const selfUsername = `it-customer-user-self-${stamp}`;
+    await db.user.create({
+      data: {
+        tenantId: TEST_TENANT_ID,
+        username: selfUsername,
+        phone: testPhone(selfUsername),
+        passwordHash: await hash(password),
+        role: 'SALES',
+        roleId: role.id,
+      },
+    });
+    const login = await request(app.getHttpServer())
+      .post(`/${API_PREFIX}/auth/login`)
+      .send({ phone: testPhone(selfUsername), password, rememberMe: false });
+    expect(login.status).toBe(200);
+    const selfToken = login.body.accessToken as string;
+
+    const createdRes = await auth(http().post(`/${API_PREFIX}/customers`)).send({
+      name: `${customerName}-数据范围`,
+      contact: '',
+      note: '',
+    });
+    expect(createdRes.status).toBe(201);
+    expect(createdRes.body.ownerId).toBeTruthy();
+    expect(createdRes.body.ownerName).toBe(username);
+
+    const list = await request(app.getHttpServer())
+      .get(`/${API_PREFIX}/customers`)
+      .query({ page: 1, pageSize: 20 })
+      .set('Authorization', `Bearer ${selfToken}`);
+    expect(list.status).toBe(200);
+    expect(list.body.total).toBe(0);
+
+    const detail = await request(app.getHttpServer())
+      .get(`/${API_PREFIX}/customers/${createdRes.body.id}`)
+      .set('Authorization', `Bearer ${selfToken}`);
+    expect(detail.status).toBe(404);
+
+    const update = await request(app.getHttpServer())
+      .put(`/${API_PREFIX}/customers/${createdRes.body.id}`)
+      .set('Authorization', `Bearer ${selfToken}`)
+      .send({ name: `${customerName}-越权`, contact: '', note: '' });
+    expect(update.status).toBe(403);
+    expect(update.body.code).toBe('DATA_SCOPE_FORBIDDEN');
+
+    const status = await request(app.getHttpServer())
+      .patch(`/${API_PREFIX}/customers/${createdRes.body.id}/status`)
+      .set('Authorization', `Bearer ${selfToken}`)
+      .send({ status: 'inactive' });
+    expect(status.status).toBe(403);
   });
 });

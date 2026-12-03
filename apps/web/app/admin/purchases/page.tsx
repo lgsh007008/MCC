@@ -299,6 +299,7 @@ export default function PurchasesPage(): React.ReactElement {
                 onSort={toggleSort}
               />
               <TableHead>供应商</TableHead>
+              <TableHead>负责人</TableHead>
               <TableHead className="text-right">送货吨数</TableHead>
               <TableHead className="text-right">结算吨数</TableHead>
               <TableHead className="text-right">单价</TableHead>
@@ -317,13 +318,13 @@ export default function PurchasesPage(): React.ReactElement {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={canManage ? 10 : 9} className="text-muted-foreground">
+                <TableCell colSpan={canManage ? 11 : 10} className="text-muted-foreground">
                   加载中…
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={canManage ? 10 : 9} className="text-muted-foreground">
+                <TableCell colSpan={canManage ? 11 : 10} className="text-muted-foreground">
                   暂无采购单
                 </TableCell>
               </TableRow>
@@ -346,6 +347,7 @@ export default function PurchasesPage(): React.ReactElement {
                   </TableCell>
                   <TableCell>{order.purchaseDate}</TableCell>
                   <TableCell>{order.supplierName}</TableCell>
+                  <TableCell>{order.ownerName}</TableCell>
                   <TableCell className="text-right tabular-nums">{order.deliveredTons}</TableCell>
                   <TableCell className="text-right tabular-nums">{order.settledTons}</TableCell>
                   <TableCell className="text-right tabular-nums">{order.unitPrice}</TableCell>

@@ -80,6 +80,8 @@ const BUSINESS_MODULES = new Set([
   'production',
   'finance',
   'packaging',
+  'workbench',
+  'group-standard',
 ]);
 
 export const noKernelToBusiness = {
@@ -87,7 +89,7 @@ export const noKernelToBusiness = {
     type: 'problem',
     messages: {
       forbidden:
-        '内核边界（ADR-017 / 技术方案 §4.2）：平台内核（auth / tenant / audit）禁止 import 业务模块（order / customer / purchase / supplier / production / finance / packaging）',
+        '内核边界（ADR-017 / 技术方案 §4.2）：平台内核（auth / tenant / audit）禁止 import 业务模块（order / customer / purchase / supplier / production / finance / packaging / workbench / group-standard）',
     },
     schema: [],
   },

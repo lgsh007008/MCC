@@ -130,6 +130,7 @@ export default function MobileSaleOrderDetailPage(): React.ReactElement {
           <p className="mt-1 text-mobile-body text-muted-foreground tabular-nums">{order.saleDate}</p>
 
           <div className="mt-4 space-y-2 border-t border-border pt-4">
+            <MobileInfoRow label="负责人" value={order.ownerName || '—'} />
             <MobileInfoRow label="产品类型" value="方木" />
             <MobileInfoRow label="结算方式" value={settlementText} />
             <MobileInfoRow label="备注" value={order.note || '—'} />

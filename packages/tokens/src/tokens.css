@@ -67,6 +67,14 @@
     0 1px 2px rgb(16 24 40 / 0.05), 0 22px 48px -28px rgb(16 24 40 / 0.26);
   --mcc-shadow-landing-stage: 0 2px 6px rgb(16 24 40 / 0.04), 0 36px 90px -48px rgb(16 24 40 / 0.4);
 
+  /* 落地页现代感扩展（2026-12-03）：光影质感、大圆角、主色光晕 */
+  --mcc-shadow-soft: 0 4px 16px rgb(16 24 40 / 0.04);
+  --mcc-shadow-float: 0 8px 24px rgb(16 24 40 / 0.06);
+  --mcc-shadow-window: 0 32px 80px -16px rgb(16 24 40 / 0.12);
+  --mcc-shadow-card-lg: 0 8px 32px rgb(16 24 40 / 0.08);
+  --mcc-radius-card-lg: 16px;
+  --mcc-glow-primary: 0 0 0 3px rgb(22 101 60 / 0.08);
+
   /* 提示语义色：替代业务代码里的 amber / emerald 色板 */
   --mcc-color-warning: #b45309;
   --mcc-color-warning-bg: #fffbeb;
@@ -74,6 +82,16 @@
   --mcc-color-success: #047857;
   --mcc-color-success-bg: #ecfdf5;
   --mcc-color-success-border: #6ee7b7;
+
+  /* 图表色板（聚合页多系列图表）：与租户主题解耦，保证多系列可区分 */
+  --mcc-color-chart-1: #f97316;
+  --mcc-color-chart-2: #a855f7;
+  --mcc-color-chart-3: #14b8a6;
+  --mcc-color-chart-4: #10b981;
+  --mcc-color-chart-5: #f59e0b;
+  --mcc-color-chart-6: #06b6d4;
+  --mcc-color-chart-7: #3b82f6;
+  --mcc-color-chart-8: #ec4899;
 }
 
 /* 租户主题色板（R-租户-006）：由运营配置色板 key，页面在 <html data-tenant-theme> 上挂作用域。

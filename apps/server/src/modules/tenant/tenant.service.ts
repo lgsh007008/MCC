@@ -93,6 +93,7 @@ const EXTENSION_MODULES: Record<
   finance: { name: '财务', availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
   packaging: { name: '包装设计', availability: { scope: 'tenant', tenantCode: 'TN-00002' } },
   sawmill_workbench: { name: '经营工作台', availability: { scope: 'tenant', tenantCode: 'TN-00001' } },
+  group_standard: { name: '团标管理', availability: { scope: 'tenant', tenantCode: 'TN-00003' } },
 };
 type ExtensionModuleKey = keyof typeof EXTENSION_MODULES;
 const isExtensionModuleKey = (value: string): value is ExtensionModuleKey =>
@@ -147,6 +148,7 @@ export interface TenantSummary {
   maxAccounts: number;
   homeMode: 'generic' | 'module';
   homeModuleKey: string | null;
+  homeTabTitle: string;
 }
 
 type TenantRow = {
@@ -160,6 +162,7 @@ type TenantRow = {
   note: string;
   homeMode: string;
   homeModuleKey: string | null;
+  homeTabTitle: string;
   createdAt: Date;
   plan: { id: string; name: string; maxAccounts: number };
 };
@@ -483,11 +486,11 @@ export class TenantService {
       where: { id: extensionId },
       data: { status: input.status.toUpperCase() as 'ACTIVE' | 'DISABLED' | 'ARCHIVED' },
     });
-    // 停用 / 归档首页模块时同步回退通用首页，避免留下指向已关闭模块的配置（R-平台布局-005）
+    // 停用 / 归档首页模块时同步回退通用首页，并清空自定义标签名（R-平台布局-005）
     if (input.status !== 'active') {
       await this.prisma.client.tenant.updateMany({
         where: { id: tenantId, homeMode: 'MODULE', homeModuleKey: existing.moduleKey },
-        data: { homeMode: 'GENERIC', homeModuleKey: null },
+        data: { homeMode: 'GENERIC', homeModuleKey: null, homeTabTitle: '' },
       });
     }
     await this.invalidateExtensionCache(tenantId);
@@ -525,6 +528,7 @@ export class TenantService {
       data: {
         homeMode: input.mode === 'module' ? 'MODULE' : 'GENERIC',
         homeModuleKey: moduleKey,
+        homeTabTitle: input.homeTabTitle.trim(),
       },
     });
     return this.detailOf(tenantId);
@@ -1099,12 +1103,17 @@ export class TenantService {
         const created = await this.prisma.client.$transaction(async (tx) => {
           // 按数字后缀取最大值：字符串排序在 TN-99999 → TN-100000 时会退化，
           // 导致每次生成同一个已存在编号而永久冲突。
+          // 只统计业务段（TN-00001–TN-90000）；TN-90001+ 是自动化测试夹具段，不参与业务编号生成。
           const [latest] = await tx.$queryRaw<Array<{ max: number | null }>>`
             SELECT MAX(CAST(SUBSTRING("code" FROM 4) AS INTEGER)) AS "max"
             FROM "tenants"
             WHERE "code" ~ '^TN-[0-9]+$'
+              AND CAST(SUBSTRING("code" FROM 4) AS INTEGER) < 90001
           `;
           const nextNumber = Number(latest?.max ?? 0) + 1;
+          if (nextNumber >= 90001) {
+            throw problem(409, 'TENANT_CODE_EXHAUSTED', '业务租户编号已用尽');
+          }
           return tx.tenant.create({
             data: {
               code: `TN-${String(nextNumber).padStart(5, '0')}`,
@@ -1139,6 +1148,7 @@ export class TenantService {
     sessionEpoch: number;
     homeMode: string;
     homeModuleKey: string | null;
+    homeTabTitle: string;
     plan: { maxAccounts: number };
   }): TenantSummary {
     return {
@@ -1151,6 +1161,7 @@ export class TenantService {
       maxAccounts: row.plan.maxAccounts,
       homeMode: row.homeMode === 'MODULE' ? 'module' : 'generic',
       homeModuleKey: row.homeModuleKey,
+      homeTabTitle: row.homeTabTitle,
     };
   }
 
@@ -1218,6 +1229,7 @@ export class TenantService {
       overrides,
       homeMode: row.homeMode === 'MODULE' ? 'module' : 'generic',
       homeModuleKey: row.homeModuleKey,
+      homeTabTitle: row.homeTabTitle,
     };
   }
 

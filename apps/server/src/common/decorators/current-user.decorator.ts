@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import type { PlatformRole } from '@mcc/shared';
+import type { DataScopeMap, PlatformRole } from '@mcc/shared';
 
 // 守卫上下文注入的当前账号（技术方案 §8.2：前端不做安全判断，身份一律来自服务层解析）。
 export interface AuthUser {
@@ -15,6 +15,8 @@ export interface AuthUser {
   permissionEpoch: number;
   // 待改密：除改密 / 登出外的业务接口由 AuthGuard 拒绝（ADR-015）
   mustChangePassword: boolean;
+  // 角色级数据范围（ADR-021）：ScopeGuard 解析后挂载；key 为 scope
+  dataScopes?: DataScopeMap;
 }
 
 // 平台运营身份平面（design/账号与权限.md §6）：与租户角色互不授予。

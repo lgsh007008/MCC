@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 
 export interface TabItem {
   value: string;
-  label: string;
+  label: React.ReactNode;
 }
 
 export function Tabs({

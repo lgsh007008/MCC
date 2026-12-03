@@ -5,14 +5,21 @@ import {
   BarChart3Icon,
   BoxesIcon,
   Building2Icon,
+  ChartPieIcon,
   ClipboardListIcon,
   FactoryIcon,
   FileTextIcon,
+  FolderKanbanIcon,
   FrameIcon,
   GaugeIcon,
+  HandshakeIcon,
+  LandmarkIcon,
   LayersIcon,
   LayoutDashboardIcon,
+  LibraryIcon,
+  LightbulbIcon,
   ListChecksIcon,
+  MessageSquareTextIcon,
   RulerIcon,
   ScrollTextIcon,
   ShieldCheckIcon,
@@ -85,6 +92,13 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   'list-checks': ListChecksIcon,
   'arrow-left-right': ArrowLeftRightIcon,
   'bar-chart-3': BarChart3Icon,
+  landmark: LandmarkIcon,
+  'chart-pie': ChartPieIcon,
+  'folder-kanban': FolderKanbanIcon,
+  lightbulb: LightbulbIcon,
+  'message-square-text': MessageSquareTextIcon,
+  handshake: HandshakeIcon,
+  library: LibraryIcon,
 };
 
 const iconOf = (iconKey: string): LucideIcon => NAV_ICONS[iconKey] ?? FrameIcon;
@@ -150,6 +164,9 @@ export function visibleNavGroups(
 /** 通用首页路径：首页模式的兜底页，也是 `/admin` 别名。 */
 export const GENERIC_HOME_PATH = '/admin';
 
+/** 首页标签兜底标题（R-平台布局-005）：自定义名为空、模块不可用或无权限时使用。 */
+export const HOME_TITLE = '首页';
+
 /** 租户首页目标（R-平台布局-005 / R-租户-005）：
  *  MODULE 模式下取该模块的规范首页项；模块未启用或当前账号无页面权限时回退通用首页。
  *  首页目标不受菜单显隐影响——首页入口由配置决定，不因菜单设置被隐藏而失效。 */
@@ -179,18 +196,40 @@ export function resolveHomePath(
   return item.href;
 }
 
-/** 首页模式下把首页模块的菜单项合并到「首页」标签：只隐藏与首页目标完全相同的入口，
- *  同模块其他菜单项仍保留；分组无剩余项时整组不渲染。 */
-export function hideHomeNavItem(groups: NavGroup[], homePath: string): NavGroup[] {
-  if (homePath === GENERIC_HOME_PATH) {
-    return groups;
+/** 首页标签标题（R-租户-005 / R-平台布局-005）：
+ *  运营自定义名 > 模块显示名（单菜单项模块取扩展名称） > 「首页」。
+ *  与 resolveHomePath 使用同一套可用性判断：模块未启用、无规范首页项或无权限时回「首页」。 */
+export function resolveHomeTitle(
+  customTitle: string | null | undefined,
+  homeMode: 'generic' | 'module',
+  homeModuleKey: string | null,
+  permissions: readonly Scope[] | null,
+  extensions: readonly TenantExtensionSummary[] | null,
+): string {
+  const custom = customTitle?.trim();
+  if (custom) {
+    return custom;
   }
-  return groups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => item.href !== homePath),
-    }))
-    .filter((group) => group.items.length > 0);
+  if (homeMode !== 'module' || !homeModuleKey) {
+    return HOME_TITLE;
+  }
+  const extension = (extensions ?? []).find(
+    (item) => item.moduleKey === homeModuleKey && item.status === 'active',
+  );
+  const item = homeNavItemForModule(homeModuleKey);
+  if (!extension || !item) {
+    return HOME_TITLE;
+  }
+  if (permissions !== null && !hasPermission(permissions, item.scope)) {
+    return HOME_TITLE;
+  }
+  if (item.useExtensionName) {
+    const name = extension.name.trim();
+    if (name) {
+      return name;
+    }
+  }
+  return item.title.trim() || HOME_TITLE;
 }
 
 /** 路径 → 所需可售功能（前端路由裁剪；服务端 FeatureGuard 仍是最终边界）。
@@ -370,6 +409,24 @@ export function scopeForPath(pathname: string): Scope | null {
   }
   if (pathname.startsWith('/admin/workbench')) {
     return 'workbench:view';
+  }
+  if (pathname.startsWith('/admin/group-standards/associations')) {
+    return 'group_standard:association:view';
+  }
+  if (pathname.startsWith('/admin/group-standards/members')) {
+    return 'group_standard:member:view';
+  }
+  if (pathname.startsWith('/admin/group-standards/opinions')) {
+    return 'group_standard:opinion:view';
+  }
+  if (pathname.startsWith('/admin/group-standards/topics')) {
+    return 'group_standard:topic:view';
+  }
+  if (pathname.startsWith('/admin/group-standards/projects')) {
+    return 'group_standard:project:view';
+  }
+  if (pathname.startsWith('/admin/group-standards')) {
+    return 'group_standard:dashboard:view';
   }
   if (pathname.startsWith('/admin/purchases')) {
     return /^\/admin\/purchases\/(new|[^/]+\/edit)$/.test(pathname)

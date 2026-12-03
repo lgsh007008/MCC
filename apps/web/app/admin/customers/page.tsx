@@ -13,6 +13,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { InlineFeedback } from '@/components/ui/inline-feedback';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { OwnerSelect } from '@/components/admin/owner-select';
 import { SortableTableHead } from '@/components/ui/sortable-table-head';
 import {
   Table,
@@ -119,8 +120,8 @@ export default function CustomersPage(): React.ReactElement {
   const canViewFinance = useCan('finance:view');
   const confirm = useConfirm();
   const queryClient = useQueryClient();
-  const [filters, setFilters] = useState({ name: '', status: '' });
-  const [applied, setApplied] = useState({ name: '', status: '' });
+  const [filters, setFilters] = useState({ name: '', status: '', ownerId: '' });
+  const [applied, setApplied] = useState({ name: '', status: '', ownerId: '' });
   const [sort, setSort] = useState<{ field: SortField; order: SortOrder }>({
     field: 'createdAt',
     order: 'desc',
@@ -136,6 +137,7 @@ export default function CustomersPage(): React.ReactElement {
       applied.status === 'active' || applied.status === 'inactive'
         ? (applied.status as 'active' | 'inactive')
         : undefined,
+    ownerId: applied.ownerId || undefined,
   };
 
   // 先探总数，决定全量组合还是回退服务端分页
@@ -433,7 +435,7 @@ export default function CustomersPage(): React.ReactElement {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const resetFilters = (): void => {
-    const empty = { name: '', status: '' };
+    const empty = { name: '', status: '', ownerId: '' };
     setFilters(empty);
     setApplied(empty);
     setPage(1);
@@ -457,6 +459,15 @@ export default function CustomersPage(): React.ReactElement {
             onChange={(e) => setFilters({ ...filters, name: e.target.value })}
             placeholder="客户名称"
             className="h-8 w-40"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">负责人</span>
+          <OwnerSelect
+            value={filters.ownerId}
+            onChange={(value) => setFilters({ ...filters, ownerId: value })}
+            placeholder="全部"
+            className="w-32"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -531,6 +542,7 @@ export default function CustomersPage(): React.ReactElement {
               <TableHead>客户名称</TableHead>
               <TableHead>联系信息</TableHead>
               <TableHead>状态</TableHead>
+              <TableHead>负责人</TableHead>
               <SortableTableHead
                 label="累计下单方量(m³)"
                 sortKey="totalVolume"
@@ -558,13 +570,13 @@ export default function CustomersPage(): React.ReactElement {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={canManage ? 10 : 9} className="text-muted-foreground">
+                <TableCell colSpan={canManage ? 11 : 10} className="text-muted-foreground">
                   加载中…
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={canManage ? 10 : 9} className="text-muted-foreground">
+                <TableCell colSpan={canManage ? 11 : 10} className="text-muted-foreground">
                   暂无客户
                 </TableCell>
               </TableRow>
@@ -594,6 +606,7 @@ export default function CustomersPage(): React.ReactElement {
                       {customer.status === 'active' ? '启用' : '停用'}
                     </span>
                   </TableCell>
+                  <TableCell>{customer.ownerName}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {canViewOrders ? customer.totalVolume : '—'}
                   </TableCell>

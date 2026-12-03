@@ -47,7 +47,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
-import { currentUsername } from '@/lib/auth/session';
+import { currentUserId, currentUsername } from '@/lib/auth/session';
 import { cn } from '@/lib/utils';
 import { randomUuid } from '@/lib/uuid';
 import {
@@ -156,7 +156,7 @@ export function PackagingEditor({ initial }: PackagingEditorProps): React.ReactE
   const [history, dispatchHistory] = React.useReducer(
     historyReducer,
     undefined,
-    () => createHistory(initial ? fromProjectDto(initial) : createNewDocument()),
+    () => createHistory(initial ? fromProjectDto(initial) : createNewDocument(currentUserId() ?? '')),
   );
   const document = history.present;
   const [baseline, setBaseline] = React.useState(() => documentSignature(history.present));

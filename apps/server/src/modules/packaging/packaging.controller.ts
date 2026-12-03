@@ -71,16 +71,22 @@ export class PackagingController {
   @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页条数，默认 20（最大 100）' })
   @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'], type: String, description: '更新时间排序，默认 desc' })
   @ApiOkResponse({ type: PackagingProjectListDto })
-  list(@Query(new ZodValidationPipe(packagingListQuerySchema)) query: PackagingListQuery): Promise<PackagingProjectListDto> {
-    return this.packagingService.list(query);
+  list(
+    @CurrentUser() user: AuthUser,
+    @Query(new ZodValidationPipe(packagingListQuerySchema)) query: PackagingListQuery,
+  ): Promise<PackagingProjectListDto> {
+    return this.packagingService.list(query, user);
   }
 
   @Get('projects/:id')
   @RequireScopes('packaging:view')
   @ApiOperation({ summary: '包装方案详情（含单元与构件）' })
   @ApiOkResponse({ type: PackagingProjectDto })
-  detail(@Param('id', ParseUUIDPipe) id: string): Promise<PackagingProjectDto> {
-    return this.packagingService.detail(id);
+  detail(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<PackagingProjectDto> {
+    return this.packagingService.detail(id, user);
   }
 
   @Post('projects')
@@ -96,7 +102,7 @@ export class PackagingController {
     @Body(new ZodValidationPipe(packagingProjectInputSchema)) body: PackagingProjectInput,
   ): Promise<PackagingProjectDto> {
     return withIdempotency(this.redis, user.userId, 'packaging-projects', idempotencyKey, () =>
-      this.packagingService.create(body),
+      this.packagingService.create(body, user),
     );
   }
 
@@ -107,10 +113,11 @@ export class PackagingController {
   @ApiBody({ type: PackagingProjectBodyDto })
   @ApiOkResponse({ type: PackagingProjectDto })
   update(
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(packagingProjectInputSchema)) body: PackagingProjectInput,
   ): Promise<PackagingProjectDto> {
-    return this.packagingService.update(id, body);
+    return this.packagingService.update(id, body, user);
   }
 
   @Post('projects/:id/duplicate')
@@ -119,8 +126,11 @@ export class PackagingController {
   @HttpCode(201)
   @ApiOperation({ summary: '复制包装方案（生成新编号）' })
   @ApiCreatedResponse({ type: PackagingProjectDto })
-  duplicate(@Param('id', ParseUUIDPipe) id: string): Promise<PackagingProjectDto> {
-    return this.packagingService.duplicate(id);
+  duplicate(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<PackagingProjectDto> {
+    return this.packagingService.duplicate(id, user);
   }
 
   @Post('projects/:id/print-events')
@@ -134,8 +144,11 @@ export class PackagingController {
   @HttpCode(200)
   @ApiOperation({ summary: '记录包装方案报告打印审计（无业务副作用）' })
   @ApiOkResponse({ type: PackagingOutputEventDto })
-  async recordPrint(@Param('id', ParseUUIDPipe) id: string): Promise<PackagingOutputEventDto> {
-    const code = await this.packagingService.codeOf(id);
+  async recordPrint(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<PackagingOutputEventDto> {
+    const code = await this.packagingService.codeOf(id, user);
     return { id, code };
   }
 
@@ -153,10 +166,11 @@ export class PackagingController {
   @ApiBody({ type: PackagingExportEventBodyDto })
   @ApiOkResponse({ type: PackagingOutputEventDto })
   async recordExport(
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(packagingExportEventSchema)) _body: PackagingExportEventInput,
   ): Promise<PackagingOutputEventDto> {
-    const code = await this.packagingService.codeOf(id);
+    const code = await this.packagingService.codeOf(id, user);
     return { id, code };
   }
 
@@ -166,8 +180,11 @@ export class PackagingController {
   @HttpCode(204)
   @ApiOperation({ summary: '删除包装方案（软删除，编号不回收）' })
   @ApiNoContentResponse({ description: '已删除' })
-  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-    await this.packagingService.remove(id);
+  async remove(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.packagingService.remove(id, user);
   }
 
   @Get('templates')

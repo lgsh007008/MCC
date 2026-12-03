@@ -177,6 +177,7 @@ export default function MobileSupplierDetailPage(): React.ReactElement {
           </div>
 
           <div className="mt-4 space-y-2 border-t border-border pt-4">
+            <MobileInfoRow label="负责人" value={supplier.ownerName || '—'} />
             {supplier.openingPayable !== '0.00' ? (
               <MobileInfoRow label="期初应付" value={`${supplier.openingPayable} 元`} />
             ) : null}

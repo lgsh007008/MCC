@@ -27,7 +27,9 @@ import {
   type ProductionOutputUpdateInput,
   type SaleCostLayer,
 } from '@mcc/shared';
+import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
 import { problem } from '../../common/http-problem.js';
+import { dataScopeOwnerIds, isRowInDataScope } from '../auth/index.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { currentTenantId } from '../../common/prisma-tenant.extension.js';
 import type {
@@ -1337,8 +1339,20 @@ export class ProductionService {
     };
   }
 
-  async listCounts(query: InventoryCountListQuery): Promise<InventoryCountListDto> {
-    const where: Prisma.InventoryAdjustmentWhereInput = { type: 'COUNT', deletedAt: null };
+  private countOwnerWhere(user: AuthUser): { createdBy?: { in: string[] } } {
+    const ids = dataScopeOwnerIds(user, 'inventory:view');
+    return ids === null ? {} : { createdBy: { in: ids } };
+  }
+
+  async listCounts(
+    query: InventoryCountListQuery,
+    user: AuthUser,
+  ): Promise<InventoryCountListDto> {
+    const where: Prisma.InventoryAdjustmentWhereInput = {
+      type: 'COUNT',
+      deletedAt: null,
+      ...this.countOwnerWhere(user),
+    };
     const dateFilter = dateFilterFrom(query);
     if (dateFilter) {
       where.adjustmentDate = dateFilter;
@@ -1387,12 +1401,12 @@ export class ProductionService {
     };
   }
 
-  async getCountDetail(id: string): Promise<InventoryCountDetailDto> {
+  async getCountDetail(id: string, user: AuthUser): Promise<InventoryCountDetailDto> {
     const row = await this.prisma.client.inventoryAdjustment.findFirst({
       where: { id, type: 'COUNT', deletedAt: null },
       include: { items: { where: { deletedAt: null } } },
     });
-    if (!row) {
+    if (!row || !isRowInDataScope(user, 'inventory:view', row.createdBy)) {
       throw problem(404, 'NOT_FOUND', '盘点记录不存在');
     }
     return {

@@ -38,13 +38,14 @@ test('登录 → 包装设计 → 订单菜单 → 销售单列表 → 退出 �
   await page.getByPlaceholder('请输入密码').fill('Mcc@2026');
   await page.getByRole('button', { name: '登录' }).click();
 
-  // 登录成功进入租户首页：经营工作台（R-平台布局-005）；首页标签固定最左，工作台菜单项已合并隐藏
+  // 登录成功进入租户首页：经营工作台（R-平台布局-005）；首页标签固定最左，
+  // 标题默认取模块显示名（运营可自定义）；侧栏同路径入口是否显示由菜单设置决定（默认显示）。
   await expect(page).toHaveURL(/\/admin\/workbench$/);
   await expect(
-    page.getByRole('tab', { name: '首页', exact: true }),
+    page.getByRole('tab', { name: '经营工作台', exact: true }),
   ).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('heading', { name: '经营工作台', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: '经营工作台', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '经营工作台', exact: true })).toBeVisible();
 
   // 进入包装设计继续后续流程
   await page.getByRole('link', { name: '包装设计', exact: true }).click();

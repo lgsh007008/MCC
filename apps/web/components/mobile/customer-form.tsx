@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { customerInputSchema } from '@mcc/shared';
+import { OwnerSelect, useOwnerId } from '@/components/admin/owner-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -22,6 +23,8 @@ export interface MobileCustomerFormInitial {
   contact: string;
   openingDebt: string;
   note: string;
+  ownerId?: string;
+  ownerName?: string;
 }
 
 export function MobileCustomerForm({
@@ -36,6 +39,7 @@ export function MobileCustomerForm({
   const [contact, setContact] = useState(initial?.contact ?? '');
   const [openingDebt, setOpeningDebt] = useState(initial?.openingDebt ?? '0.00');
   const [note, setNote] = useState(initial?.note ?? '');
+  const [ownerId, setOwnerId] = useOwnerId(initial?.ownerId);
   const [duplicateName, setDuplicateName] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -58,7 +62,13 @@ export function MobileCustomerForm({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError(null);
-    const parsed = customerInputSchema.safeParse({ name, contact, openingDebt, note });
+    const parsed = customerInputSchema.safeParse({
+      name,
+      contact,
+      openingDebt,
+      note,
+      ownerId: ownerId || undefined,
+    });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
@@ -107,6 +117,16 @@ export function MobileCustomerForm({
               {duplicateName ? (
                 <p className="text-mobile-caption text-muted-foreground">已存在同名客户，可继续保存</p>
               ) : null}
+            </MobileField>
+
+            <MobileField label="负责人" htmlFor="mobileCustomerOwner">
+              <OwnerSelect
+                id="mobileCustomerOwner"
+                value={ownerId}
+                onChange={setOwnerId}
+                fallbackName={initial?.ownerName}
+                className="h-12 w-full px-3 text-mobile-body"
+              />
             </MobileField>
 
             <MobileField label="联系信息" htmlFor="mobileCustomerContact">

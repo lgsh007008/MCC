@@ -53,10 +53,21 @@ export type TenantStatusInput = z.infer<typeof tenantStatusInputSchema>;
 export const tenantHomeModeSchema = z.enum(['generic', 'module']);
 export type TenantHomeMode = z.infer<typeof tenantHomeModeSchema>;
 
+/** 首页标签自定义名上限（R-租户-005）：trim 后允许为空，空表示自动取名。 */
+export const TENANT_HOME_TAB_TITLE_MAX_LENGTH = 16;
+
 export const tenantHomeInputSchema = z
   .object({
     mode: tenantHomeModeSchema,
     moduleKey: z.string().trim().min(1).max(64).nullable().default(null),
+    homeTabTitle: z
+      .string()
+      .trim()
+      .max(
+        TENANT_HOME_TAB_TITLE_MAX_LENGTH,
+        `首页标签名不能超过 ${TENANT_HOME_TAB_TITLE_MAX_LENGTH} 个字符`,
+      )
+      .default(''),
   })
   .superRefine((value, ctx) => {
     if (value.mode === 'module' && !value.moduleKey) {

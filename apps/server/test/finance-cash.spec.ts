@@ -71,6 +71,7 @@ describe('资金收付（契约/集成）', () => {
     await db.financeAccount.deleteMany({ where: { id: { in: accountIds } } });
     await db.customer.deleteMany({ where: { name: { startsWith: 'it-cash-' } } });
     await db.user.deleteMany({ where: { username: { startsWith: 'it-cash-user-' } } });
+    await db.role.deleteMany({ where: { code: { startsWith: 'IT_CASH_SELF_' } } });
     await db.eventLog.deleteMany({ where: { actorUsername: username } });
     await app.close();
   });
@@ -225,6 +226,83 @@ describe('资金收付（契约/集成）', () => {
     });
     expect(res.body.items[0].receipts).toBe('0.00');
     expect(res.body.items[0].outstanding).toBe('0.00');
+  });
+
+  it('数据范围：流水登记人为当前账号；查看仅本人时列表不含他人流水，详情 404，写 403', async () => {
+    const stamp = Date.now();
+    const role = await db.role.create({
+      data: {
+        tenantId: TEST_TENANT_ID,
+        code: `IT_CASH_SELF_${stamp}`,
+        name: `IT 流水仅本人 ${stamp}`,
+      },
+    });
+    await db.rolePermission.createMany({
+      data: ['finance:view', 'finance:manage'].map((scope) => ({
+        tenantId: TEST_TENANT_ID,
+        roleId: role.id,
+        scope,
+      })),
+    });
+    await db.roleDataScope.createMany({
+      data: [
+        { tenantId: TEST_TENANT_ID, roleId: role.id, scope: 'finance:view', scopeType: 'SELF' },
+        { tenantId: TEST_TENANT_ID, roleId: role.id, scope: 'finance:manage', scopeType: 'SELF' },
+      ],
+    });
+    const selfUsername = `it-cash-user-self-${stamp}`;
+    await db.user.create({
+      data: {
+        tenantId: TEST_TENANT_ID,
+        username: selfUsername,
+        phone: testPhone(selfUsername),
+        passwordHash: await hash(password),
+        role: 'SALES',
+        roleId: role.id,
+      },
+    });
+    const login = await request(app.getHttpServer())
+      .post(`/${API_PREFIX}/auth/login`)
+      .send({ phone: testPhone(selfUsername), password, rememberMe: false });
+    expect(login.status).toBe(200);
+    const selfToken = login.body.accessToken as string;
+
+    const created = await auth(http().post(`/${API_PREFIX}/finance/cash-entries`)).send({
+      direction: 'out',
+      occurredDate: date,
+      amount: '10.00',
+      accountId: corporateId,
+      category: 'operating_expense',
+      note: '数据范围测试',
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.createdByName).toBe(username);
+
+    const list = await request(app.getHttpServer())
+      .get(`/${API_PREFIX}/finance/cash-entries`)
+      .query({ page: 1, pageSize: 100 })
+      .set('Authorization', `Bearer ${selfToken}`);
+    expect(list.status).toBe(200);
+    expect(list.body.total).toBe(0);
+
+    const detail = await request(app.getHttpServer())
+      .get(`/${API_PREFIX}/finance/cash-entries/${created.body.id}`)
+      .set('Authorization', `Bearer ${selfToken}`);
+    expect(detail.status).toBe(404);
+
+    const update = await request(app.getHttpServer())
+      .put(`/${API_PREFIX}/finance/cash-entries/${created.body.id}`)
+      .set('Authorization', `Bearer ${selfToken}`)
+      .send({
+        direction: 'out',
+        occurredDate: date,
+        amount: '10.00',
+        accountId: corporateId,
+        category: 'operating_expense',
+        note: '越权修改',
+      });
+    expect(update.status).toBe(403);
+    expect(update.body.code).toBe('DATA_SCOPE_FORBIDDEN');
   });
 
   it('销售单现结：收入按实收、收款流水自动生成、应收结清、改赊销后流水回退', async () => {

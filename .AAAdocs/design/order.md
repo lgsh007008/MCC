@@ -31,7 +31,7 @@ modules/order/
 
 | 表 | 字段要点 | 备注 |
 | --- | --- | --- |
-| `sale_order` | 编号（唯一）、销售日期、客户外键、客户名称快照、合计方量、小计金额、其他金额、合计金额、备注、结算方式、实收金额、收款账户 id 快照、材料成本快照（单价 6 位 / 金额 2 位 / 状态 / 快照时间） | 通用字段（主键、`tenant_id`、`created_at/updated_at`、`deleted_at`）按技术方案 §5.1；编号唯一约束按租户复合 `(tenant_id, 编号)`；客户外键建索引；合计金额仍为原价 |
+| `sale_order` | 编号（唯一）、销售日期、客户外键、客户名称快照、负责人（`owner_id` + `owner_name`）、合计方量、小计金额、其他金额、合计金额、备注、结算方式、实收金额、收款账户 id 快照、材料成本快照（单价 6 位 / 金额 2 位 / 状态 / 快照时间） | 通用字段（主键、`tenant_id`、`created_at/updated_at`、`deleted_at`）按技术方案 §5.1；编号唯一约束按租户复合 `(tenant_id, 编号)`；客户外键建索引；合计金额仍为原价 |
 | `sale_order_item` | 行序、产品类型（固定方木）、长度/宽度/高度（整数 mm）、根数、计价方式、方量、单价、小计金额、其他金额、备注、所属销售单 | 通用字段同上按 §5.1；尺寸为整数 `Int`，方量非空 |
 | `sale_order_cost_layer` | 所属销售单、行序、批次编号快照、规格（长/宽/高）、扣层方数、批次单位成本、扣层金额 | 下单时按批次先进先出扣层的快照；负库存层批次编号为空字符串；改单方量变化时清空 |
 
@@ -44,8 +44,22 @@ modules/order/
   - 主表小计金额 = Σ明细（小计金额 + 其他金额）；主表合计金额 = 主表小计金额 + 主表其他金额
 - 删除 = 软删除（§5.1 `deleted_at` 落值）：编号不回收，列表默认过滤已删
 - **客户 = 引用 + 快照**：`customer_id` 外键指向 `customer` 表（`product/customer.md` R-客户-001），用于归属与聚合；`customer_name` 保留为下单当时的名称快照，客户改名不回改历史单据。跨模块只经 customer 的 `index.ts` 公开接口校验，不读 customer 表（§4.2）
+- **负责人**：`owner_id` 关联租户内启用账号，`owner_name` 保存选择时的姓名快照；新建未传时默认当前登录人，编辑可改派；负责人只决定数据范围归属，不改变客户快照与金额口径
 - 迁移纪律（§5.3）：先加 `customer_id` 列并回填存量 → 切读 → 再评估下线名称直填入口
 - **迁移记录**：已执行的历史迁移见 `packages/db/prisma/migrations/`，执行与决策记录见本文 changelog（v20261110）；正文只保留当前表结构与接口口径。
+
+### 2.1 数据范围资源（ADR-021）
+
+| resource | label | scopeMode | ownerField | parentResource |
+| --- | --- | --- | --- | --- |
+| `order:sale_order` | 销售单 | OWNED | `ownerId` | — |
+| `order:sale_order_item` | 销售单明细 | 子表继承 | — | `order:sale_order` |
+| `order:sale_order_cost_layer` | 销售单成本层 | 子表继承 | — | `order:sale_order` |
+
+- 列表、列表合计、详情、材料毛利、客户方量汇总与批量删除均按 `order:view` / `order:manage` 的解析范围过滤；详情与材料毛利范围外返回 404，更新 / 删除范围外返回 403。
+- 新建负责人取入参 `ownerId`，未传取当前登录人；编辑未传保留原负责人，传入则校验账号存在且启用后改派。
+- 跨模块选择客户时按 `customer:view` 校验客户可见性（见 customer 公开接口）；不可见客户按「客户不存在」拒绝。
+- 存量销售单由迁移按租户回填负责人（管理员优先，无管理员时取最早创建的启用账号）。
 
 ## 3. 计算规则（纯函数，`packages/shared`）
 
@@ -76,7 +90,7 @@ modules/order/
 | update | `PUT /api/v1/sale-orders/:id` | 更新（整单提交：明细重算落账；客户未变更时不校验启用态，允许历史单保存；变更客户时重取名称快照；结算字段同步收款流水） |
 | remove | `DELETE /api/v1/sale-orders/:id` | 删除（软删除，编号不回收） |
 | batch-delete | `POST /api/v1/sale-orders/batch-delete` | 批量删除（body `{ ids }`，软删除，返回删除条数；不存在/已删行静默跳过） |
-| customer-volume-summary | `GET /api/v1/sale-orders/customer-volume-summary?customerIds=` | 客户维度累计方量汇总：对未软删销售单按 `customer_id` 聚合 `total_volume` 与 `orderCount`（订单数），供客户列表页与详情页批量取数与删除确认（`product/customer.md` 只引用不重述） |
+| customer-volume-summary | `GET /api/v1/sale-orders/customer-volume-summary?customerIds=` | 客户维度累计方量汇总：对**当前用户数据范围内**的未软删销售单按 `customer_id` 聚合 `total_volume` 与 `orderCount`（订单数），供客户列表页与详情页批量取数与删除确认（`product/customer.md` 只引用不重述） |
 | profit | `GET /api/v1/sale-orders/:id/profit` | 材料毛利快照：确认收入、材料成本、材料毛利、毛利率、成本状态、来源批次层（批次编号 / 规格 / 方数 / 单位成本 / 金额）；要求 `profit:view`；`PENDING` 时毛利与毛利率返回 null |
 
 ## 6. 后置边界（本轮不建）
@@ -89,11 +103,11 @@ modules/order/
 
 - **多端变更清单**：修改销售单的字段、校验、计算或交互时，按序核对——`packages/shared`（schema / 计算纯函数）→ `apps/server`（DTO / service）→ 重建契约（`gen:openapi` / `gen:client`）→ PC 表单 / 列表 / 详情（`components/order/sale-order-form.tsx`、`app/admin/sale-orders/**`）→ 移动端表单 / 列表 / 详情（`components/mobile/sale-order-form.tsx`、`app/m/sale-orders/**`）→ PC 与移动 E2E；移动端不展示编号等差异按 `product/order.md` 移动页口径处理，不可直接照搬 PC。
 - **PC 页面骨架**：新建 / 编辑 / 详情统一用 `components/admin/page-frame.tsx`——标题区与底部操作区固定、中间内容区滚动；表单的 `<form>` 包裹 `PageFrame`，保存按钮 `type="submit"` 放操作区；详情标题含单号 + 客户括注，编辑 / 打印 / 返回列表放操作区；详情明细表 `containerClassName="max-h-[420px] overflow-y-auto"` + 表头 sticky。
-- 列表页（`/admin/sale-orders`）：筛选 / 多选 / 排序 / 分页按列表页模式（组件拼装见 `design/平台布局.md` §1.5）；客户筛选项为下拉（数据源 customer 列表接口，含停用客户，按 `customerId` 下发；按 `pageSize=100` 循环取全量后再拼选项，避免客户超过 100 个时下拉不全），列显示 `customerName` 快照；排序参数随请求下发（sortBy / sortOrder），批量删除调 batch-delete；菜单入口随租户扩展动态挂载（`design/平台布局.md` §1.3、`product/平台布局.md` R-平台布局-003），不在静态菜单重复登记
-- 表单页：客户为下拉选择（数据源 customer 列表接口，只列启用客户；同样循环分页取全量，不只取第一页 100 条；编辑历史单且其客户已停用或已删除时，用单据自带的 `customerId + customerName` 快照补一个选项并保持选中，不再请求客户档案，否则单据无法保存）；新增结算区 = 结算方式（赊销 / 现结，默认赊销）+ 现结时的收款账户（只列启用账户）与实收金额（新建默认合计、编辑沿用已保存值；可改，显示差额）；明细行动态增删（行操作 = 复制 / 删除，图标按钮）；复制为深拷贝当前行（去行 id，追加末尾，达 200 行禁用，新增行滚动到可见）；尺寸列顺序为长度、宽度、高度，均用文本输入 + `inputMode="numeric"`（整数毫米、不显示步进器），根数同样文本输入，计价方式下拉（按方量 / 按根数，最小宽度 `w-24`），单价标签随计价方式切换为「元/m³」或「元/根」；小计金额两种方式下均只读；输入时实时调用 `packages/shared` 计算纯函数显示方量 / 小计 / 合计（与服务端落账同源）；面包屑标识经 `usePageCrumb` 注入壳（新建 =「新建」；编辑 =「单号 / 编辑」，单号链接回详情）
+- 列表页（`/admin/sale-orders`）：筛选 / 多选 / 排序 / 分页按列表页模式（组件拼装见 `design/平台布局.md` §1.5）；客户筛选项为下拉（数据源 customer 列表接口，含停用客户，按 `customerId` 下发；按 `pageSize=100` 循环取全量后再拼选项，避免客户超过 100 个时下拉不全），列显示 `customerName` 快照并增加「负责人」列（`ownerName`）；排序参数随请求下发（sortBy / sortOrder），批量删除调 batch-delete；菜单入口随租户扩展动态挂载（`design/平台布局.md` §1.3、`product/平台布局.md` R-平台布局-003），不在静态菜单重复登记
+- 表单页：客户为下拉选择（数据源 customer 列表接口，只列启用客户；同样循环分页取全量，不只取第一页 100 条；编辑历史单且其客户已停用或已删除时，用单据自带的 `customerId + customerName` 快照补一个选项并保持选中，不再请求客户档案，否则单据无法保存）；**主单增加「负责人」下拉**（`GET /api/v1/users/options`，新建默认当前登录人、编辑沿用已保存负责人）；新增结算区 = 结算方式（赊销 / 现结，默认赊销）+ 现结时的收款账户（只列启用账户）与实收金额（新建默认合计、编辑沿用已保存值；可改，显示差额）；明细行动态增删（行操作 = 复制 / 删除，图标按钮）；复制为深拷贝当前行（去行 id，追加末尾，达 200 行禁用，新增行滚动到可见）；尺寸列顺序为长度、宽度、高度，均用文本输入 + `inputMode="numeric"`（整数毫米、不显示步进器），根数同样文本输入，计价方式下拉（按方量 / 按根数，最小宽度 `w-24`），单价标签随计价方式切换为「元/m³」或「元/根」；小计金额两种方式下均只读；输入时实时调用 `packages/shared` 计算纯函数显示方量 / 小计 / 合计（与服务端落账同源）；面包屑标识经 `usePageCrumb` 注入壳（新建 =「新建」；编辑 =「单号 / 编辑」，单号链接回详情）
 - 保存前成本提示：`apps/web/lib/timber-cost.ts` 的 `hasNoValidTimberCost()`（库存汇总未设期初或方木单位成本为 0）与 `isMaterialCostPending(orderId)`（读 `GET /api/v1/sale-orders/{id}` 的 `materialCostStatus === 'pending'`，**不依赖 `profit:view` 与材料毛利接口**，销售角色也能收到提示）；新建单直接检查，编辑单仅在待补时检查；命中后 `useConfirm` 二次确认（标题「当前无有效方木成本」、确认按钮「仍然保存」），取消中止保存；PC 与移动表单共用，不改后端接口
 - 保存：整单提交（主表 + 明细，明细不含 `productType`），服务端固定写入方木、重算校验后落账并回传；服务端经 customer 公开接口校验客户启用态，客户未变更的更新不校验
-- 详情页：只读展示 + 编辑入口；信息条展示客户编号与名称快照、结算方式（现结附实收金额与收款账户）、产品类型（方木）；客户档案已删除时编号后缀标注「已删除」；明细单价按行标注「元/m³」或「元/根」，不单列计价方式；面包屑标识经 `usePageCrumb` 注入壳（单号）
+- 详情页：只读展示 + 编辑入口；信息条展示客户编号与名称快照、负责人、结算方式（现结附实收金额与收款账户）、产品类型（方木）；客户档案已删除时编号后缀标注「已删除」；明细单价按行标注「元/m³」或「元/根」，不单列计价方式；面包屑标识经 `usePageCrumb` 注入壳（单号）
 - **材料毛利卡**：详情页在 `profit:view` 时请求 `GET /api/v1/sale-orders/:id/profit`；展示确认收入、材料成本（下单快照）、材料毛利、毛利率与「下单时成本快照，未含人工与费用」说明；状态 `PENDING` 时毛利与毛利率显示「—」，标「成本待补」并在徽标旁提示「补录产出后，编辑保存本单即可补上成本」；不提供重算按钮与独立接口，补录只发生在编辑保存销售单时（`OrderService.update` 对 `PENDING` 调 `ProductionService.calcSaleMaterialCost` 并写快照与层明细）；成本来源默认收起，点「展开成本来源」在卡内显示前 3 层，「查看全部（N 层）」打开 `MaterialProfitHelpDialog` 的「本次成本来源」分组；移动详情同口径；打印不展示
 - 移动页（移动 Web `/m`，ADR-011）：路由 `/m`（入口卡片）、`/m/sale-orders`（搜索 + 卡片列表 + 加载更多；搜索按 `customerName` 模糊，回车即查、查询后回第 1 页并清空已加载数据；卡片层级 = 销售日期大号 + 客户名称在上、合计方量 + 合计金额在下；统一使用 `components/mobile/list.tsx` 的搜索框 / 卡片 / 加载更多 / 空态）、`/m/sale-orders/new`、`/m/sale-orders/[id]`（详情）、`/m/sale-orders/[id]/edit`；**移动端支持现结**：结算方式用整行分段按钮（赊销 / 现结，`h-12`、选中实心），现结展开收款账户下拉（取 `/finance/accounts` 启用项，控件 `h-12`；仅一个启用账户时自动选中）与实收金额输入（`inputMode="decimal"`，新建默认合计、编辑沿用已保存值，改过后才采用手填值，与 PC 同逻辑），差额经 `calcSettlementDifference` 计算后转白话文案（正数为「抹零 N 元」、负数为「预收 N 元」）；切回赊销清空账户与实收；提交时按结算方式裁剪 body（非现结时 `settleAccountId` / `receivedAmount` 传 null）；移动详情展示结算方式，现结时附收款账户、实收金额与差额；**移动端不展示销售单编号、客户编号与明细编码**（PC 与打印单据保留，接口字段不删）；详情页在明细下方提供「删除销售单」（`order:manage` 才渲染，`useConfirm` 二次确认，`DELETE /api/v1/sale-orders/{id}` 成功后 `router.replace('/m/sale-orders')`）；壳用 `components/mobile/mobile-shell.tsx`（`data-mode="mobile"`，无侧边栏 / 标签页 / 面包屑），页面自带底部固定操作条；表单组件 `components/mobile/sale-order-form.tsx` 为新建 / 编辑共用（客户下拉与 PC 一致，循环分页取全量启用客户），状态与校验沿用 PC 表单口径（`saleOrderUpdateSchema`、`calcVolumeM3` / `calcLineAmount` / `calcOrderTotals` 同源），明细逐行卡片、行内两列栅格、数字字段 `inputMode="numeric"`；保存成功跳 `/m/sale-orders/{id}`；不新增后端接口
 
@@ -217,6 +231,13 @@ modules/order/
 | 5 接口清单 · list / detail | 修改 | 列表与详情不返回成本状态，前端只能调材料毛利接口（要求 `profit:view`）判断是否待补 | 列表与详情 DTO 增加 `materialCostStatus`（`pending` / `final`）；详情供保存前提示读取 | 销售角色没有 `profit:view`，原实现永远查不到待补状态，保存提示形同虚设 |
 | 7 前端实现节 · 保存前成本提示 | 修改 | `isMaterialCostPending` 依赖材料毛利接口 | 改为读 `GET /api/v1/sale-orders/{id}` 的 `materialCostStatus`，不要求 `profit:view` | 与上一行同因：成本待补提示面向所有可开单角色 |
 | 7 前端实现节 · 列表 / 表单客户下拉 | 修改 | 客户下拉只请求一页（`pageSize=100`） | 按 `pageSize=100` 循环分页取全量后再渲染选项 | 客户超过 100 个时下拉与筛选缺项，历史客户无法选 |
+
+### v20261203
+
+| 位置 | 类型 | 原本 | 现在 | 原因 |
+| --- | --- | --- | --- | --- |
+| 2.1 数据范围资源 | 新增 | — | 登记 `order:sale_order`（`SHARED`，P2 升级 `OWNED` / `ownerId`）；明细与成本层继承父资源 | ADR-021 / R-账号与权限-008：业务模块必须登记数据范围资源 |
+| 2 数据模型 / 2.1 / 5 接口 / 7 前端 | 修改 | 销售单为共享数据，无归属人；数据范围只允许 `ALL` | 升级 `OWNED`（`ownerId`），新增 `owner_id` / `owner_name`；新建默认当前登录人；列表 / 合计 / 详情 / 材料毛利 / 客户方量汇总 / 删除按范围收窄，详情越权 404、写越权 403；跨模块选客户校验客户可见性；PC / 移动表单增加负责人选择，列表与详情展示负责人 | 销售单需要按负责人收窄，平台数据范围内核覆盖订单域 |
 
 ---
 

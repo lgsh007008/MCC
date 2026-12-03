@@ -190,6 +190,7 @@ export default function MobileCustomerDetailPage(): React.ReactElement {
           </div>
 
           <div className="mt-4 space-y-2 border-t border-border pt-4">
+            <MobileInfoRow label="负责人" value={customer.ownerName || '—'} />
             <MobileInfoRow label="累计下单方量" value={`${accrual.volume} m³`} />
             <MobileInfoRow label="累计销售" value={`${accrual.sales} 元`} />
             <MobileInfoRow label="累计收款" value={`${accrual.receipts} 元`} />

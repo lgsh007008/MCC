@@ -72,9 +72,10 @@ export class PurchaseController {
   @ApiQuery({ name: 'pageSize', required: false, type: Number, description: '每页条数，默认 20（最大 100）' })
   @ApiOkResponse({ type: PurchaseOrderListDto })
   list(
+    @CurrentUser() user: AuthUser,
     @Query(new ZodValidationPipe(purchaseListQuerySchema)) query: PurchaseListQuery,
   ): Promise<PurchaseOrderListDto> {
-    return this.purchaseService.list(query);
+    return this.purchaseService.list(query, user);
   }
 
   // 注意：具体路径须声明在 :id 之前，否则会被 ParseUUIDPipe 当作 id 校验。
@@ -84,18 +85,19 @@ export class PurchaseController {
   @ApiQuery({ name: 'supplierIds', required: true, type: String, description: '逗号分隔的供应商 id' })
   @ApiOkResponse({ type: PurchaseSupplierSummaryDto })
   supplierSummary(
+    @CurrentUser() user: AuthUser,
     @Query(new ZodValidationPipe(purchaseSupplierSummaryQuerySchema))
     query: PurchaseSupplierSummaryQuery,
   ): Promise<PurchaseSupplierSummaryDto> {
-    return this.purchaseService.supplierSummary(query);
+    return this.purchaseService.supplierSummary(query, user);
   }
 
   @Get(':id')
   @RequireScopes('purchase:view')
   @ApiOperation({ summary: '采购单详情' })
   @ApiOkResponse({ type: PurchaseOrderDto })
-  detail(@Param('id', ParseUUIDPipe) id: string): Promise<PurchaseOrderDto> {
-    return this.purchaseService.detail(id);
+  detail(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<PurchaseOrderDto> {
+    return this.purchaseService.detail(id, user);
   }
 
   @Post()
@@ -112,7 +114,7 @@ export class PurchaseController {
   ): Promise<PurchaseOrderDto> {
     // 幂等（技术方案 §6.3）：重复提交返回首请求结果，处理中返回 409
     return withIdempotency(this.redis, user.userId, 'purchase-orders', idempotencyKey, () =>
-      this.purchaseService.create(body),
+      this.purchaseService.create(body, user),
     );
   }
 
@@ -124,9 +126,10 @@ export class PurchaseController {
   @ApiBody({ type: PurchaseOrderBatchDeleteBodyDto })
   @ApiOkResponse({ type: PurchaseOrderBatchDeleteResponseDto })
   batchDelete(
+    @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(purchaseBatchDeleteSchema)) body: PurchaseBatchDeleteInput,
   ): Promise<{ deleted: number }> {
-    return this.purchaseService.removeMany(body.ids);
+    return this.purchaseService.removeMany(body.ids, user);
   }
 
   @Put(':id')
@@ -136,10 +139,11 @@ export class PurchaseController {
   @ApiBody({ type: PurchaseOrderBodyDto })
   @ApiOkResponse({ type: PurchaseOrderDto })
   update(
+    @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(purchaseUpdateSchema)) body: PurchaseUpdateInput,
   ): Promise<PurchaseOrderDto> {
-    return this.purchaseService.update(id, body);
+    return this.purchaseService.update(id, body, user);
   }
 
   @Delete(':id')
@@ -147,7 +151,7 @@ export class PurchaseController {
   @AuditAction({ domain: 'purchase', action: 'delete', label: '删除采购单', objectType: 'purchase_order' })
   @HttpCode(204)
   @ApiOperation({ summary: '删除采购单（软删除；派生付款流水一并软删，编号不回收）' })
-  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-    await this.purchaseService.remove(id);
+  async remove(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    await this.purchaseService.remove(id, user);
   }
 }

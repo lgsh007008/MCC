@@ -214,6 +214,99 @@ describe('租户自定义角色（契约/集成）', () => {
     expect(reserved.status).toBe(400);
   });
 
+  it('数据范围：按动作保存、CUSTOM 指定人员、共享资源强制全部，复制一并复制', async () => {
+    const list = await auth(http().get(`/${API_PREFIX}/roles`), adminToken);
+    const system = list.body.items.find(
+      (role: { id: string }) => role.id === SYSTEM_ROLE_ID,
+    );
+    expect(system.dataScopes.length).toBeGreaterThan(0);
+    expect(
+      system.dataScopes.every((row: { scopeType: string }) => row.scopeType === 'ALL'),
+    ).toBe(true);
+
+    const created = await auth(http().post(`/${API_PREFIX}/roles`), adminToken).send({
+      name: `IT 数据范围 ${stamp}`,
+      code: `IT_DATA_SCOPE_${stamp}`,
+      scopes: [
+        'group_standard:project:view',
+        'group_standard:project:manage',
+        'group_standard:association:view',
+      ],
+      dataScopes: [
+        { scope: 'group_standard:project:view', scopeType: 'CUSTOM', userIds: [workerId] },
+        { scope: 'group_standard:project:manage', scopeType: 'ALL' },
+        { scope: 'group_standard:association:view', scopeType: 'CUSTOM', userIds: [workerId] },
+      ],
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    type DataScopeRow = {
+      scope: string;
+      scopeType: string;
+      userIds: string[];
+      users: Array<{ name: string }>;
+    };
+    const rowsByScope = (list: DataScopeRow[]): Map<string, DataScopeRow> =>
+      new Map(list.map((row) => [row.scope, row] as const));
+    const rows = rowsByScope(created.body.dataScopes as DataScopeRow[]);
+    expect(rows.get('group_standard:project:view')!.scopeType).toBe('CUSTOM');
+    expect(rows.get('group_standard:project:view')!.userIds).toEqual([workerId]);
+    expect(rows.get('group_standard:project:view')!.users[0]!.name).toBe(workerName);
+    expect(rows.get('group_standard:project:manage')!.scopeType).toBe('ALL');
+    // 共享资源只允许全部，指定人员被归一化丢弃
+    expect(rows.get('group_standard:association:view')!.scopeType).toBe('ALL');
+    expect(rows.get('group_standard:association:view')!.userIds).toEqual([]);
+
+    const emptyCustom = await auth(http().post(`/${API_PREFIX}/roles`), adminToken).send({
+      name: `IT 空人员 ${stamp}`,
+      code: `IT_DATA_EMPTY_${stamp}`,
+      scopes: ['group_standard:project:view'],
+      dataScopes: [{ scope: 'group_standard:project:view', scopeType: 'CUSTOM', userIds: [] }],
+    });
+    expect(emptyCustom.status).toBe(400);
+
+    const unGranted = await auth(http().post(`/${API_PREFIX}/roles`), adminToken).send({
+      name: `IT 未勾选 ${stamp}`,
+      code: `IT_DATA_UNGRANTED_${stamp}`,
+      scopes: ['group_standard:project:view'],
+      dataScopes: [{ scope: 'group_standard:project:manage', scopeType: 'ALL' }],
+    });
+    expect(unGranted.status).toBe(400);
+    expect(unGranted.body.code).toBe('DATA_SCOPE_SCOPE_INVALID');
+
+    const updated = await auth(
+      http().put(`/${API_PREFIX}/roles/${created.body.id}`),
+      adminToken,
+    ).send({
+      name: created.body.name,
+      description: created.body.description,
+      scopes: ['group_standard:project:view', 'group_standard:project:manage'],
+      dataScopes: [{ scope: 'group_standard:project:view', scopeType: 'SELF' }],
+    });
+    expect(updated.status).toBe(200);
+    const updatedRows = rowsByScope(updated.body.dataScopes as DataScopeRow[]);
+    expect(updatedRows.get('group_standard:project:view')!.scopeType).toBe('SELF');
+    // 未提交的动作按默认值落库：维护默认 SELF
+    expect(updatedRows.get('group_standard:project:manage')!.scopeType).toBe('SELF');
+
+    const clone = await auth(
+      http().post(`/${API_PREFIX}/roles/${created.body.id}/clone`),
+      adminToken,
+    ).send({
+      name: `IT 数据范围副本 ${stamp}`,
+      code: `IT_DATA_SCOPE_COPY_${stamp}`,
+    });
+    expect(clone.status, JSON.stringify(clone.body)).toBe(201);
+    const cloneRows = rowsByScope(clone.body.dataScopes as DataScopeRow[]);
+    expect(cloneRows.get('group_standard:project:view')!.scopeType).toBe('SELF');
+
+    await auth(http().delete(`/${API_PREFIX}/roles/${clone.body.id}`), adminToken);
+    const removed = await auth(
+      http().delete(`/${API_PREFIX}/roles/${created.body.id}`),
+      adminToken,
+    );
+    expect(removed.status).toBe(204);
+  });
+
   it('租户隔离：看不到 / 改不了 / 分配不了其他租户角色', async () => {
     await prisma.client.role.create({
       data: {

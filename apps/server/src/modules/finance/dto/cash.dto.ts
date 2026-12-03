@@ -115,6 +115,10 @@ export class FinanceCashEntryDto {
   sourceCode!: string | null;
   @ApiPropertyOptional({ type: String, nullable: true, description: '来源显示名' })
   sourceLabel!: string | null;
+  @ApiProperty({ type: String, description: '登记人账号 id' })
+  createdById!: string;
+  @ApiProperty({ type: String, description: '登记人姓名快照' })
+  createdByName!: string;
   @ApiProperty({ type: Boolean, description: '是否可手工编辑 / 删除（源单流水为 false）' })
   editable!: boolean;
 }

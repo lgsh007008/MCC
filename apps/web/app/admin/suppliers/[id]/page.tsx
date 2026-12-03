@@ -104,6 +104,9 @@ export default function SupplierDetailPage(): React.ReactElement {
           <span>
             状态：<strong>{supplier.status === 'active' ? '启用' : '停用'}</strong>
           </span>
+          <span>
+            负责人：<strong>{supplier.ownerName || '—'}</strong>
+          </span>
           {supplier.openingPayable !== '0.00' ? (
             <span>
               期初应付：<strong>{supplier.openingPayable}</strong>

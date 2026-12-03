@@ -64,6 +64,15 @@ export class ScopeGuard implements CanActivate {
     if (!effective.isActive) {
       throw problem(403, 'ROLE_INACTIVE', '当前角色已停用，请联系管理员');
     }
+    // 数据范围按当前登录人展开 SELF；业务服务通过 @CurrentUser() 直接消费（不再查库）
+    user.dataScopes = Object.fromEntries(
+      Object.entries(effective.dataScopes).map(([scope, value]) => [
+        scope,
+        value.type === 'SELF'
+          ? { type: 'SELF' as const, userIds: [user.userId] }
+          : { type: value.type, userIds: [...value.userIds] },
+      ]),
+    );
     if (required.every((scope) => hasPermission(effective.permissions, scope))) {
       return true;
     }

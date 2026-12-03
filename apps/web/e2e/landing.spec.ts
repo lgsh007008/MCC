@@ -3,67 +3,95 @@ import { expect, test } from '@playwright/test';
 // 公开页（product/落地页.md R-落地页-001 / 002 / 003 / 005）：
 // `/` 为商业化平台首页；`/solutions/wood-packaging` 为行业方案页，承载舞台与在线试算。
 
-test('平台首页：定位、平台结构、行业入口与导航', async ({ page }) => {
+test('平台首页：主旨、实际案例交互演示与微信评估入口', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   expect(new URL(page.url()).pathname).toBe('/');
   await expect(
-    page.getByRole('heading', { level: 1, name: '一个平台，装下每家企业自己的流程' }),
+    page.getByRole('heading', { level: 1, name: '让 AI 原型变成能上线的产品' }),
   ).toBeVisible();
-  await expect(page.getByText('上线期免费 · 注册即用')).toBeVisible();
+  await expect(
+    page.getByText('把 VibeCoding 作品重建为在线多人访问且可持续迭代的正式产品。', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText('上线期免费')).toHaveCount(0);
+  await expect(page.getByText('AI 原型 → 正式产品')).toHaveCount(0);
+  await expect(page.getByText('先评估，再决定；不用先付费。')).toHaveCount(0);
 
   const header = page.locator('header').first();
   await expect(header.getByRole('link', { name: '合拍' })).toBeVisible();
   const mainNav = header.getByRole('navigation', { name: '主导航' });
-  for (const name of ['平台', '能力', '行业方案', '开通方式']) {
+  for (const name of ['为什么', '怎么做', '实际案例', '合作流程']) {
     await expect(mainNav.getByRole('link', { name, exact: true })).toBeVisible();
   }
+  await expect(header.getByRole('link', { name: '免费评估', exact: true })).toBeVisible();
+  await expect(header.getByRole('link', { name: '免费注册', exact: true })).toHaveCount(0);
 
-  // 首屏产品窗口舞台：通用业务界面三态 tab，切换后内容与选中态同步
+  // 首屏主图：进销存数据看板 SVG + 三张浮动标注
   const homeStage = page.getByTestId('home-stage');
   await expect(homeStage).toBeVisible();
-  await expect(homeStage.getByRole('tab', { name: '订单' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await homeStage.getByRole('tab', { name: '财务' }).click();
-  await expect(homeStage.getByRole('tab', { name: '财务' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await expect(homeStage.getByText('资金与往来')).toBeVisible();
-  await expect(page.getByText('托盘')).toHaveCount(0);
-  await expect(page.getByText('木箱')).toHaveCount(0);
+  await expect(homeStage.getByRole('img', { name: '进销存数据看板' })).toBeVisible();
+  await expect(homeStage.getByText('多人在线')).toBeVisible();
+  await expect(homeStage.getByText('操作留痕', { exact: true })).toBeVisible();
+  await expect(homeStage.getByText('自动备份')).toBeVisible();
 
-  // 业务链路四段：接单 / 排产 / 交付 / 对账
-  await expect(page.getByRole('heading', { name: '从接单到对账，一套系统走完' })).toBeVisible();
-  for (const step of ['接单', '排产', '交付', '对账']) {
-    await expect(page.getByRole('heading', { name: step, exact: true }).first()).toBeVisible();
+  // 首屏左侧信任要点与真实业务入口
+  for (const point of ['保留你的业务规则', '补齐工程底座', '上线后可持续迭代']) {
+    await expect(page.getByText(point, { exact: true })).toBeVisible();
   }
 
-  // 暖白表面 + 分层结构 + 能力网格 + 行业方案分栏 + 结尾 CTA
-  await expect(page.getByRole('heading', { name: '一个平台，适配不同行业' })).toBeVisible();
-  await expect(page.getByText('平台内核', { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('heading', { name: '能力按需组合' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '行业方案' })).toBeVisible();
-  await expect(page.locator('#final-cta')).toBeVisible();
+  // 主旨叙事的区块
+  await expect(page.getByRole('heading', { name: '原型是 demo，不是系统' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '缺的不是功能，是一套工程底座' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '将美好落到地基上' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '实际案例' })).toBeVisible();
 
-  // 首页不放行业演示：无在线试算锚点、无 3D canvas
-  await expect(page.locator('#workbench')).toHaveCount(0);
+  // 案例区：两个真实系统的可交互演示（复用线上组件）
+  const caseTabs = page.getByRole('tablist', { name: '实际案例' });
+  await expect(caseTabs.getByRole('tab', { name: /icourt/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByRole('heading', { name: 'icourt', exact: true })).toBeVisible();
+  await expect(page.getByText('储备选题')).toBeVisible();
+  // icourt 为看板视图，不激活 3D 画布
   await expect(page.locator('canvas')).toHaveCount(0);
 
-  // 行业方案入口可达
-  await page.getByRole('link', { name: /查看木包装方案/ }).click();
-  await expect(page).toHaveURL(/\/solutions\/wood-packaging$/);
+  await caseTabs.getByRole('tab', { name: /颂林包装/ }).click();
+  await expect(page.getByRole('heading', { name: '颂林包装', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '托盘', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '框架箱', exact: true })).toBeVisible();
+  // 包装案例默认直接进入 3D 视图
+  await expect(page.getByRole('button', { name: '3D', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect
+    .poll(async () => page.locator('[data-testid="case-demo"] canvas').count())
+    .toBeGreaterThan(0);
+  await expect(page.getByRole('heading', { name: '先评估，再决定' })).toBeVisible();
+
+  // 首页不展示包装方案入口，也不内嵌完整工作台
+  await expect(page.getByRole('link', { name: /查看包装方案/ })).toHaveCount(0);
+  await expect(page.locator('#workbench')).toHaveCount(0);
+
+  // 微信评估入口
+  await expect(page.locator('#contact')).toBeVisible();
+  await expect(page.getByText('15036776856')).toBeVisible();
+  await expect(page.getByRole('button', { name: '复制微信号' })).toBeVisible();
 });
 
-test('平台首页：手机端吸底注册条与无横向滚动', async ({ page }) => {
+test('平台首页：手机端吸底评估入口与无横向滚动', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { level: 1, name: '一个平台，装下每家企业自己的流程' }),
+    page.getByRole('heading', { level: 1, name: '让 AI 原型变成能上线的产品' }),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: '免费注册企业' })).toBeVisible();
+  await expect(
+    page.getByTestId('sticky-cta').getByRole('link', { name: '免费评估我的demo' }),
+  ).toBeVisible();
+  await expect(page.getByText('免费注册企业')).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

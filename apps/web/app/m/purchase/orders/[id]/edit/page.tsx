@@ -31,6 +31,8 @@ export default function MobilePurchaseEditPage(): React.ReactElement {
         code: data.code,
         supplierId: data.supplierId,
         supplierName: data.supplierName,
+        ownerId: data.ownerId,
+        ownerName: data.ownerName,
         purchaseDate: data.purchaseDate,
         deliveredTons: data.deliveredTons,
         settledTons: data.settledTons,

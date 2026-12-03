@@ -1,15 +1,21 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@mcc/db';
 import {
+  DATA_SCOPE_RESOURCES,
   SCOPE_DOMAINS,
   SYSTEM_ROLE_CODE,
   SYSTEM_ROLE_ID,
   SYSTEM_ROLE_NAME,
   SYSTEM_ROLE_SCOPES,
+  dataScopeMetaForScope,
   isAssignableScope,
   isReservedRoleCode,
   isScopeDomainAvailable,
+  normalizeScopeType,
   normalizeScopes,
+  type DataScopeType,
   type RoleCreateInput,
+  type RoleDataScopeInput,
   type RoleSummary,
   type RoleUpdateInput,
   type Scope,
@@ -20,13 +26,27 @@ import { currentTenantId } from '../../common/prisma-tenant.extension.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { RedisService } from '../../common/redis.service.js';
 import { runWithTenant, TenantService } from '../tenant/index.js';
-import type { RoleDto, RoleListDto } from './dto/role.dto.js';
+import type { PermissionCatalogDto, RoleDataScopeDto, RoleDto, RoleListDto } from './dto/role.dto.js';
+import {
+  adminDataScopeMap,
+  type RoleDataScopeInputValue,
+  type RoleDataScopeMap,
+} from './data-scope.js';
 
 // 角色管理（design/账号与权限.md §2 / §3；product/账号与权限.md R-账号与权限-006）：
 // 系统 ADMIN 为全局行、只读；自定义角色按租户隔离。
 // roles 是「全局行 + 租户行」混合表，不走租户扩展自动过滤，本服务的每条查询都显式带租户 / 系统条件。
 
 const ROLE_CACHE_TTL_SECONDS = 300;
+
+interface StoredDataScope {
+  scope: string;
+  scopeType: string;
+  users: Array<{
+    userId: string;
+    user: { username: string; status: string };
+  }>;
+}
 
 interface RoleRow {
   id: string;
@@ -41,12 +61,14 @@ interface RoleRow {
   createdAt: Date;
   updatedAt: Date;
   permissions: Array<{ scope: string }>;
+  dataScopes: StoredDataScope[];
 }
 
 export interface EffectiveRole {
   role: RoleSummary;
   permissions: Scope[];
   isActive: boolean;
+  dataScopes: RoleDataScopeMap;
 }
 
 interface RoleSnapshot extends EffectiveRole {
@@ -71,6 +93,18 @@ const roleSelect = {
   createdAt: true,
   updatedAt: true,
   permissions: { select: { scope: true } },
+  dataScopes: {
+    select: {
+      scope: true,
+      scopeType: true,
+      users: {
+        select: {
+          userId: true,
+          user: { select: { username: true, status: true } },
+        },
+      },
+    },
+  },
 } as const;
 
 const systemSummary = (): RoleSummary => ({
@@ -114,21 +148,41 @@ export class RolesService {
     return { items: roles.map((row) => this.toDto(row, assigned.get(row.id) ?? 0)) };
   }
 
-  // 权限目录：按领域分组的 scope 清单 + 当前租户是否可用（角色编辑器使用）
-  async catalog(): Promise<ScopeDomainAvailability[]> {
+  // 权限目录：按领域分组的 scope 清单 + 数据范围资源 + 当前租户是否可用（角色编辑器使用）
+  async catalog(): Promise<PermissionCatalogDto> {
     const active = await this.tenant.getActiveExtensions(currentTenantId());
     const activeModuleKeys = active.map((item) => item.moduleKey);
-    return SCOPE_DOMAINS.map((domain) => ({
+    const groups: ScopeDomainAvailability[] = SCOPE_DOMAINS.map((domain) => ({
       ...domain,
       scopes: [...domain.scopes],
       available: isScopeDomainAvailable(domain.domain, activeModuleKeys),
     }));
+    return {
+      groups,
+      dataScopeResources: DATA_SCOPE_RESOURCES.filter((resource) =>
+        isScopeDomainAvailable(resource.scopeDomain, activeModuleKeys),
+      ).map((resource) => ({
+        resource: resource.resource,
+        label: resource.label,
+        scopeDomain: resource.scopeDomain,
+        scopeMode: resource.scopeMode,
+        ownerField: resource.ownerField,
+        parentResource: resource.parentResource,
+        actions: resource.actions.map((action) => ({
+          scope: action.scope,
+          label: action.label,
+          defaultType: action.defaultType,
+          inheritScope: action.inheritScope ?? null,
+        })),
+      })),
+    };
   }
 
   async create(input: RoleCreateInput): Promise<RoleDto> {
     const tenantId = currentTenantId();
     await this.assertCodeAndNameAvailable(tenantId, input.code, input.name);
     this.assertScopes(input.scopes);
+    const dataScopes = await this.normalizeDataScopeInput(input.scopes, input.dataScopes);
 
     const created = await this.prisma.client.$transaction(async (tx) => {
       const role = await tx.role.create({
@@ -153,10 +207,11 @@ export class RolesService {
           })),
         });
       }
+      await this.writeDataScopes(tx, tenantId, role.id, dataScopes);
       return role;
     });
     await this.invalidate(created.id);
-    return this.toDto({ ...created, permissions: input.scopes.map((scope) => ({ scope })) }, 0);
+    return this.detail(created.id);
   }
 
   async update(id: string, input: RoleUpdateInput): Promise<RoleDto> {
@@ -166,6 +221,7 @@ export class RolesService {
       await this.assertNameAvailable(tenantId, input.name, id);
     }
     this.assertScopes(input.scopes);
+    const dataScopes = await this.normalizeDataScopeInput(input.scopes, input.dataScopes);
 
     await this.prisma.client.$transaction(async (tx) => {
       const updated = await tx.role.updateMany({
@@ -185,6 +241,8 @@ export class RolesService {
           data: input.scopes.map((scope) => ({ tenantId, roleId: id, scope })),
         });
       }
+      await tx.roleDataScope.deleteMany({ where: { roleId: id } });
+      await this.writeDataScopes(tx, tenantId, id, dataScopes);
     });
     await this.invalidate(id);
     return this.detail(id);
@@ -221,6 +279,7 @@ export class RolesService {
         ? `复制自系统角色「${source.name}」`
         : source.description,
       scopes,
+      dataScopes: this.dataScopesFromRows(scopes, source.dataScopes, source.isSystem),
       isActive: true,
     });
   }
@@ -238,6 +297,7 @@ export class RolesService {
       where: { id, tenantId, isSystem: false, deletedAt: null },
       data: { deletedAt: new Date(), isActive: false, version: { increment: 1 } },
     });
+    await this.prisma.client.roleDataScope.deleteMany({ where: { roleId: id } });
     await this.invalidate(id);
   }
 
@@ -263,7 +323,12 @@ export class RolesService {
   // 缓存 key 含 roleId + version；角色编辑 / 删除时删除版本键，下一次请求重新读库并取新版本。
   async resolveEffectiveRole(tenantId: string, roleId: string): Promise<EffectiveRole | null> {
     if (roleId === SYSTEM_ROLE_ID) {
-      return { role: systemSummary(), permissions: [...SYSTEM_ROLE_SCOPES], isActive: true };
+      return {
+        role: systemSummary(),
+        permissions: [...SYSTEM_ROLE_SCOPES],
+        isActive: true,
+        dataScopes: adminDataScopeMap(SYSTEM_ROLE_SCOPES),
+      };
     }
 
     const versionRaw = await this.redis
@@ -283,6 +348,7 @@ export class RolesService {
           role: cached.role,
           permissions: cached.permissions,
           isActive: cached.isActive,
+          dataScopes: cached.dataScopes ?? {},
         };
       }
     }
@@ -299,11 +365,13 @@ export class RolesService {
         .catch(() => undefined);
       return null;
     }
+    const permissions = normalizeScopes(row.permissions.map((permission) => permission.scope));
     const snapshot: RoleSnapshot = {
       tenantId,
       role: { id: row.id, code: row.code, name: row.name, isSystem: false },
-      permissions: normalizeScopes(row.permissions.map((permission) => permission.scope)),
+      permissions,
       isActive: row.isActive,
+      dataScopes: this.resolveRoleDataScopes(permissions, row.dataScopes),
       version: row.version,
     };
     await this.writeCache(roleId, snapshot);
@@ -311,6 +379,7 @@ export class RolesService {
       role: snapshot.role,
       permissions: snapshot.permissions,
       isActive: snapshot.isActive,
+      dataScopes: snapshot.dataScopes,
     };
   }
 
@@ -333,11 +402,212 @@ export class RolesService {
       isMigration: row.isMigration,
       isActive: row.isActive,
       scopes: permissions,
+      dataScopes: this.buildDataScopeDto(permissions, row.dataScopes, row.isSystem),
       assignedUserCount,
       version: row.version,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
+  }
+
+  /** 角色详情：系统 ADMIN 返回全部登记资源的 ALL 只读视图 */
+  private buildDataScopeDto(
+    granted: readonly Scope[],
+    rows: readonly StoredDataScope[],
+    isSystem: boolean,
+  ): RoleDataScopeDto[] {
+    const stored = new Map(rows.map((row) => [row.scope, row]));
+    const result: RoleDataScopeDto[] = [];
+    for (const scope of granted) {
+      const meta = dataScopeMetaForScope(scope);
+      if (!meta) {
+        continue;
+      }
+      const row = stored.get(scope);
+      const type: DataScopeType = isSystem
+        ? 'ALL'
+        : normalizeScopeType(
+            meta.resource,
+            meta.action,
+            (row?.scopeType as DataScopeType | undefined) ?? meta.action.defaultType,
+          );
+      const users =
+        type === 'CUSTOM'
+          ? (row?.users ?? []).map((item) => ({
+              id: item.userId,
+              name: item.user.username,
+              status: item.user.status === 'ACTIVE' ? 'active' : 'inactive',
+            }))
+          : [];
+      result.push({
+        scope,
+        scopeType: type,
+        userIds: users.map((user) => user.id),
+        users,
+      });
+    }
+    return result;
+  }
+
+  /** 解析角色数据范围（INHERIT 已归并到查看范围；SELF 不展开，由守卫按登录人展开） */
+  private resolveRoleDataScopes(
+    granted: readonly Scope[],
+    rows: readonly StoredDataScope[],
+  ): RoleDataScopeMap {
+    const stored = new Map(rows.map((row) => [row.scope, row]));
+    const map: RoleDataScopeMap = {};
+    for (const scope of granted) {
+      const meta = dataScopeMetaForScope(scope);
+      if (!meta) {
+        continue;
+      }
+      const row = stored.get(scope);
+      const type = normalizeScopeType(
+        meta.resource,
+        meta.action,
+        (row?.scopeType as DataScopeType | undefined) ?? meta.action.defaultType,
+      );
+      if (type === 'INHERIT') {
+        continue;
+      }
+      map[scope] = {
+        type,
+        userIds: type === 'CUSTOM' ? (row?.users ?? []).map((item) => item.userId) : [],
+      };
+    }
+    // 第二遍：INHERIT 跟随同资源的查看范围
+    for (const scope of granted) {
+      const meta = dataScopeMetaForScope(scope);
+      if (!meta || map[scope]) {
+        continue;
+      }
+      const row = stored.get(scope);
+      const type = normalizeScopeType(
+        meta.resource,
+        meta.action,
+        (row?.scopeType as DataScopeType | undefined) ?? meta.action.defaultType,
+      );
+      if (type !== 'INHERIT') {
+        continue;
+      }
+      const inheritScope = meta.action.inheritScope;
+      const inherited = inheritScope ? map[inheritScope] : undefined;
+      map[scope] = inherited
+        ? { type: inherited.type, userIds: [...inherited.userIds] }
+        : { type: 'ALL', userIds: [] };
+    }
+    return map;
+  }
+
+  /** 复制角色时把源数据范围转成创建入参 */
+  private dataScopesFromRows(
+    granted: readonly Scope[],
+    rows: readonly StoredDataScope[],
+    isSystem: boolean,
+  ): RoleDataScopeInput[] {
+    const stored = new Map(rows.map((row) => [row.scope, row]));
+    const result: RoleDataScopeInput[] = [];
+    for (const scope of granted) {
+      const meta = dataScopeMetaForScope(scope);
+      if (!meta) {
+        continue;
+      }
+      const row = stored.get(scope);
+      const type: DataScopeType = isSystem
+        ? 'ALL'
+        : normalizeScopeType(
+            meta.resource,
+            meta.action,
+            (row?.scopeType as DataScopeType | undefined) ?? meta.action.defaultType,
+          );
+      result.push({
+        scope,
+        scopeType: type,
+        userIds: type === 'CUSTOM' ? (row?.users ?? []).map((item) => item.userId) : [],
+      });
+    }
+    return result;
+  }
+
+  /** 校验并归一化提交的数据范围：只保留已授权 scope，CUSTOM 至少 1 人 */
+  private async normalizeDataScopeInput(
+    granted: readonly Scope[],
+    input: readonly RoleDataScopeInput[],
+  ): Promise<Array<{ scope: Scope } & RoleDataScopeInputValue>> {
+    const grantedSet = new Set(granted);
+    const inputMap = new Map(input.map((row) => [row.scope, row]));
+    for (const row of input) {
+      if (!grantedSet.has(row.scope)) {
+        throw problem(400, 'DATA_SCOPE_SCOPE_INVALID', '数据范围包含未勾选的权限');
+      }
+      if (!dataScopeMetaForScope(row.scope)) {
+        throw problem(400, 'DATA_SCOPE_NOT_APPLICABLE', `${row.scope} 不支持数据范围`);
+      }
+    }
+
+    const customUserIds = new Set<string>();
+    const result: Array<{ scope: Scope } & RoleDataScopeInputValue> = [];
+    for (const scope of granted) {
+      const meta = dataScopeMetaForScope(scope);
+      if (!meta) {
+        continue;
+      }
+      const provided = inputMap.get(scope);
+      const type = normalizeScopeType(
+        meta.resource,
+        meta.action,
+        provided?.scopeType ?? meta.action.defaultType,
+      );
+      const userIds =
+        type === 'CUSTOM' ? Array.from(new Set(provided?.userIds ?? [])) : [];
+      if (type === 'CUSTOM') {
+        if (userIds.length === 0) {
+          throw problem(400, 'DATA_SCOPE_CUSTOM_EMPTY', '指定人员至少选择 1 人');
+        }
+        for (const userId of userIds) {
+          customUserIds.add(userId);
+        }
+      }
+      result.push({ scope, type, userIds });
+    }
+
+    if (customUserIds.size > 0) {
+      const count = await this.prisma.client.user.count({
+        where: { id: { in: [...customUserIds] }, deletedAt: null },
+      });
+      if (count !== customUserIds.size) {
+        throw problem(400, 'DATA_SCOPE_USER_INVALID', '指定人员不存在或不属于当前租户');
+      }
+    }
+    return result;
+  }
+
+  private async writeDataScopes(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    roleId: string,
+    rows: ReadonlyArray<{ scope: Scope } & RoleDataScopeInputValue>,
+  ): Promise<void> {
+    for (const row of rows) {
+      const created = await tx.roleDataScope.create({
+        data: {
+          tenantId,
+          roleId,
+          scope: row.scope,
+          scopeType: row.type,
+        },
+        select: { id: true },
+      });
+      if (row.type === 'CUSTOM' && row.userIds.length > 0) {
+        await tx.roleDataScopeUser.createMany({
+          data: row.userIds.map((userId) => ({
+            tenantId,
+            roleDataScopeId: created.id,
+            userId,
+          })),
+        });
+      }
+    }
   }
 
   private async detail(id: string): Promise<RoleDto> {

@@ -104,6 +104,8 @@ model Tenant {
   // GENERIC = 通用首页 /admin；MODULE = 指定模块首页，登录与首页标签都指向该模块。
   homeMode      TenantHomeMode @default(GENERIC) @map("home_mode")
   homeModuleKey String?        @map("home_module_key")
+  // 首页标签自定义名（R-租户-005）：空串表示自动——模块显示名 /「首页」
+  homeTabTitle  String         @default("") @map("home_tab_title")
 
   featureOverrides     TenantFeature[]
   extensionDefinitions TenantFeatureDefinition[]
@@ -336,6 +338,7 @@ model Role {
   version     Int     @default(1) @map("version")
 
   permissions RolePermission[]
+  dataScopes  RoleDataScope[]
   users       User[]
   invites     TenantInvite[]
 
@@ -361,6 +364,53 @@ model RolePermission {
   @@index([roleId])
   @@index([tenantId])
   @@map("role_permissions")
+}
+
+// 角色级数据范围（ADR-021 / design/账号与权限.md §11）：
+// 按功能 scope 配置行级范围；系统 ADMIN 不落行，解析时直接 ALL。
+enum DataScopeType {
+  ALL
+  SELF
+  CUSTOM
+  INHERIT
+
+  @@map("data_scope_type")
+}
+
+model RoleDataScope {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  roleId String @map("role_id") @db.Uuid
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  // 与 role_permissions.scope 对齐；CUSTOM 的人员存 role_data_scope_users
+  scope     String        @map("scope")
+  scopeType DataScopeType @map("scope_type")
+
+  users RoleDataScopeUser[]
+
+  @@unique([roleId, scope])
+  @@index([tenantId, scope])
+  @@map("role_data_scopes")
+}
+
+model RoleDataScopeUser {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  roleDataScopeId String        @map("role_data_scope_id") @db.Uuid
+  roleDataScope   RoleDataScope @relation(fields: [roleDataScopeId], references: [id], onDelete: Cascade)
+  userId          String        @map("user_id") @db.Uuid
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roleDataScopeId, userId])
+  @@index([roleDataScopeId])
+  @@index([userId])
+  @@map("role_data_scope_users")
 }
 
 enum UserStatus {
@@ -396,7 +446,8 @@ model User {
   // 管理员新建账号或重置密码后置位；首次登录必须改密（product/账号与权限.md R-账号与权限-001）
   mustChangePassword Boolean    @default(false) @map("must_change_password")
 
-  refreshTokens RefreshToken[]
+  refreshTokens      RefreshToken[]
+  roleDataScopeUsers RoleDataScopeUser[]
 
   @@unique([tenantId, username])
   @@index([roleId])
@@ -583,11 +634,16 @@ model Customer {
   // 只作 finance 计算欠款的基数，不计入累计销售 / 累计收款 / 经营收支；历史回款不补录。
   openingDebt Decimal @default(0) @map("opening_debt") @db.Decimal(14, 2)
 
+  // 负责人（ADR-021）：数据范围归属；ownerName 为选择时姓名快照。
+  ownerId   String @map("owner_id") @db.Uuid
+  ownerName String @default("") @map("owner_name")
+
   saleOrders SaleOrder[]
 
   @@unique([tenantId, code])
   @@index([tenantId, createdAt])
   @@index([name])
+  @@index([tenantId, ownerId])
   @@map("customers")
 }
 
@@ -620,11 +676,16 @@ model Supplier {
   // 只作 finance 计算应付的基数，不计入累计采购 / 经营收支；历史付款不补录。
   openingPayable Decimal @default(0) @map("opening_payable") @db.Decimal(14, 2)
 
+  // 负责人（ADR-021）：数据范围归属；ownerName 为选择时姓名快照。
+  ownerId   String @map("owner_id") @db.Uuid
+  ownerName String @default("") @map("owner_name")
+
   purchaseOrders PurchaseOrder[]
 
   @@unique([tenantId, code])
   @@index([tenantId, createdAt])
   @@index([name])
+  @@index([tenantId, ownerId])
   @@map("suppliers")
 }
 
@@ -656,6 +717,10 @@ model PurchaseOrder {
   supplier     Supplier @relation(fields: [supplierId], references: [id])
   supplierName String   @map("supplier_name")
 
+  // 负责人（ADR-021）：数据范围归属；ownerName 为选择时姓名快照。
+  ownerId   String @map("owner_id") @db.Uuid
+  ownerName String @default("") @map("owner_name")
+
   // 吨数：送货为实际过磅，结算为计价；单价按结算吨数计
   deliveredTons Decimal @map("delivered_tons") @db.Decimal(12, 3)
   settledTons   Decimal @map("settled_tons") @db.Decimal(12, 3)
@@ -676,6 +741,7 @@ model PurchaseOrder {
   @@index([tenantId, purchaseDate])
   @@index([purchaseDate])
   @@index([supplierId])
+  @@index([tenantId, ownerId])
   @@map("purchase_orders")
 }
 
@@ -730,6 +796,9 @@ model SaleOrder {
   customerId     String   @map("customer_id") @db.Uuid
   customer       Customer @relation(fields: [customerId], references: [id])
   customerName   String   @map("customer_name")
+  // 负责人（ADR-021）：数据范围归属；ownerName 为选择时姓名快照。
+  ownerId        String   @map("owner_id") @db.Uuid
+  ownerName      String   @default("") @map("owner_name")
   // 合计/金额均为保存时按明细重算的落账快照，不手填（design/order.md §3）
   totalVolume    Decimal  @map("total_volume") @db.Decimal(18, 4)
   subtotalAmount Decimal  @map("subtotal_amount") @db.Decimal(18, 2)
@@ -756,6 +825,7 @@ model SaleOrder {
   @@index([tenantId, saleDate])
   @@index([saleDate])
   @@index([customerId])
+  @@index([tenantId, ownerId])
   @@map("sale_orders")
 }
 
@@ -938,6 +1008,9 @@ model FinanceCashEntry {
   sourceType   String?              @map("source_type")
   sourceId     String?              @map("source_id") @db.Uuid
   sourceCode   String?              @map("source_code")
+  // 登记人（ADR-021）：数据范围归属；createdByName 为登记时姓名快照。
+  createdById   String              @map("created_by_id") @db.Uuid
+  createdByName String              @default("") @map("created_by_name")
 
   @@unique([tenantId, code])
   // 同一源单最多派生一条流水（手工流水三列 NULL，唯一索引允许多个 NULL）
@@ -948,6 +1021,7 @@ model FinanceCashEntry {
   @@index([customerId])
   @@index([supplierId])
   @@index([category])
+  @@index([tenantId, createdById])
   @@map("finance_cash_entries")
 }
 
@@ -1241,6 +1315,9 @@ model PackagingProject {
   /// 仅保留列以兼容历史数据；业务固定 DRAFT，不再对外暴露
   status       PackagingProjectStatus @default(DRAFT) @map("status")
   note         String                 @default("") @map("note")
+  // 负责人（ADR-021）：新建默认当前登录人，编辑可改派
+  ownerId      String                 @map("owner_id") @db.Uuid
+  ownerName    String                 @default("") @map("owner_name")
 
   // 合计由服务端重算落库，不信任前端提交值
   totalVolumeM3  Decimal @default(0) @map("total_volume_m3") @db.Decimal(18, 5)
@@ -1252,6 +1329,7 @@ model PackagingProject {
 
   @@unique([tenantId, code])
   @@index([tenantId, updatedAt])
+  @@index([tenantId, ownerId])
   @@map("packaging_projects")
 }
 
@@ -1366,4 +1444,310 @@ model PackagingMaterial {
   @@unique([tenantId, code])
   @@index([tenantId])
   @@map("packaging_materials")
+}
+
+// ── 团标领域（group_standard，design/团标.md §2）────────
+// 选题 → 项目 → 意见；参编单位跨项目复用；归口协会为项目 / 选题来源与标准编号前缀。
+// 所有编号按 1-产品文档.md §五登记段生成；项目编号不对外展示，标准编号为外部编号。
+
+enum GroupStandardDimension {
+  BUSINESS_SCENARIO_EVALUATION
+  AGENT_EVALUATION
+  INDUSTRY_APPLICATION_GUIDE
+  DATA_KNOWLEDGE_SYSTEM
+  ETHICS_GOVERNANCE
+
+  @@map("group_standard_dimension")
+}
+
+enum GroupStandardTopicStatus {
+  RESEARCHING
+  PENDING_REVIEW
+  ON_HOLD
+  CONVERTED
+
+  @@map("group_standard_topic_status")
+}
+
+enum GroupStandardPriority {
+  P0
+  P1
+  P2
+
+  @@map("group_standard_priority")
+}
+
+enum GroupStandardProjectStage {
+  TOPIC_PLANNING
+  DIRECT_INVITATION
+  DRAFTING
+  FILING_REVIEW
+  PUBLIC_INVITATION
+  OPINION_COLLECTION
+  SUBMISSION_REVIEW
+  PUBLISHED
+
+  @@map("group_standard_project_stage")
+}
+
+enum GroupStandardOpinionStatus {
+  PENDING
+  ACCEPTED
+  PARTIALLY_ACCEPTED
+  REJECTED
+
+  @@map("group_standard_opinion_status")
+}
+
+enum GroupStandardMemberType {
+  LAW_FIRM
+  UNIVERSITY
+  LEGAL
+  OTHER
+
+  @@map("group_standard_member_type")
+}
+
+enum GroupStandardMemberSource {
+  DIRECT_INVITATION
+  SELF_APPLICATION
+
+  @@map("group_standard_member_source")
+}
+
+enum GroupStandardMemberIntention {
+  COMMUNICATING
+  CONFIRMED
+  REJECTED
+
+  @@map("group_standard_member_intention")
+}
+
+enum GroupStandardMemberRole {
+  DRAFTING
+  OPINION
+
+  @@map("group_standard_member_role")
+}
+
+enum GroupStandardAssociationStatus {
+  ACTIVE
+  INACTIVE
+
+  @@map("group_standard_association_status")
+}
+
+enum GroupStandardDocumentCategory {
+  PROJECT_MATERIAL
+  FILING_MATERIAL
+  OPINION_MATERIAL
+  OPINION_SUMMARY
+  OTHER
+
+  @@map("group_standard_document_category")
+}
+
+model GroupStandardAssociation {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @map("tenant_id")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at")
+
+  // 协会编号 AS-<3位>，系统生成；协会代码用于标准编号前缀，创建后不可改。
+  code            String  @map("code")
+  associationCode String? @map("association_code")
+  name            String  @map("name")
+  shortName       String  @default("") @map("short_name")
+  status          GroupStandardAssociationStatus @default(ACTIVE) @map("status")
+  sort            Int     @default(0) @map("sort")
+  note            String  @default("") @map("note")
+
+  topics   GroupStandardTopic[]
+  projects GroupStandardProject[]
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, associationCode])
+  @@unique([tenantId, name])
+  @@index([tenantId, status, sort])
+  @@map("group_standard_associations")
+}
+
+model GroupStandardTopic {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @map("tenant_id")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at")
+
+  // 选题编号 TP-<YYYY>-<3位>，按年重置。
+  code           String                   @map("code")
+  name           String                   @map("name")
+  dimension      GroupStandardDimension   @map("dimension")
+  summary        String                   @map("summary")
+  recommendation String                   @map("recommendation")
+  priority       GroupStandardPriority    @default(P1) @map("priority")
+  status         GroupStandardTopicStatus @default(RESEARCHING) @map("status")
+  reviewNote     String                   @default("") @map("review_note")
+  ownerId        String                   @map("owner_id") @db.Uuid
+  ownerName      String                   @default("") @map("owner_name")
+
+  proposedAssociationId String?                @map("proposed_association_id") @db.Uuid
+  proposedAssociation   GroupStandardAssociation? @relation(fields: [proposedAssociationId], references: [id], onDelete: SetNull)
+  expectedStartDate     DateTime?              @map("expected_start_date") @db.Date
+
+  project GroupStandardProject?
+
+  @@unique([tenantId, code])
+  @@index([tenantId, status])
+  @@index([tenantId, dimension])
+  @@index([tenantId, proposedAssociationId])
+  @@index([ownerId])
+  @@map("group_standard_topics")
+}
+
+model GroupStandardProject {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @map("tenant_id")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at")
+
+  // 项目编号 TB-<4位>，仅内部使用，不对外展示。
+  code         String                    @map("code")
+  name         String                    @map("name")
+  dimension    GroupStandardDimension    @map("dimension")
+  stage        GroupStandardProjectStage @default(TOPIC_PLANNING) @map("stage")
+  stageChangedAt DateTime                @default(now()) @map("stage_changed_at")
+  // 外部标准编号，发布前为空；租户内唯一。
+  standardCode String?                   @map("standard_code")
+  summary      String                    @default("") @map("summary")
+  ownerId      String                    @map("owner_id") @db.Uuid
+  ownerName    String                    @default("") @map("owner_name")
+
+  associationId String?                @map("association_id") @db.Uuid
+  association   GroupStandardAssociation? @relation(fields: [associationId], references: [id], onDelete: SetNull)
+
+  filingDate       DateTime? @map("filing_date") @db.Date
+  opinionDeadline  DateTime? @map("opinion_deadline") @db.Date
+  publishDate      DateTime? @map("publish_date") @db.Date
+
+  sourceTopicId String?            @unique @map("source_topic_id") @db.Uuid
+  sourceTopic   GroupStandardTopic? @relation(fields: [sourceTopicId], references: [id], onDelete: SetNull)
+
+  members   GroupStandardProjectMember[]
+  opinions  GroupStandardOpinion[]
+  documents GroupStandardDocument[]
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, standardCode])
+  @@index([tenantId, stage])
+  @@index([tenantId, associationId])
+  @@index([tenantId, ownerId])
+  @@index([tenantId, stageChangedAt])
+  @@index([tenantId, updatedAt])
+  @@map("group_standard_projects")
+}
+
+model GroupStandardProjectMember {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @map("tenant_id")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at")
+
+  projectId String               @map("project_id") @db.Uuid
+  project   GroupStandardProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  memberId  String               @map("member_id") @db.Uuid
+  member    GroupStandardMember  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, memberId])
+  @@index([tenantId, memberId])
+  @@index([projectId])
+  @@map("group_standard_project_members")
+}
+
+model GroupStandardMember {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @map("tenant_id")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at")
+
+  // 单位编号 DW-<3位>，系统生成。
+  code   String @map("code")
+  name   String @map("name")
+  type   GroupStandardMemberType @map("type")
+  contact String @map("contact")
+  phone   String @map("phone")
+  sourceChannel   GroupStandardMemberSource    @map("source_channel")
+  intentionStatus GroupStandardMemberIntention @default(COMMUNICATING) @map("intention_status")
+  participationRole GroupStandardMemberRole?   @map("participation_role")
+  note   String @default("") @map("note")
+
+  projectLinks GroupStandardProjectMember[]
+  opinions     GroupStandardOpinion[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, intentionStatus])
+  @@index([tenantId, type])
+  @@index([name])
+  @@map("group_standard_members")
+}
+
+model GroupStandardOpinion {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @map("tenant_id")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at")
+
+  // 意见编号 OP-<3位>，系统生成。
+  code String @map("code")
+
+  projectId String               @map("project_id") @db.Uuid
+  project   GroupStandardProject @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  memberId   String              @map("member_id") @db.Uuid
+  member     GroupStandardMember @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  memberName String              @map("member_name")
+  contactName String             @map("contact_name")
+  contactPhone String            @map("contact_phone")
+
+  clauseNo      String    @map("clause_no")
+  currentText   String    @map("current_text")
+  suggestion    String    @map("suggestion")
+  reason        String    @map("reason")
+  submittedAt   DateTime? @map("submitted_at") @db.Date
+  status        GroupStandardOpinionStatus @default(PENDING) @map("status")
+  responseNote  String    @default("") @map("response_note")
+
+  @@unique([tenantId, code])
+  @@index([tenantId, projectId])
+  @@index([tenantId, status])
+  @@index([tenantId, submittedAt])
+  @@index([memberId])
+  @@map("group_standard_opinions")
+}
+
+model GroupStandardDocument {
+  id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String    @map("tenant_id")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at")
+
+  projectId String               @map("project_id") @db.Uuid
+  project   GroupStandardProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  category        GroupStandardDocumentCategory @map("category")
+  fileName        String                         @map("file_name")
+  fileSize        Int                            @map("file_size")
+  mimeType        String                         @map("mime_type")
+  storageKey      String                         @map("storage_key")
+  uploadedById    String                         @map("uploaded_by_id") @db.Uuid
+  uploadedByName  String                         @map("uploaded_by_name")
+
+  @@index([tenantId, projectId])
+  @@map("group_standard_documents")
 }

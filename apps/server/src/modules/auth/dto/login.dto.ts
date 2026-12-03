@@ -107,6 +107,12 @@ export class LoginResponseDto {
   })
   homeModuleKey!: string | null;
 
+  @ApiProperty({
+    type: String,
+    description: '首页标签自定义名（R-租户-005）；空串表示自动：模块显示名 /「首页」',
+  })
+  homeTabTitle!: string;
+
   @ApiProperty({ type: Boolean, description: '首次登录 / 重置密码后为 true，必须先改密' })
   mustChangePassword!: boolean;
 
@@ -165,6 +171,12 @@ export class RefreshResponseDto {
     description: '模块首页的模块标识（刷新后重新下发）；generic 模式为空',
   })
   homeModuleKey!: string | null;
+
+  @ApiProperty({
+    type: String,
+    description: '首页标签自定义名（刷新后重新下发）；空串表示自动',
+  })
+  homeTabTitle!: string;
 
   @ApiProperty({ type: Boolean, description: '待改密标志：为 true 时前端进入强制改密' })
   mustChangePassword!: boolean;

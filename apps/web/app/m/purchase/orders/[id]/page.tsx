@@ -133,6 +133,7 @@ export default function MobilePurchaseDetailPage(): React.ReactElement {
           </p>
 
           <div className="mt-4 space-y-2 border-t border-border pt-4">
+            <MobileInfoRow label="负责人" value={order.ownerName || '—'} />
             <MobileInfoRow label="结算方式" value={settlementText} />
             <MobileInfoRow label="备注" value={order.note || '—'} />
           </div>

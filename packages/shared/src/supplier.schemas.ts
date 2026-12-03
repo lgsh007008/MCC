@@ -15,6 +15,8 @@ export const supplierInputSchema = z.object({
   // 期初应付：上线前已发生的净应付，只作应付基数；默认 0、非负、最多 2 位小数
   openingPayable: zeroOrPositiveMoneySchema.default('0.00'),
   note: noteSchema,
+  // 负责人（ADR-021）：未传时服务端取当前登录人；编辑未传保留原负责人
+  ownerId: z.string().uuid().optional(),
 });
 export type SupplierInput = z.infer<typeof supplierInputSchema>;
 

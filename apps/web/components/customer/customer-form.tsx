@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { customerInputSchema } from '@mcc/shared';
 import { PageFrame } from '@/components/admin/page-frame';
+import { OwnerSelect, useOwnerId } from '@/components/admin/owner-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,6 +22,8 @@ export interface CustomerFormInitial {
   contact: string;
   openingDebt: string;
   note: string;
+  ownerId?: string;
+  ownerName?: string;
 }
 
 function Field({
@@ -56,6 +59,7 @@ export function CustomerForm({
   const [contact, setContact] = useState(initial?.contact ?? '');
   const [openingDebt, setOpeningDebt] = useState(initial?.openingDebt ?? '0.00');
   const [note, setNote] = useState(initial?.note ?? '');
+  const [ownerId, setOwnerId] = useOwnerId(initial?.ownerId);
   const [duplicateName, setDuplicateName] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -79,7 +83,13 @@ export function CustomerForm({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError(null);
-    const parsed = customerInputSchema.safeParse({ name, contact, openingDebt, note });
+    const parsed = customerInputSchema.safeParse({
+      name,
+      contact,
+      openingDebt,
+      note,
+      ownerId: ownerId || undefined,
+    });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
@@ -164,6 +174,15 @@ export function CustomerForm({
                 <p className="mt-1 text-xs text-muted-foreground">已存在同名客户，可继续保存</p>
               ) : null}
             </div>
+          </Field>
+          <Field label="负责人" htmlFor="customerOwner">
+            <OwnerSelect
+              id="customerOwner"
+              value={ownerId}
+              onChange={setOwnerId}
+              fallbackName={initial?.ownerName}
+              className="h-8 w-full max-w-72"
+            />
           </Field>
           <Field label="联系信息" htmlFor="customerContact">
             <Textarea

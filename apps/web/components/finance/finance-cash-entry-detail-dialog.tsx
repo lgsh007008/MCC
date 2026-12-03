@@ -98,6 +98,7 @@ export function FinanceCashEntryDetailDialog({
               '手工'
             )}
           </Row>
+          <Row label="登记人">{entry.createdByName || '—'}</Row>
           <Row label="备注" full>
             <span className="whitespace-pre-wrap break-words">{entry.note || '—'}</span>
           </Row>

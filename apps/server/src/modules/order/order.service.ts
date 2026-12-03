@@ -20,6 +20,13 @@ import {
 import { problem } from '../../common/http-problem.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { currentTenantId } from '../../common/prisma-tenant.extension.js';
+import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  AuthService,
+  assertRowInDataScope,
+  dataScopeOwnerIds,
+  isRowInDataScope,
+} from '../auth/index.js';
 import { CustomerService } from '../customer/index.js';
 import { FinanceService } from '../finance/index.js';
 import { ProductionService } from '../production/index.js';
@@ -87,6 +94,8 @@ interface ListRow {
   saleDate: Date;
   customerId: string;
   customerName: string;
+  ownerId: string;
+  ownerName: string;
   totalVolume: Prisma.Decimal;
   subtotalAmount: Prisma.Decimal;
   otherAmount: Prisma.Decimal;
@@ -121,10 +130,29 @@ interface DetailOrder extends ListRow {
 export class OrderService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly auth: AuthService,
     private readonly customers: CustomerService,
     private readonly finance: FinanceService,
     private readonly production: ProductionService,
   ) {}
+
+  private ownerWhere(user: AuthUser): { ownerId?: { in: string[] } } {
+    const ids = dataScopeOwnerIds(user, 'order:view');
+    return ids === null ? {} : { ownerId: { in: ids } };
+  }
+
+  private async resolveOwner(
+    ownerId: string | undefined,
+    current: { ownerId: string; ownerName: string } | null,
+    user: AuthUser,
+  ): Promise<{ ownerId: string; ownerName: string }> {
+    const targetId = ownerId ?? current?.ownerId ?? user.userId;
+    if (current && targetId === current.ownerId) {
+      return { ownerId: current.ownerId, ownerName: current.ownerName };
+    }
+    const owner = await this.auth.assertActiveUser(targetId);
+    return { ownerId: owner.id, ownerName: owner.name };
+  }
 
   // 编号：SO-#####（全局流水，不含日期；design/order.md §4）。
   // 事务内取值 + 唯一约束兜底并发，P2002 冲突时重试。
@@ -148,6 +176,8 @@ export class OrderService {
       saleDate: isoDate(row.saleDate),
       customerId: row.customerId,
       customerName: row.customerName,
+      ownerId: row.ownerId,
+      ownerName: row.ownerName,
       totalVolume: volume(row.totalVolume.toString()),
       subtotalAmount: money(row.subtotalAmount.toString()),
       otherAmount: money(row.otherAmount.toString()),
@@ -179,8 +209,8 @@ export class OrderService {
     };
   }
 
-  async list(query: SaleOrderListQuery): Promise<SaleOrderListDto> {
-    const where: Prisma.SaleOrderWhereInput = { deletedAt: null };
+  async list(query: SaleOrderListQuery, user: AuthUser): Promise<SaleOrderListDto> {
+    const where: Prisma.SaleOrderWhereInput = { deletedAt: null, ...this.ownerWhere(user) };
     if (query.customerId) {
       where.customerId = query.customerId;
     }
@@ -219,6 +249,8 @@ export class OrderService {
           saleDate: true,
           customerId: true,
           customerName: true,
+          ownerId: true,
+          ownerName: true,
           totalVolume: true,
           subtotalAmount: true,
           otherAmount: true,
@@ -253,26 +285,26 @@ export class OrderService {
     };
   }
 
-  // 打印审计只需要编号快照；不存在 / 已删单返回 404，不暴露其他字段。
-  async codeOf(id: string): Promise<string> {
+  // 打印审计只需要编号快照；不存在 / 已删单 / 范围外返回 404，不暴露其他字段。
+  async codeOf(id: string, user: AuthUser): Promise<string> {
     const order = await this.prisma.client.saleOrder.findFirst({
       where: { id, deletedAt: null },
-      select: { code: true },
+      select: { code: true, ownerId: true },
     });
-    if (!order) {
+    if (!order || !isRowInDataScope(user, 'order:view', order.ownerId)) {
       throw problem(404, 'NOT_FOUND', '销售单不存在');
     }
     return order.code;
   }
 
-  async detail(id: string): Promise<SaleOrderDto> {
+  async detail(id: string, user: AuthUser): Promise<SaleOrderDto> {
     const order = await this.prisma.client.saleOrder.findUnique({
       where: { id },
       include: {
         items: { where: { deletedAt: null }, orderBy: { seq: 'asc' } },
       },
     });
-    if (!order || order.deletedAt !== null) {
+    if (!order || order.deletedAt !== null || !isRowInDataScope(user, 'order:view', order.ownerId)) {
       throw problem(404, 'NOT_FOUND', '销售单不存在');
     }
     // 客户编号取自客户档案当前记录（经公开接口，不读 customer 表）；名称仍用单据上的快照。
@@ -285,9 +317,10 @@ export class OrderService {
     };
   }
 
-  async create(input: SaleOrderInput): Promise<SaleOrderDto> {
-    // 客户校验经 customer 公开接口（design/order.md §5）：存在且启用才可开单。
-    const customer = await this.customers.assertSelectable(input.customerId);
+  async create(input: SaleOrderInput, user: AuthUser): Promise<SaleOrderDto> {
+    // 客户校验经 customer 公开接口（design/order.md §5）：存在、启用且在当前客户数据范围内才可开单。
+    const customer = await this.customers.assertSelectable(input.customerId, user);
+    const owner = await this.resolveOwner(input.ownerId, null, user);
     const computed = input.items.map((item) => computeItem(item));
     const totals = calcOrderTotals(
       computed.map((item) => ({
@@ -318,6 +351,8 @@ export class OrderService {
               saleDate: toDate(input.saleDate),
               customerId: customer.id,
               customerName: customer.name,
+              ownerId: owner.ownerId,
+              ownerName: owner.ownerName,
               totalVolume: totals.totalVolume,
               subtotalAmount: totals.subtotalAmount,
               otherAmount: money(input.otherAmount),
@@ -368,7 +403,7 @@ export class OrderService {
           }
           // 财务联动（design/finance.md §6）：仅现结时同事务生成收款流水，失败则整单回滚
           if (settled && input.settleAccountId) {
-            await this.finance.syncSourceCashEntry(tx, {
+            await this.finance.syncSourceCashEntry(tx, user, {
               sourceType: 'sale_order',
               sourceId: created.id,
               sourceCode: created.code,
@@ -384,7 +419,7 @@ export class OrderService {
           }
           return created;
         });
-        return this.detail(order.id);
+        return this.detail(order.id, user);
       } catch (error) {
         if (
           attempt < CODE_RETRY_LIMIT - 1 &&
@@ -399,7 +434,7 @@ export class OrderService {
     throw new Error('unreachable');
   }
 
-  async update(id: string, input: SaleOrderUpdateInput): Promise<SaleOrderDto> {
+  async update(id: string, input: SaleOrderUpdateInput, user: AuthUser): Promise<SaleOrderDto> {
     const existing = await this.prisma.client.saleOrder.findUnique({
       where: { id },
       // 租户扩展的 findUnique 钩子按 tenantId 校验归属，select 必须带出该列，否则异租户误判
@@ -410,6 +445,8 @@ export class OrderService {
         tenantId: true,
         customerId: true,
         customerName: true,
+        ownerId: true,
+        ownerName: true,
         totalVolume: true,
         materialUnitCost: true,
         materialCostStatus: true,
@@ -424,12 +461,14 @@ export class OrderService {
     if (!existing || existing.deletedAt !== null) {
       throw problem(404, 'NOT_FOUND', '销售单不存在');
     }
+    assertRowInDataScope(user, 'order:manage', existing.ownerId);
+    const owner = await this.resolveOwner(input.ownerId, existing, user);
 
     // 客户未变更时不校验启用态（历史单客户可能已停用，仍需可保存）；变更客户则要求启用并重取名称快照。
     const customer =
       existing.customerId === input.customerId
         ? { id: existing.customerId, name: existing.customerName }
-        : await this.customers.assertSelectable(input.customerId);
+        : await this.customers.assertSelectable(input.customerId, user);
 
     const computed = input.items.map((item) => computeItem(item));
     const totals = calcOrderTotals(
@@ -513,6 +552,8 @@ export class OrderService {
           saleDate: toDate(input.saleDate),
           customerId: customer.id,
           customerName: customer.name,
+          ownerId: owner.ownerId,
+          ownerName: owner.ownerName,
           totalVolume: totals.totalVolume,
           subtotalAmount: totals.subtotalAmount,
           otherAmount: money(input.otherAmount),
@@ -581,7 +622,7 @@ export class OrderService {
 
       // 财务联动（design/finance.md §6）：现结同步收款流水，改为赊销则软删
       if (settled && input.settleAccountId) {
-        await this.finance.syncSourceCashEntry(tx, {
+        await this.finance.syncSourceCashEntry(tx, user, {
           sourceType: 'sale_order',
           sourceId: id,
           sourceCode: existing.code,
@@ -599,11 +640,11 @@ export class OrderService {
       }
     });
 
-    return this.detail(id);
+    return this.detail(id, user);
   }
 
   // 材料毛利快照（design/order.md §5）：主详情不返回成本字段，仅本接口在 profit:view 下返回。
-  async profit(id: string): Promise<SaleOrderProfitDto> {
+  async profit(id: string, user: AuthUser): Promise<SaleOrderProfitDto> {
     const order = await this.prisma.client.saleOrder.findUnique({
       where: { id },
       select: {
@@ -611,6 +652,7 @@ export class OrderService {
         code: true,
         deletedAt: true,
         tenantId: true,
+        ownerId: true,
         totalAmount: true,
         receivedAmount: true,
         settlementMode: true,
@@ -633,7 +675,7 @@ export class OrderService {
         },
       },
     });
-    if (!order || order.deletedAt !== null) {
+    if (!order || order.deletedAt !== null || !isRowInDataScope(user, 'order:view', order.ownerId)) {
       throw problem(404, 'NOT_FOUND', '销售单不存在');
     }
     const revenue = money(
@@ -684,11 +726,11 @@ export class OrderService {
   // 客户维度累计方量（product/customer.md 累计下单方量；design/order.md §5）：
   // 未软删销售单按 customer_id 汇总；每一行都有方量（工资依据），不再有「其他」类型例外。
   // 用 findMany 后本地汇总而非 groupBy：租户条件由数据访问层统一附加，groupBy 不在扩展钩子内。
-  async customerVolumeSummary(customerIds: string[]): Promise<{
+  async customerVolumeSummary(customerIds: string[], user: AuthUser): Promise<{
     items: Array<{ customerId: string; totalVolume: string; orderCount: number }>;
   }> {
     const rows = await this.prisma.client.saleOrder.findMany({
-      where: { deletedAt: null, customerId: { in: customerIds } },
+      where: { deletedAt: null, customerId: { in: customerIds }, ...this.ownerWhere(user) },
       select: { customerId: true, totalVolume: true },
     });
     const buckets = new Map<string, { volumes: string[]; count: number }>();
@@ -711,7 +753,15 @@ export class OrderService {
   }
 
   // 删除 = 软删除（技术方案 §5.1）：编号不回收，列表默认不可见；财务事件一并软删（同事务）
-  async remove(id: string): Promise<void> {
+  async remove(id: string, user: AuthUser): Promise<void> {
+    const current = await this.prisma.client.saleOrder.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, ownerId: true },
+    });
+    if (!current) {
+      throw problem(404, 'NOT_FOUND', '销售单不存在');
+    }
+    assertRowInDataScope(user, 'order:manage', current.ownerId);
     const result = await this.prisma.client.$transaction(async (tx) => {
       const updated = await tx.saleOrder.updateMany({
         where: { id, deletedAt: null },
@@ -728,14 +778,21 @@ export class OrderService {
   }
 
   // 批量删除：仅命中未删行，不存在 / 已删行静默跳过（页面模式规范：多选 + 批量操作）
-  async removeMany(ids: string[]): Promise<{ deleted: number }> {
+  async removeMany(ids: string[], user: AuthUser): Promise<{ deleted: number }> {
+    const targets = await this.prisma.client.saleOrder.findMany({
+      where: { id: { in: ids }, deletedAt: null },
+      select: { id: true, ownerId: true },
+    });
+    for (const row of targets) {
+      assertRowInDataScope(user, 'order:manage', row.ownerId);
+    }
     return this.prisma.client.$transaction(async (tx) => {
       const result = await tx.saleOrder.updateMany({
-        where: { id: { in: ids }, deletedAt: null },
+        where: { id: { in: targets.map((row) => row.id) }, deletedAt: null },
         data: { deletedAt: new Date() },
       });
       const deletedIds = await tx.saleOrder.findMany({
-        where: { id: { in: ids }, deletedAt: { not: null } },
+        where: { id: { in: targets.map((row) => row.id) }, deletedAt: { not: null } },
         select: { id: true },
       });
       await this.finance.syncSaleOrderRemoval(

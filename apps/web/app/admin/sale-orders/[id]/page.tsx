@@ -108,6 +108,9 @@ export default function SaleOrderDetailPage(): React.ReactElement {
               {order.customerDeleted ? '（已删除）' : ''}
             </span>
             <span>
+              负责人：<strong>{order.ownerName || '—'}</strong>
+            </span>
+            <span>
               产品类型：<strong>方木</strong>
             </span>
             <span>

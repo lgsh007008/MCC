@@ -69,7 +69,7 @@ export class RolesController {
     action: 'create-role',
     label: '新建角色',
     objectType: 'role',
-    payloadKeys: ['code', 'name', 'isActive', 'scopes'],
+    payloadKeys: ['code', 'name', 'isActive', 'scopes', 'dataScopes'],
   })
   @HttpCode(201)
   @ApiOperation({ summary: '新建自定义角色（权限不含 account:manage；code 创建后不可改）' })
@@ -91,7 +91,7 @@ export class RolesController {
     action: 'update-role',
     label: '编辑角色',
     objectType: 'role',
-    payloadKeys: ['name', 'isActive', 'scopes'],
+    payloadKeys: ['name', 'isActive', 'scopes', 'dataScopes'],
   })
   @ApiOperation({ summary: '编辑自定义角色；系统 ADMIN 返回 403；code 不可改' })
   @ApiBody({ type: RoleUpdateBodyDto })

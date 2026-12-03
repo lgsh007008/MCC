@@ -641,6 +641,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 租户启用账号选项（id + 姓名），供负责人选择器使用 */
+        get: operations["UsersController_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{id}/phone": {
         parameters: {
             query?: never;
@@ -821,7 +838,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 权限目录（按领域分组，含可用标记） */
+        /** 权限目录（按领域分组，含可用标记与数据范围资源） */
         get: operations["PermissionsController_list"];
         put?: never;
         post?: never;
@@ -1027,7 +1044,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 客户列表：筛选（名称模糊、状态）+ 分页 */
+        /** 客户列表：筛选（名称模糊、状态、负责人）+ 分页 */
         get: operations["CustomerController_list"];
         put?: never;
         /** 新建客户（编号自动生成；重名只提示不阻断） */
@@ -1950,6 +1967,455 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/group-standard/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 团标数据看板（实时聚合本领域数据） */
+        get: operations["GroupStandardController_dashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 选题列表（含已转项目，可按状态筛选） */
+        get: operations["GroupStandardController_listTopics"];
+        put?: never;
+        /** 新增选题 */
+        post: operations["GroupStandardController_createTopic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/topics/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 选题详情 */
+        get: operations["GroupStandardController_getTopic"];
+        /** 编辑选题 */
+        put: operations["GroupStandardController_updateTopic"];
+        post?: never;
+        /** 删除选题（软删除；已转项目不可删） */
+        delete: operations["GroupStandardController_deleteTopic"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/topics/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 批准立项（事务内生成项目） */
+        post: operations["GroupStandardController_approveTopic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 项目列表 */
+        get: operations["GroupStandardController_listProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/projects/standard-code-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 标准编号建议 */
+        get: operations["GroupStandardController_standardCodeSuggestion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/projects/import-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 下载项目导入模板 */
+        get: operations["GroupStandardController_projectImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/projects/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GroupStandardController_importProjects"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/projects/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 导出项目（当前筛选 / 全部） */
+        get: operations["GroupStandardController_exportProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/projects/{id}/opinions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 项目内意见列表 */
+        get: operations["GroupStandardController_listProjectOpinions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 项目详情 */
+        get: operations["GroupStandardController_getProject"];
+        /** 编辑项目（按数据范围配置校验） */
+        put: operations["GroupStandardController_updateProject"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/projects/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GroupStandardController_uploadDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/documents/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 下载 / 预览项目附件 */
+        get: operations["GroupStandardController_downloadDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 删除附件（按数据范围配置校验） */
+        delete: operations["GroupStandardController_deleteDocument"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/opinions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 意见全局列表 */
+        get: operations["GroupStandardController_listOpinions"];
+        put?: never;
+        /** 新增意见（内部代录） */
+        post: operations["GroupStandardController_createOpinion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/opinions/import-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 下载意见导入模板 */
+        get: operations["GroupStandardController_opinionImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/opinions/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GroupStandardController_importOpinions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/opinions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 导出意见（当前筛选 / 全部） */
+        get: operations["GroupStandardController_exportOpinions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/opinions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 意见详情 */
+        get: operations["GroupStandardController_getOpinion"];
+        /** 编辑意见字段 */
+        put: operations["GroupStandardController_updateOpinion"];
+        post?: never;
+        /** 删除意见（软删除） */
+        delete: operations["GroupStandardController_deleteOpinion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/opinions/{id}/handle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 保存处理状态与处理说明 */
+        patch: operations["GroupStandardController_handleOpinion"];
+        trace?: never;
+    };
+    "/api/v1/group-standard/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 参编单位列表 */
+        get: operations["GroupStandardController_listMembers"];
+        put?: never;
+        /** 新增参编单位 */
+        post: operations["GroupStandardController_createMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/members/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 导出参编单位（当前筛选 / 全部） */
+        get: operations["GroupStandardController_exportMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/members/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 编辑参编单位 */
+        put: operations["GroupStandardController_updateMember"];
+        post?: never;
+        /** 删除参编单位（软删除并解除项目关联） */
+        delete: operations["GroupStandardController_deleteMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/associations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 归口协会列表 */
+        get: operations["GroupStandardController_listAssociations"];
+        put?: never;
+        /** 新增归口协会 */
+        post: operations["GroupStandardController_createAssociation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/associations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 编辑归口协会（协会代码只读） */
+        put: operations["GroupStandardController_updateAssociation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/group-standard/associations/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 停用 / 启用归口协会 */
+        patch: operations["GroupStandardController_setAssociationStatus"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2092,6 +2558,8 @@ export interface components {
             homeMode: "generic" | "module";
             /** @description 模块首页的模块标识；generic 模式为空 */
             homeModuleKey?: string | null;
+            /** @description 首页标签自定义名（R-租户-005）；空串表示自动：模块显示名 /「首页」 */
+            homeTabTitle: string;
         };
         TenantExtensionDto: {
             id: string;
@@ -2114,7 +2582,7 @@ export interface components {
         };
         TenantExtensionCreateBodyDto: {
             name: string;
-            /** @description 代码模块标识：order / customer / purchase / supplier / production / finance / packaging / sawmill_workbench */
+            /** @description 代码模块标识：order / customer / purchase / supplier / production / finance / packaging / sawmill_workbench / group_standard */
             moduleKey: string;
             /** @description 租户内唯一标识，如 tn00001_order */
             extensionCode: string;
@@ -2217,6 +2685,11 @@ export interface components {
             mode: "generic" | "module";
             /** @description module 模式必填；generic 模式必须为空 */
             moduleKey?: string | null;
+            /**
+             * @description 首页标签自定义名；留空表示自动（模块显示名 /「首页」），trim 后最长 16 字
+             * @default
+             */
+            homeTabTitle: string;
         };
         TenantPlanBodyDto: {
             /** @description 目标套餐 id（须为启用态） */
@@ -2497,6 +2970,8 @@ export interface components {
             homeMode: "generic" | "module";
             /** @description 模块首页的模块标识；generic 模式为空 */
             homeModuleKey: string | null;
+            /** @description 首页标签自定义名（R-租户-005）；空串表示自动：模块显示名 /「首页」 */
+            homeTabTitle: string;
             /** @description 首次登录 / 重置密码后为 true，必须先改密 */
             mustChangePassword: boolean;
             /**
@@ -2626,6 +3101,8 @@ export interface components {
             homeMode: "generic" | "module";
             /** @description 模块首页的模块标识（刷新后重新下发）；generic 模式为空 */
             homeModuleKey: string | null;
+            /** @description 首页标签自定义名（刷新后重新下发）；空串表示自动 */
+            homeTabTitle: string;
             /** @description 待改密标志：为 true 时前端进入强制改密 */
             mustChangePassword: boolean;
             /**
@@ -2669,6 +3146,15 @@ export interface components {
             items: components["schemas"]["UserDto"][];
             /** @description 账号额度（账号管理页显示与新建校验） */
             quota: components["schemas"]["UserQuotaDto"];
+        };
+        UserOptionDto: {
+            /** @description 账号 id */
+            id: string;
+            /** @description 姓名/显示名 */
+            name: string;
+        };
+        UserOptionListDto: {
+            items: components["schemas"]["UserOptionDto"][];
         };
         UserCreateBodyDto: {
             /**
@@ -2760,6 +3246,24 @@ export interface components {
             /** @description 绑定角色 */
             role: components["schemas"]["RoleSummaryDto"];
         };
+        RoleDataScopeUserDto: {
+            /** @description 用户 id */
+            id: string;
+            /** @description 姓名 / 显示名 */
+            name: string;
+            /** @description 账号状态：active / inactive */
+            status: string;
+        };
+        RoleDataScopeDto: {
+            /** @description 功能 scope */
+            scope: string;
+            /** @description 数据范围：ALL / SELF / CUSTOM / INHERIT */
+            scopeType: string;
+            /** @description CUSTOM 指定人员 id */
+            userIds: string[];
+            /** @description CUSTOM 指定人员详情 */
+            users: components["schemas"]["RoleDataScopeUserDto"][];
+        };
         RoleDto: {
             /** @description 角色 id */
             id: string;
@@ -2777,6 +3281,8 @@ export interface components {
             isActive: boolean;
             /** @description 权限 scope 列表 */
             scopes: string[];
+            /** @description 角色级数据范围 */
+            dataScopes: components["schemas"]["RoleDataScopeDto"][];
             /** @description 已分配账号数（未删除） */
             assignedUserCount: number;
             /** @description 权限版本号（变更即递增） */
@@ -2788,6 +3294,14 @@ export interface components {
         };
         RoleListDto: {
             items: components["schemas"]["RoleDto"][];
+        };
+        RoleDataScopeBodyDto: {
+            /** @description 功能 scope */
+            scope: string;
+            /** @description ALL / SELF / CUSTOM / INHERIT */
+            scopeType: string;
+            /** @description CUSTOM 指定人员 id */
+            userIds?: string[];
         };
         RoleCreateBodyDto: {
             /**
@@ -2804,6 +3318,8 @@ export interface components {
             description?: string;
             /** @description 权限 scope；至少 1 个，不能包含 account:manage */
             scopes: string[];
+            /** @description 角色级数据范围；未提交的 scope 按默认值保存 */
+            dataScopes?: components["schemas"]["RoleDataScopeBodyDto"][];
             /** @description 是否启用，默认 true */
             isActive?: boolean;
         };
@@ -2814,6 +3330,8 @@ export interface components {
             description: string;
             /** @description 权限 scope；至少 1 个，不能包含 account:manage */
             scopes: string[];
+            /** @description 角色级数据范围；未提交的 scope 按默认值保存 */
+            dataScopes?: components["schemas"]["RoleDataScopeBodyDto"][];
         };
         RoleStatusBodyDto: {
             /** @description 启用 / 停用；停用后不可分配 */
@@ -2840,8 +3358,35 @@ export interface components {
             available: boolean;
             scopes: components["schemas"]["PermissionScopeDto"][];
         };
+        DataScopeActionDto: {
+            /** @description 动作对应的 scope */
+            scope: string;
+            /** @description 动作名（查看 / 维护 / 导入 / 导出…） */
+            label: string;
+            /** @description 默认范围 */
+            defaultType: string;
+            /** @description INHERIT 跟随的查看 scope */
+            inheritScope: string | null;
+        };
+        DataScopeResourceDto: {
+            /** @description 资源标识 */
+            resource: string;
+            /** @description 资源显示名 */
+            label: string;
+            /** @description 所属权限域 */
+            scopeDomain: string;
+            /** @description OWNED / SHARED */
+            scopeMode: string;
+            /** @description 归属字段 */
+            ownerField: string | null;
+            /** @description 父资源 */
+            parentResource: string | null;
+            actions: components["schemas"]["DataScopeActionDto"][];
+        };
         PermissionCatalogDto: {
             groups: components["schemas"]["PermissionDomainDto"][];
+            /** @description 数据范围资源（按可用模块过滤） */
+            dataScopeResources: components["schemas"]["DataScopeResourceDto"][];
         };
         PlatformLoginBodyDto: {
             /**
@@ -2967,6 +3512,10 @@ export interface components {
             openingDebt: string;
             /** @description 备注 */
             note: string;
+            /** @description 负责人账号 id */
+            ownerId: string;
+            /** @description 负责人姓名快照 */
+            ownerName: string;
             /** @description 创建日期（YYYY-MM-DD） */
             createdAt: string;
         };
@@ -3000,6 +3549,8 @@ export interface components {
              * @default
              */
             note: string;
+            /** @description 负责人账号 id；新建未传默认当前登录人，编辑未传保留原负责人 */
+            ownerId?: string;
         };
         CustomerStatusBodyDto: {
             /**
@@ -3047,6 +3598,10 @@ export interface components {
             openingPayable: string;
             /** @description 备注 */
             note: string;
+            /** @description 负责人账号 id */
+            ownerId: string;
+            /** @description 负责人姓名快照 */
+            ownerName: string;
             /** @description 创建日期（YYYY-MM-DD） */
             createdAt: string;
         };
@@ -3080,6 +3635,8 @@ export interface components {
              * @default
              */
             note: string;
+            /** @description 负责人账号 id；新建未传默认当前登录人，编辑未传保留原负责人 */
+            ownerId?: string;
         };
         SupplierStatusBodyDto: {
             /**
@@ -3218,6 +3775,10 @@ export interface components {
             sourceCode?: string | null;
             /** @description 来源显示名 */
             sourceLabel?: string | null;
+            /** @description 登记人账号 id */
+            createdById: string;
+            /** @description 登记人姓名快照 */
+            createdByName: string;
             /** @description 是否可手工编辑 / 删除（源单流水为 false） */
             editable: boolean;
         };
@@ -3856,6 +4417,10 @@ export interface components {
             customerId: string;
             /** @description 客户名称快照（下单当时） */
             customerName: string;
+            /** @description 负责人账号 id */
+            ownerId: string;
+            /** @description 负责人姓名快照 */
+            ownerName: string;
             totalVolume: string;
             subtotalAmount: string;
             otherAmount: string;
@@ -3976,6 +4541,10 @@ export interface components {
             customerId: string;
             /** @description 客户名称快照（下单当时） */
             customerName: string;
+            /** @description 负责人账号 id */
+            ownerId: string;
+            /** @description 负责人姓名快照 */
+            ownerName: string;
             totalVolume: string;
             subtotalAmount: string;
             otherAmount: string;
@@ -4053,6 +4622,8 @@ export interface components {
             saleDate: string;
             /** @description 客户 id（客户档案外键，须为启用态） */
             customerId: string;
+            /** @description 负责人账号 id；新建未传默认当前登录人 */
+            ownerId?: string;
             /**
              * @description 主表其他金额（运费等），默认 0
              * @default 0
@@ -4129,6 +4700,8 @@ export interface components {
             saleDate: string;
             /** @description 客户 id（客户档案外键；未变更时不校验启用态） */
             customerId: string;
+            /** @description 负责人账号 id；未传保留原负责人 */
+            ownerId?: string;
             /**
              * @description 主表其他金额（运费等），默认 0
              * @default 0
@@ -4177,6 +4750,10 @@ export interface components {
             purchaseDate: string;
             supplierId: string;
             supplierName: string;
+            /** @description 负责人账号 id */
+            ownerId: string;
+            /** @description 负责人姓名快照 */
+            ownerName: string;
             deliveredTons: string;
             settledTons: string;
             unitPrice: string;
@@ -4210,6 +4787,8 @@ export interface components {
              * @example 2026-11-14
              */
             purchaseDate: string;
+            /** @description 负责人账号 id；新建未传默认当前登录人，编辑未传保留原负责人 */
+            ownerId?: string;
             /**
              * @description 送货吨数（实际过磅，最多 3 位小数）
              * @example 1.500
@@ -4327,6 +4906,10 @@ export interface components {
             name: string;
             /** @description 客户名称快照 */
             customerName: string;
+            /** @description 负责人账号 id */
+            ownerId: string;
+            /** @description 负责人姓名快照 */
+            ownerName: string;
             /** @description 首个单元类型 */
             unitType: string;
             /** @description 单元数 */
@@ -4360,6 +4943,10 @@ export interface components {
             name: string;
             /** @description 客户名称快照 */
             customerName: string;
+            /** @description 负责人账号 id */
+            ownerId: string;
+            /** @description 负责人姓名快照 */
+            ownerName: string;
             /** @description 使用范围 */
             destination: string;
             /** @description 净体积（m³，5 位小数） */
@@ -4485,6 +5072,8 @@ export interface components {
              * @default
              */
             note: string;
+            /** @description 负责人账号 id；未传取当前登录人 */
+            ownerId?: string;
             /** @description 单元列表（1..n） */
             units: components["schemas"]["PackagingUnitBodyDto"][];
         };
@@ -4560,6 +5149,397 @@ export interface components {
         WorkbenchContextDto: {
             /** @description 当前工作台可用的卡片目录 */
             cards: components["schemas"]["WorkbenchCardDto"][];
+        };
+        GroupStandardDashboardMetricDto: {
+            published: number;
+            established: number;
+            reserveTopics: number;
+            memberCount: number;
+        };
+        GroupStandardStageCountDto: {
+            stage: string;
+            count: number;
+        };
+        GroupStandardAssociationDistributionDto: {
+            associationId?: string | null;
+            name: string;
+            count: number;
+            percentage: number;
+        };
+        GroupStandardTopMemberDto: {
+            id: string;
+            name: string;
+            type: string;
+            score: number;
+        };
+        GroupStandardMemberTypeDistributionDto: {
+            type: string;
+            count: number;
+            percentage: number;
+        };
+        GroupStandardRecentActivityDto: {
+            projectId: string;
+            projectName: string;
+            stage: string;
+            stageLabel: string;
+            changedAt: string;
+        };
+        GroupStandardDashboardDto: {
+            metrics: components["schemas"]["GroupStandardDashboardMetricDto"];
+            stageDistribution: components["schemas"]["GroupStandardStageCountDto"][];
+            associationDistribution: components["schemas"]["GroupStandardAssociationDistributionDto"][];
+            topMembers: components["schemas"]["GroupStandardTopMemberDto"][];
+            memberTypeDistribution: components["schemas"]["GroupStandardMemberTypeDistributionDto"][];
+            recentActivities: components["schemas"]["GroupStandardRecentActivityDto"][];
+        };
+        GroupStandardTopicDto: {
+            id: string;
+            code: string;
+            name: string;
+            dimension: string;
+            summary: string;
+            recommendation: string;
+            priority: string;
+            status: string;
+            reviewNote: string;
+            ownerId: string;
+            ownerName: string;
+            proposedAssociationId?: string | null;
+            proposedAssociationName?: string | null;
+            proposedAssociationStatus?: string | null;
+            expectedStartDate?: string | null;
+            createdAt: string;
+            updatedAt: string;
+        };
+        GroupStandardTopicStatsDto: {
+            total: number;
+            researching: number;
+            pendingReview: number;
+            onHold: number;
+        };
+        GroupStandardTopicListDto: {
+            total: number;
+            items: components["schemas"]["GroupStandardTopicDto"][];
+            summary: components["schemas"]["GroupStandardTopicStatsDto"];
+        };
+        GroupStandardTopicBodyDto: {
+            /** @description 团标题目 */
+            name: string;
+            /** @description 所属维度（接口值） */
+            dimension: string;
+            /** @description 主要内容 */
+            summary: string;
+            /** @description 推荐原因 */
+            recommendation: string;
+            /**
+             * @description 优先级
+             * @enum {string}
+             */
+            priority: "p0" | "p1" | "p2";
+            /** @description 拟申报协会 id，空 = 待定 */
+            proposedAssociationId?: string | null;
+            /** @description 预计立项时间 YYYY-MM-DD */
+            expectedStartDate?: string | null;
+            /** @description 状态：researching / pending_review / on_hold */
+            status?: string;
+            /**
+             * @description 评审意见
+             * @default
+             */
+            reviewNote: string;
+            /** @description 跟进人账号 id（立项后成为项目负责人） */
+            ownerId: string;
+        };
+        GroupStandardProjectMemberDto: {
+            id: string;
+            name: string;
+            type: string;
+            intentionStatus: string;
+        };
+        GroupStandardDocumentDto: {
+            id: string;
+            category: string;
+            fileName: string;
+            fileSize: number;
+            mimeType: string;
+            uploadedById: string;
+            uploadedByName: string;
+            createdAt: string;
+        };
+        GroupStandardProjectDto: {
+            id: string;
+            code: string;
+            name: string;
+            dimension: string;
+            associationId?: string | null;
+            associationName?: string | null;
+            associationStatus?: string | null;
+            standardCode?: string | null;
+            ownerId: string;
+            ownerName: string;
+            stage: string;
+            stageChangedAt: string;
+            filingDate?: string | null;
+            opinionDeadline?: string | null;
+            publishDate?: string | null;
+            summary: string;
+            sourceTopicId?: string | null;
+            memberCount: number;
+            members: components["schemas"]["GroupStandardProjectMemberDto"][];
+            documents: components["schemas"]["GroupStandardDocumentDto"][];
+            opinionCount: number;
+            createdAt: string;
+            updatedAt: string;
+        };
+        GroupStandardProjectStatsDto: {
+            /** @description 当前筛选下参编单位数合计 */
+            memberCountTotal: number;
+        };
+        GroupStandardProjectListDto: {
+            total: number;
+            items: components["schemas"]["GroupStandardProjectDto"][];
+            summary: components["schemas"]["GroupStandardProjectStatsDto"];
+        };
+        GroupStandardStandardCodeSuggestionDto: {
+            /** @description 建议标准编号；无建议时为空字符串 */
+            suggestion: string;
+        };
+        GroupStandardImportErrorDto: {
+            row: number;
+            message: string;
+        };
+        GroupStandardImportResultDto: {
+            success: number;
+            skipped: number;
+            failed: number;
+            errors: components["schemas"]["GroupStandardImportErrorDto"][];
+        };
+        GroupStandardOpinionDto: {
+            id: string;
+            code: string;
+            projectId: string;
+            projectName: string;
+            associationName?: string | null;
+            memberId: string;
+            memberName: string;
+            contactName: string;
+            contactPhone: string;
+            clauseNo: string;
+            currentText: string;
+            suggestion: string;
+            reason: string;
+            submittedAt?: string | null;
+            status: string;
+            responseNote: string;
+            createdAt: string;
+            updatedAt: string;
+        };
+        GroupStandardOpinionStatsDto: {
+            total: number;
+            pending: number;
+            accepted: number;
+            partiallyAccepted: number;
+            rejected: number;
+        };
+        GroupStandardOpinionListDto: {
+            total: number;
+            items: components["schemas"]["GroupStandardOpinionDto"][];
+            summary: components["schemas"]["GroupStandardOpinionStatsDto"];
+        };
+        GroupStandardProjectBodyDto: {
+            /** @description 团标题目 */
+            name: string;
+            /** @description 所属维度（接口值） */
+            dimension: string;
+            /** @description 当前阶段（接口值） */
+            stage: string;
+            /** @description 负责人账号 id */
+            ownerId: string;
+            /** @description 所属协会 id，空 = 其他 */
+            associationId?: string | null;
+            /** @description 标准编号；发布前可为空 */
+            standardCode?: string | null;
+            /** @description 立项时间 YYYY-MM-DD */
+            filingDate?: string | null;
+            /** @description 意见截止日 YYYY-MM-DD */
+            opinionDeadline?: string | null;
+            /** @description 发布时间 YYYY-MM-DD */
+            publishDate?: string | null;
+            /**
+             * @description 项目简介
+             * @default
+             */
+            summary: string;
+            /** @description 最终参编单位 id 列表 */
+            memberIds: string[];
+        };
+        GroupStandardOpinionBodyDto: {
+            /** @description 所属项目 id */
+            projectId: string;
+            /** @description 提出单位 id */
+            memberId: string;
+            /** @description 联系人 */
+            contactName: string;
+            /** @description 联系电话 */
+            contactPhone: string;
+            /** @description 条款编号 */
+            clauseNo: string;
+            /** @description 现稿内容 */
+            currentText: string;
+            /** @description 修改建议 */
+            suggestion: string;
+            /** @description 理由 / 依据 */
+            reason: string;
+            /** @description 提交时间 YYYY-MM-DD */
+            submittedAt?: string | null;
+        };
+        GroupStandardOpinionUpdateBodyDto: {
+            /** @description 提出单位 id */
+            memberId: string;
+            /** @description 联系人 */
+            contactName: string;
+            /** @description 联系电话 */
+            contactPhone: string;
+            /** @description 条款编号 */
+            clauseNo: string;
+            /** @description 现稿内容 */
+            currentText: string;
+            /** @description 修改建议 */
+            suggestion: string;
+            /** @description 理由 / 依据 */
+            reason: string;
+            /** @description 提交时间 YYYY-MM-DD */
+            submittedAt?: string | null;
+        };
+        GroupStandardOpinionHandleBodyDto: {
+            /** @enum {string} */
+            status: "pending" | "accepted" | "partially_accepted" | "rejected";
+            /**
+             * @description 处理说明
+             * @default
+             */
+            responseNote: string;
+        };
+        GroupStandardMemberProjectDto: {
+            id: string;
+            name: string;
+        };
+        GroupStandardMemberDto: {
+            id: string;
+            code: string;
+            name: string;
+            type: string;
+            contact: string;
+            phone: string;
+            sourceChannel: string;
+            intentionStatus: string;
+            participationRole?: string | null;
+            note: string;
+            projectIds: string[];
+            projects: components["schemas"]["GroupStandardMemberProjectDto"][];
+            projectCount: number;
+            /** @description 贡献度；0 项目 0 意见为「—」 */
+            contribution: string;
+            warnings?: string[];
+            createdAt: string;
+            updatedAt: string;
+        };
+        GroupStandardMemberTypeStatDto: {
+            type: string;
+            count: number;
+            percentage: number;
+        };
+        GroupStandardMemberStatsDto: {
+            total: number;
+            typeDistribution: components["schemas"]["GroupStandardMemberTypeStatDto"][];
+            /** @description 当前筛选下所属项目数合计 */
+            projectCountTotal: number;
+        };
+        GroupStandardMemberListDto: {
+            total: number;
+            items: components["schemas"]["GroupStandardMemberDto"][];
+            summary: components["schemas"]["GroupStandardMemberStatsDto"];
+        };
+        GroupStandardMemberBodyDto: {
+            /** @description 单位名称 */
+            name: string;
+            /** @description 单位类型：law_firm / university / legal / other */
+            type: string;
+            /** @description 联系人 / 职务 */
+            contact: string;
+            /** @description 联系电话 */
+            phone: string;
+            /** @description 来源渠道：direct_invitation / self_application */
+            sourceChannel: string;
+            /** @description 意向状态：communicating / confirmed / rejected */
+            intentionStatus: string;
+            /** @description 参与角色：drafting / opinion */
+            participationRole?: string | null;
+            /**
+             * @description 备注
+             * @default
+             */
+            note: string;
+            /**
+             * @description 所属项目 id 列表
+             * @default []
+             */
+            projectIds: string[];
+        };
+        GroupStandardAssociationDto: {
+            id: string;
+            code: string;
+            associationCode?: string | null;
+            name: string;
+            shortName: string;
+            status: string;
+            sort: number;
+            note: string;
+            projectCount: number;
+            createdAt: string;
+            updatedAt: string;
+        };
+        GroupStandardAssociationStatsDto: {
+            /** @description 当前筛选下关联项目数合计 */
+            projectCountTotal: number;
+        };
+        GroupStandardAssociationListDto: {
+            total: number;
+            items: components["schemas"]["GroupStandardAssociationDto"][];
+            summary: components["schemas"]["GroupStandardAssociationStatsDto"];
+        };
+        GroupStandardAssociationBodyDto: {
+            /** @description 协会代码（2–8 位大写字母 / 数字） */
+            associationCode?: string | null;
+            /** @description 协会全称 */
+            name: string;
+            /**
+             * @description 简称
+             * @default
+             */
+            shortName: string;
+            /**
+             * @description 状态
+             * @enum {string}
+             */
+            status?: "active" | "inactive";
+            /**
+             * @description 排序
+             * @default 0
+             */
+            sort: number;
+            /**
+             * @description 备注
+             * @default
+             */
+            note: string;
+        };
+        GroupStandardAssociationStatusBodyDto: {
+            /**
+             * @description 状态
+             * @enum {string}
+             */
+            status: "active" | "inactive";
         };
     };
     responses: never;
@@ -5631,6 +6611,25 @@ export interface operations {
             };
         };
     };
+    UsersController_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOptionListDto"];
+                };
+            };
+        };
+    };
     UsersController_updatePhone: {
         parameters: {
             query?: never;
@@ -6251,6 +7250,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description 页码，默认 1 */
                 page?: number;
+                /** @description 负责人账号 id */
+                ownerId?: string;
                 /** @description 状态 */
                 status?: "active" | "inactive";
                 /** @description 客户名称模糊 */
@@ -8154,6 +9155,855 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkbenchContextDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_dashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardDashboardDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_listTopics: {
+        parameters: {
+            query?: {
+                sortOrder?: string;
+                sortBy?: string;
+                status?: string;
+                associationId?: string;
+                dimension?: string;
+                keyword?: string;
+                pageSize?: number;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardTopicListDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_createTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupStandardTopicBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardTopicDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_getTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardTopicDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_updateTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupStandardTopicBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardTopicDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_deleteTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GroupStandardController_approveTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardProjectDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_listProjects: {
+        parameters: {
+            query?: {
+                sortOrder?: string;
+                sortBy?: string;
+                ownerId?: string;
+                memberId?: string;
+                stage?: string;
+                associationId?: string;
+                dimension?: string;
+                keyword?: string;
+                pageSize?: number;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardProjectListDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_standardCodeSuggestion: {
+        parameters: {
+            query?: {
+                year?: number;
+                associationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardStandardCodeSuggestionDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_projectImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GroupStandardController_importProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardImportResultDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_exportProjects: {
+        parameters: {
+            query?: {
+                range?: "filtered" | "all";
+                ownerId?: string;
+                memberId?: string;
+                stage?: string;
+                associationId?: string;
+                dimension?: string;
+                keyword?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GroupStandardController_listProjectOpinions: {
+        parameters: {
+            query?: {
+                sortOrder?: string;
+                sortBy?: string;
+                status?: string;
+                submittedTo?: string;
+                submittedFrom?: string;
+                clauseNo?: string;
+                memberId?: string;
+                associationId?: string;
+                pageSize?: number;
+                page?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardOpinionListDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_getProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardProjectDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_updateProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupStandardProjectBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardProjectDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_uploadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                    category?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GroupStandardController_downloadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GroupStandardController_deleteDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GroupStandardController_listOpinions: {
+        parameters: {
+            query?: {
+                sortOrder?: string;
+                sortBy?: string;
+                status?: string;
+                submittedTo?: string;
+                submittedFrom?: string;
+                clauseNo?: string;
+                memberId?: string;
+                associationId?: string;
+                projectId?: string;
+                pageSize?: number;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardOpinionListDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_createOpinion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupStandardOpinionBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardOpinionDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_opinionImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GroupStandardController_importOpinions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardImportResultDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_exportOpinions: {
+        parameters: {
+            query?: {
+                range?: "filtered" | "all";
+                status?: string;
+                submittedTo?: string;
+                submittedFrom?: string;
+                clauseNo?: string;
+                memberId?: string;
+                associationId?: string;
+                projectId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GroupStandardController_getOpinion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardOpinionDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_updateOpinion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupStandardOpinionUpdateBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardOpinionDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_deleteOpinion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GroupStandardController_handleOpinion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupStandardOpinionHandleBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardOpinionDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_listMembers: {
+        parameters: {
+            query?: {
+                sortOrder?: string;
+                sortBy?: string;
+                intentionStatus?: string;
+                sourceChannel?: string;
+                type?: string;
+                keyword?: string;
+                pageSize?: number;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardMemberListDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_createMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupStandardMemberBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardMemberDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_exportMembers: {
+        parameters: {
+            query?: {
+                range?: "filtered" | "all";
+                intentionStatus?: string;
+                sourceChannel?: string;
+                type?: string;
+                keyword?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GroupStandardController_updateMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupStandardMemberBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardMemberDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_deleteMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GroupStandardController_listAssociations: {
+        parameters: {
+            query?: {
+                sortOrder?: string;
+                sortBy?: string;
+                status?: string;
+                keyword?: string;
+                pageSize?: number;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardAssociationListDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_createAssociation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupStandardAssociationBodyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardAssociationDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_updateAssociation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupStandardAssociationBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardAssociationDto"];
+                };
+            };
+        };
+    };
+    GroupStandardController_setAssociationStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupStandardAssociationStatusBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupStandardAssociationDto"];
                 };
             };
         };

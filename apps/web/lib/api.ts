@@ -23,6 +23,7 @@ export async function refreshSession(): Promise<boolean> {
           mustChangePassword: data.mustChangePassword,
           homeMode: data.homeMode,
           homeModuleKey: data.homeModuleKey,
+          homeTabTitle: data.homeTabTitle,
         });
         return true;
       }

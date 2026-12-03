@@ -1,4 +1,4 @@
-﻿﻿'use client';
+﻿'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
@@ -64,7 +64,6 @@ import {
 import {
   featureForPath,
   findNavByPath,
-  hideHomeNavItem,
   resolveHomePath,
   scopeForPath,
   visibleNavGroups,
@@ -585,10 +584,8 @@ function AdminShellInner({
     permissions,
     extensions,
   );
-  const groups = hideHomeNavItem(
-    visibleNavGroups(permissions, features, extensions, menuSettings),
-    homePath,
-  );
+  // 与首页同路径的菜单项不再强制合并：是否显示由菜单设置（R-平台布局-005 / R-租户-004）决定。
+  const groups = visibleNavGroups(permissions, features, extensions, menuSettings);
   const current = findNavByPath(pathname, groups);
   const username = currentUsername();
   // 包装设计工作台占满主内容区（design/包装设计.md §9.1 / design/平台布局.md §1.5）；

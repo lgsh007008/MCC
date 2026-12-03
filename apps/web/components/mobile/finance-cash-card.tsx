@@ -25,6 +25,15 @@ export function FinanceCashCard({ entry }: { entry: MobileCashEntry }): React.Re
     entry.direction === 'transfer'
       ? `${entry.accountName} → ${entry.toAccountName ?? '—'}`
       : entry.accountName;
+  const footerText =
+    entry.category === 'purchase_payment' && entry.supplierName
+      ? `${entry.supplierName}${entry.note ? ` · ${entry.note}` : ''}`
+      : entry.category === 'sales_receipt' && entry.customerName
+        ? `${entry.customerName}${entry.note ? ` · ${entry.note}` : ''}`
+        : entry.note;
+  const footer = [footerText, entry.createdByName ? `登记人 ${entry.createdByName}` : '']
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <MobileListCard
@@ -33,13 +42,7 @@ export function FinanceCashCard({ entry }: { entry: MobileCashEntry }): React.Re
       topRight={FINANCE_CASH_DIRECTION_LABELS[entry.direction]}
       title={entry.category ? FINANCE_CASH_CATEGORY_LABELS[entry.category] : '无分类'}
       subtitle={accountText}
-      footer={
-        entry.category === 'purchase_payment' && entry.supplierName
-          ? `${entry.supplierName}${entry.note ? ` · ${entry.note}` : ''}`
-          : entry.category === 'sales_receipt' && entry.customerName
-            ? `${entry.customerName}${entry.note ? ` · ${entry.note}` : ''}`
-            : entry.note || undefined
-      }
+      footer={footer || undefined}
       amount={amountText}
       amountClassName={amountClass}
     />

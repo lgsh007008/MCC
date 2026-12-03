@@ -13,9 +13,9 @@ export class PermissionsController {
   constructor(private readonly rolesService: RolesService) {}
 
   @Get()
-  @ApiOperation({ summary: '权限目录（按领域分组，含可用标记）' })
+  @ApiOperation({ summary: '权限目录（按领域分组，含可用标记与数据范围资源）' })
   @ApiOkResponse({ type: PermissionCatalogDto })
   async list(): Promise<PermissionCatalogDto> {
-    return { groups: await this.rolesService.catalog() };
+    return this.rolesService.catalog();
   }
 }

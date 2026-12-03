@@ -10,6 +10,7 @@ import {
   purchaseInputSchema,
   type ApiSchemas,
 } from '@mcc/shared';
+import { OwnerSelect, useOwnerId } from '@/components/admin/owner-select';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
@@ -40,6 +41,8 @@ export interface MobilePurchaseFormInitial {
   settleAccountId: string | null;
   paidAmount: string | null;
   note: string;
+  ownerId?: string;
+  ownerName?: string;
 }
 
 interface SupplierOption {
@@ -70,6 +73,7 @@ export function MobilePurchaseForm({
   const router = useRouter();
   const queryClient = useQueryClient();
   const [supplierId, setSupplierId] = useState(initial?.supplierId ?? '');
+  const [ownerId, setOwnerId] = useOwnerId(initial?.ownerId);
   const [purchaseDate, setPurchaseDate] = useState(initial?.purchaseDate ?? localToday());
   const [deliveredTons, setDeliveredTons] = useState(initial?.deliveredTons ?? '');
   const [settledTons, setSettledTons] = useState(initial?.settledTons ?? '');
@@ -187,6 +191,7 @@ export function MobilePurchaseForm({
     setError(null);
     const parsed = purchaseInputSchema.safeParse({
       supplierId,
+      ownerId: ownerId || undefined,
       purchaseDate,
       deliveredTons,
       settledTons,
@@ -258,6 +263,16 @@ export function MobilePurchaseForm({
                         : `${option.code} ${option.name}${option.status === 'active' ? '' : '（已停用）'}`,
                   })),
                 ]}
+                className="h-12 w-full px-3 text-mobile-body"
+              />
+            </MobileField>
+
+            <MobileField label="负责人" htmlFor="mobilePurchaseOwner">
+              <OwnerSelect
+                id="mobilePurchaseOwner"
+                value={ownerId}
+                onChange={setOwnerId}
+                fallbackName={initial?.ownerName}
                 className="h-12 w-full px-3 text-mobile-body"
               />
             </MobileField>

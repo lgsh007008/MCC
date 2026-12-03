@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { PageFrame } from '@/components/admin/page-frame';
+import { OwnerSelect, useOwnerId } from '@/components/admin/owner-select';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -61,6 +62,8 @@ export interface SaleOrderFormInitial {
   saleDate: string;
   customerId: string;
   customerName: string;
+  ownerId?: string;
+  ownerName?: string;
   otherAmount: string;
   note: string;
   settlementMode: 'credit' | 'settled';
@@ -133,6 +136,7 @@ export function SaleOrderForm({
   const confirm = useConfirm();
   const [saleDate, setSaleDate] = useState(initial?.saleDate ?? localToday());
   const [customerId, setCustomerId] = useState(initial?.customerId ?? '');
+  const [ownerId, setOwnerId] = useOwnerId(initial?.ownerId);
   const [settlementMode, setSettlementMode] = useState<'credit' | 'settled'>(
     initial?.settlementMode ?? 'credit',
   );
@@ -309,6 +313,7 @@ export function SaleOrderForm({
     const payload = {
       saleDate,
       customerId,
+      ownerId: ownerId || undefined,
       otherAmount: normalizeMoney(otherAmount),
       note,
       settlementMode,
@@ -427,6 +432,15 @@ export function SaleOrderForm({
                       : `${option.code} ${option.name}${option.status === 'active' ? '' : '（已停用）'}`,
                 })),
               ]}
+              className="w-full max-w-72"
+            />
+          </Field>
+          <Field label="负责人" htmlFor="orderOwner">
+            <OwnerSelect
+              id="orderOwner"
+              value={ownerId}
+              onChange={setOwnerId}
+              fallbackName={initial?.ownerName}
               className="w-full max-w-72"
             />
           </Field>

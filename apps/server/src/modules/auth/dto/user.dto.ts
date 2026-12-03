@@ -26,6 +26,15 @@ export class UserListDto {
   quota!: UserQuotaDto;
 }
 
+export class UserOptionDto {
+  @ApiProperty({ type: String, description: '账号 id' }) id!: string;
+  @ApiProperty({ type: String, description: '姓名/显示名' }) name!: string;
+}
+
+export class UserOptionListDto {
+  @ApiProperty({ type: () => [UserOptionDto] }) items!: UserOptionDto[];
+}
+
 export class UserCreateBodyDto {
   @ApiProperty({ type: String, description: '姓名/显示名（租户内唯一）', example: '张三' })
   username!: string;

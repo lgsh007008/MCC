@@ -18,6 +18,7 @@ describe('供应商列表排序（契约/集成）', () => {
   let prisma: PrismaService;
   let db: PrismaService['client'];
   let accessToken: string;
+  let userId: string;
   const username = `it-supplier-user-${Date.now()}`;
   const password = 'Secret#12345';
   const namePrefix = `it-supplier-${Date.now()}`;
@@ -31,7 +32,7 @@ describe('供应商列表排序（契约/集成）', () => {
     await app.init();
     prisma = app.get(PrismaService);
     db = scopedClient(prisma.client);
-    await db.user.create({
+    const user = await db.user.create({
       data: {
         tenantId: TEST_TENANT_ID,
         username,
@@ -41,6 +42,7 @@ describe('供应商列表排序（契约/集成）', () => {
         roleId: await testRoleId(db, 'SALES'),
       },
     });
+    userId = user.id;
     const login = await request(app.getHttpServer()).post(`/${API_PREFIX}/auth/login`).send({
       phone: testPhone(username),
       password,
@@ -52,6 +54,7 @@ describe('供应商列表排序（契约/集成）', () => {
   afterAll(async () => {
     await db.supplier.deleteMany({ where: { name: { startsWith: 'it-supplier-' } } });
     await db.user.deleteMany({ where: { username: { startsWith: 'it-supplier-user-' } } });
+    await db.role.deleteMany({ where: { code: { startsWith: 'IT_SUPPLIER_SELF_' } } });
     await db.eventLog.deleteMany({ where: { actorUsername: username } });
     await app.close();
   });
@@ -64,7 +67,13 @@ describe('供应商列表排序（契约/集成）', () => {
     const existing = await db.supplier.findFirst({ where: { code: 'SP-99999' } });
     if (!existing) {
       await db.supplier.create({
-        data: { tenantId: TEST_TENANT_ID, code: 'SP-99999', name: boundaryName },
+        data: {
+          tenantId: TEST_TENANT_ID,
+          code: 'SP-99999',
+          name: boundaryName,
+          ownerId: userId,
+          ownerName: username,
+        },
       });
     }
     const res = await auth(http().post(`/${API_PREFIX}/suppliers`)).send({ name: boundaryName });
@@ -119,5 +128,77 @@ describe('供应商列表排序（契约/集成）', () => {
       newerName,
       olderName,
     ]);
+  });
+
+  it('数据范围：查看仅本人时列表不返回他人供应商，详情 404，写 403', async () => {
+    const stamp = Date.now();
+    const role = await db.role.create({
+      data: {
+        tenantId: TEST_TENANT_ID,
+        code: `IT_SUPPLIER_SELF_${stamp}`,
+        name: `IT 供应商仅本人 ${stamp}`,
+      },
+    });
+    await db.rolePermission.createMany({
+      data: ['supplier:view', 'supplier:manage'].map((scope) => ({
+        tenantId: TEST_TENANT_ID,
+        roleId: role.id,
+        scope,
+      })),
+    });
+    await db.roleDataScope.createMany({
+      data: [
+        { tenantId: TEST_TENANT_ID, roleId: role.id, scope: 'supplier:view', scopeType: 'SELF' },
+        { tenantId: TEST_TENANT_ID, roleId: role.id, scope: 'supplier:manage', scopeType: 'SELF' },
+      ],
+    });
+    const selfUsername = `it-supplier-user-self-${stamp}`;
+    await db.user.create({
+      data: {
+        tenantId: TEST_TENANT_ID,
+        username: selfUsername,
+        phone: testPhone(selfUsername),
+        passwordHash: await hash(password),
+        role: 'SALES',
+        roleId: role.id,
+      },
+    });
+    const login = await request(app.getHttpServer())
+      .post(`/${API_PREFIX}/auth/login`)
+      .send({ phone: testPhone(selfUsername), password, rememberMe: false });
+    expect(login.status).toBe(200);
+    const selfToken = login.body.accessToken as string;
+
+    const createdRes = await auth(http().post(`/${API_PREFIX}/suppliers`)).send({
+      name: `${namePrefix}-数据范围`,
+    });
+    expect(createdRes.status).toBe(201);
+    expect(createdRes.body.ownerId).toBeTruthy();
+    expect(createdRes.body.ownerName).toBe(username);
+
+    const list = await request(app.getHttpServer())
+      .get(`/${API_PREFIX}/suppliers`)
+      .query({ page: 1, pageSize: 20 })
+      .set('Authorization', `Bearer ${selfToken}`);
+    expect(list.status).toBe(200);
+    expect(list.body.total).toBe(0);
+
+    const detail = await request(app.getHttpServer())
+      .get(`/${API_PREFIX}/suppliers/${createdRes.body.id}`)
+      .set('Authorization', `Bearer ${selfToken}`);
+    expect(detail.status).toBe(404);
+
+    const update = await request(app.getHttpServer())
+      .put(`/${API_PREFIX}/suppliers/${createdRes.body.id}`)
+      .set('Authorization', `Bearer ${selfToken}`)
+      .send({ name: `${namePrefix}-越权`, contact: '', note: '' });
+    expect(update.status).toBe(403);
+    expect(update.body.code).toBe('DATA_SCOPE_FORBIDDEN');
+
+    const status = await request(app.getHttpServer())
+      .patch(`/${API_PREFIX}/suppliers/${createdRes.body.id}/status`)
+      .set('Authorization', `Bearer ${selfToken}`)
+      .send({ status: 'inactive' });
+    expect(status.status).toBe(403);
   });
 });

@@ -42,7 +42,7 @@ modules/finance/
 | 表 | 字段要点 | 备注 |
 | --- | --- | --- |
 | `finance_accounts` | 账户编号（唯一）、名称、类型（对公/对私）、渠道、期初余额、启用状态 | 编号唯一按租户复合；列表不返回已删除账户（软删 `deletedAt`），历史流水保留账户名、编号不回收；余额不落库、按流水实时计算；类型与渠道级联，服务端校验组合 |
-| `finance_cash_entries` | 流水编号（唯一）、方向（进账 / 出账 / 内部转账）、发生日期、金额（正数）、账户 id + 账户名快照、转入账户 id + 转入账户名快照（转账）、收支分类、客户 id + 客户名快照、供应商 id + 供应商名快照、方式、备注、源单类型 / id / 编号 | 账户 / 转入账户外键；**账户名与转入账户名在登记时快照**，账户改名或软删不改变历史流水展示；`occurred_date`、`account_id`、`customer_id`、`supplier_id`、`category` 建索引；软删除；源单唯一 `(tenant_id, source_type, source_id)`，手工流水三列 NULL；方式由账户渠道推导 |
+| `finance_cash_entries` | 流水编号（唯一）、方向（进账 / 出账 / 内部转账）、发生日期、金额（正数）、账户 id + 账户名快照、转入账户 id + 转入账户名快照（转账）、收支分类、客户 id + 客户名快照、供应商 id + 供应商名快照、方式、备注、源单类型 / id / 编号、**登记人（`created_by_id` + `created_by_name`）** | 账户 / 转入账户外键；**账户名与转入账户名在登记时快照**，账户改名或软删不改变历史流水展示；`occurred_date`、`account_id`、`customer_id`、`supplier_id`、`category` 建索引；软删除；源单唯一 `(tenant_id, source_type, source_id)`，手工流水三列 NULL；方式由账户渠道推导；登记人用于数据范围归属 |
 | `sale_orders` | 结算方式（`CREDIT` / `SETTLED`）、实收金额（`received_amount`）、收款账户 id 快照 | 合计金额仍为原价；现结时实收默认合计、可改 |
 
 - 枚举 `finance_cash_category`：`SALES_RECEIPT` / `OTHER_REVENUE` / `LOAN_IN` / `PURCHASE_PAYMENT` / `LABOR_COST` / `OPERATING_EXPENSE` / `ASSET_PURCHASE` / `LOAN_REPAY`；接口层用小写（`sales_receipt` 等）；内部转账为 NULL
@@ -54,7 +54,19 @@ modules/finance/
 - 金额 `Decimal(18,2)`：流水与销售单实收均存**正数**（方向 / 状态决定语义），禁止浮点
 - **源单唯一约束**：`finance_cash_entries` 为 `(tenant_id, source_type, source_id)`；手工流水对应列为 NULL，Postgres 唯一索引允许任意多个 NULL
 - 删除 = 软删除（`deleted_at` 落值）；销售单删除时其收款流水一并软删；流水删除后余额自动回退
-- 不存汇总快照：收支汇总、资金汇总、账户余额、应收全部实时聚合
+- **登记人**：手工流水取当前登录人；源单派生流水取当次操作源单的账号；编辑不改变原登记人
+
+### 2.1 数据范围资源（ADR-021）
+
+| resource | label | scopeMode | ownerField | parentResource |
+| --- | --- | --- | --- | --- |
+| `finance:cash_entry` | 资金流水 | OWNED | `createdById` | — |
+| `finance:account` | 资金账户 | SHARED | — | — |
+
+- 流水列表、合计、详情与写操作按 `finance:view` / `finance:manage` 的解析范围过滤；详情范围外返回 404，更新 / 删除范围外返回 403。
+- 资金账户为租户共享主数据，保持 `SHARED`；账户列表、账户余额与资金总额不随流水数据范围收窄。
+- 收支汇总、期间收付与应收 / 应付为跨域经营口径，按租户全量聚合，不随流水数据范围收窄（权限仍由 `finance:view` 控制）。
+- 存量流水由迁移回填登记人：源单流水取源单负责人，手工流水取租户管理员（无管理员时取最早创建的启用账号）。
 
 ## 3. 计算规则（纯函数，`packages/shared`）
 
@@ -82,8 +94,8 @@ modules/finance/
 | account-create | `POST /api/v1/finance/accounts` | 新建账户（类型 / 渠道级联 / 期初余额 / 启用状态） |
 | account-update | `PUT /api/v1/finance/accounts/:id` | 更新账户（名称 / 类型 / 渠道 / 期初 / 启用；状态切换由列表行操作提交整行字段） |
 | account-remove | `DELETE /api/v1/finance/accounts/:id` | 删除账户（软删除；历史流水保留账户名，编号不复用） |
-| cash-entries | `GET /api/v1/finance/cash-entries` | 流水列表（筛选：方向、收支分类、账户（含转入）、客户、日期区间；分页；`summary` 含进账 / 出账 / 净额）；每行含 `sourceType` / `sourceId` / `sourceCode` / `sourceLabel`（销售单 / 采购单）与 `editable`（源单流水 false、手工流水 true） |
-| cash-entries/:id | `GET /api/v1/finance/cash-entries/:id` | 单条流水详情（字段同列表行，含来源三列、`sourceLabel` 与 `editable`；移动端详情 / 编辑页使用） |
+| cash-entries | `GET /api/v1/finance/cash-entries` | 流水列表（筛选：方向、收支分类、账户（含转入）、客户、日期区间；分页；`summary` 含进账 / 出账 / 净额）；按 `finance:view` 数据范围过滤；每行含 `sourceType` / `sourceId` / `sourceCode` / `sourceLabel`（销售单 / 采购单）、`createdById` / `createdByName` 与 `editable`（源单流水 false、手工流水 true） |
+| cash-entries/:id | `GET /api/v1/finance/cash-entries/:id` | 单条流水详情（字段同列表行，含来源三列、登记人、`sourceLabel` 与 `editable`；范围外返回 404） |
 | cash-create | `POST /api/v1/finance/cash-entries` | 登记手工流水（分类按方向必选；销售回款挂客户，其他收入 / 借款不挂；出账写备注；转账选转入账户；方式由账户渠道推导） |
 | cash-update | `PUT /api/v1/finance/cash-entries/:id` | 更新手工流水（源单流水拒绝，400） |
 | cash-remove | `DELETE /api/v1/finance/cash-entries/:id` | 删除手工流水（软删除，余额回退；源单流水拒绝） |
@@ -104,13 +116,13 @@ modules/finance/
 ## 7. 前端实现节（web）
 
 - 汇总页（`/admin/finance/summary`，聚合页 + 页内 Tab）：顶部两个 Tab「经营收支 / 资金收付」，状态写入 `?tab=funds`，默认经营收支；日期为两个 Tab **共用的一份 state**（`filters` 输入 + `applied` 已查询），切 Tab 保留已查询区间、未提交输入丢弃；Tab 1 展示总收入 / 总支出 / 净额三卡 + 分类小计表（销售收入、其他收入、采购支出、工资、费用），说明区为同一段小字——定位句后接「N 张销售单 / M 张采购单 / K 条收支流水」，右侧只放「分类口径说明」按钮（打开 `components/finance/business-summary-help-dialog.tsx`：`sm:max-w-[520px]`，三组信息条——怎么算 / 五个分类 / 为什么不含其余分类 + 收尾句，底部只有关闭；标题与底部操作固定、仅中部内容滚动）；Tab 2 展示四卡同排（期间进账 / 期间出账 / 净流入 + 「当前资金总额 · 此刻」，`grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4`；第四卡 `border-l-2 border-l-primary/40 bg-muted/40`，金额 `text-xl xl:text-2xl`，下方小字「不随日期筛选变化」，取 `cash.totalFunds`）+ 各账户余额列表（账户编号、名称、类型 / 渠道、当前余额、状态，不含期初余额），说明区右为「资金口径说明」按钮（打开 `components/finance/cash-summary-help-dialog.tsx`：三组信息条——怎么算 / 净流入为什么不等于资金总额 / 哪些钱进哪些不进 + 收尾句；同样固定标题与底部操作、仅中部内容滚动）；两个口径弹窗共用 `components/ui/help-dialog.tsx`（`HelpDialogShell` / `HelpSection` / `HelpRow`，生产域的库存 / 材料毛利 / 盘点口径弹窗同样复用）：`HelpDialogShell` 的 `DialogContent` 为 `flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0`，标题 `shrink-0 border-b`（`pr-12` 让开右上角关闭按钮），内容区 `scroll-area min-h-0 flex-1 overflow-y-auto`（平台滚动条样式），底部 `shrink-0 border-t`，头尾固定、仅中部滚动；查询 / 重置作用于共用筛选；根容器 `flex h-full min-h-0 flex-col`，内容铺满
-- 资金流水页（`/admin/finance/cash`，主从列表页模式）：根容器 `flex h-full min-h-0 overflow-hidden rounded-lg border border-border bg-card`（单一面板）。左栏 `w-60 shrink-0 border-r border-border flex flex-col`：卡片头「资金账户」标题左 + `新增账户`（outline sm）右；列表首项「全部」默认选中，单行左「全部账户」右账户数 / 启用数摘要，不显示金额并加粗；账户行为单行：名称按钮（`flex-1 truncate` + `title`，内含名称与启用 / 停用标签，点名称或状态均筛选）+ 行尾「⋯」`MoreHorizontal` 触发按钮（`icon-sm` ghost，`aria-label="账户操作"`，点击不触发筛选）；不显示金额、编号、渠道、期初；选中态 `bg-muted` + 左侧竖条；「⋯」菜单（`DropdownMenuContent align="end"`）= 查看详情 / 编辑 / 停用（二次确认）或启用（不确认）/ 删除（`destructive`，二次确认）；点击行即设置右栏 `accountId` 条件并回第 1 页；左栏数据来自 `/finance/accounts`，随流水变更同步刷新。右栏 `min-w-0 flex-1` 沿用列表页：筛选按「方向、收支分类、日期区间、客户、供应商」顺序排列（无账户下拉，往来单位居末）；收支分类与方向级联（取 `FINANCE_CASH_CATEGORIES_BY_DIRECTION`，方向为空列全部，进账 / 出账只列各自子集；内部转账无分类——分类值清空且 `Select` 置 `disabled`、只显示「内部转账无分类」，切回进账 / 出账恢复可选）；客户筛选只作用于销售回款、供应商筛选只作用于采购付款（方向不符时结果自然为空）；列 = 编号（主色按钮，点击打开详情）、发生日期、方向、账户（内部转账显示「转出 → 转入」）、收支分类、客户（仅销售回款）、供应商（仅采购付款）、备注、金额（进 +、出 −，右对齐着色）、来源、操作；**源单流水行只读**（显示来源，只有查看），手工流水可查看 / 编辑 / 删除；合计行与表头逐列对齐（`TableFooter` 加 `bg-muted [&_td]:bg-muted`）：`合计` 单元格 `colSpan={8}` 覆盖编号至备注列，金额列放 `进账 / 出账`（右对齐），来源列放 `净额`，操作列补一个空 `TableCell`，保证合计行格数与 11 列表头一致、背景覆盖到表格右缘；分页同列表页；`登记流水` 为主操作，弹窗默认账户 = 左栏选中项（「全部」取第一个启用账户）；重置 = 清空方向、分类、客户、供应商与日期 + 左栏回「全部」+ 回第 1 页。账户与流水弹窗（`components/finance/finance-account-form.tsx`、`finance-cash-entry-form.tsx`）保存后关闭并刷新两栏；账户弹窗同为 `sm:max-w-[720px]`、`p-6`、双列网格（名称整行，类型 / 渠道一行，期初余额整行）；状态字段移出表单，由左栏「⋯」菜单独占，删除经 `DELETE /finance/accounts/:id` 软删；账户类型与渠道级联（类型变更时渠道重置为「银行」）；表格超宽时按列表页在表格容器内滚动
-- 资金流水弹窗：`sm:max-w-[720px]`、`p-6`、双列网格（`gap-x-6 gap-y-5`），标签宽 96px、控件占满所在列；顶部为进账 / 出账 / 内部转账模式切换；收支分类在进账时三选一（销售回款 / 其他收入 / 借款），出账时五选一（采购付款 / 工资 / 费用 / 资产购置 / 还款），内部转账无分类；仅「销售回款」显示客户下拉且必选，仅「采购付款」显示供应商下拉且必选，其他分类不显示往来单位；方式由账户渠道推导，不单独录入
+- 资金流水页（`/admin/finance/cash`，主从列表页模式）：根容器 `flex h-full min-h-0 overflow-hidden rounded-lg border border-border bg-card`（单一面板）。左栏 `w-60 shrink-0 border-r border-border flex flex-col`：卡片头「资金账户」标题左 + `新增账户`（outline sm）右；列表首项「全部」默认选中，单行左「全部账户」右账户数 / 启用数摘要，不显示金额并加粗；账户行为单行：名称按钮（`flex-1 truncate` + `title`，内含名称与启用 / 停用标签，点名称或状态均筛选）+ 行尾「⋯」`MoreHorizontal` 触发按钮（`icon-sm` ghost，`aria-label="账户操作"`，点击不触发筛选）；不显示金额、编号、渠道、期初；选中态 `bg-muted` + 左侧竖条；「⋯」菜单（`DropdownMenuContent align="end"`）= 查看详情 / 编辑 / 停用（二次确认）或启用（不确认）/ 删除（`destructive`，二次确认）；点击行即设置右栏 `accountId` 条件并回第 1 页；左栏数据来自 `/finance/accounts`，随流水变更同步刷新。右栏 `min-w-0 flex-1` 沿用列表页：筛选按「方向、收支分类、日期区间、客户、供应商」顺序排列（无账户下拉，往来单位居末）；收支分类与方向级联（取 `FINANCE_CASH_CATEGORIES_BY_DIRECTION`，方向为空列全部，进账 / 出账只列各自子集；内部转账无分类——分类值清空且 `Select` 置 `disabled`、只显示「内部转账无分类」，切回进账 / 出账恢复可选）；客户筛选只作用于销售回款、供应商筛选只作用于采购付款（方向不符时结果自然为空）；列 = 编号（主色按钮，点击打开详情）、发生日期、方向、账户（内部转账显示「转出 → 转入」）、收支分类、客户（仅销售回款）、供应商（仅采购付款）、备注、金额（进 +、出 −，右对齐着色）、来源、登记人、操作；**源单流水行只读**（显示来源，只有查看），手工流水可查看 / 编辑 / 删除；合计行与表头逐列对齐（`TableFooter` 加 `bg-muted [&_td]:bg-muted`）：`合计` 单元格 `colSpan={8}` 覆盖编号至备注列，金额列放 `进账 / 出账`（右对齐），来源列放 `净额`，登记人与操作列各补一个空 `TableCell`，保证合计行格数与 12 列表头一致、背景覆盖到表格右缘；分页同列表页；`登记流水` 为主操作，弹窗默认账户 = 左栏选中项（「全部」取第一个启用账户）；重置 = 清空方向、分类、客户、供应商与日期 + 左栏回「全部」+ 回第 1 页。账户与流水弹窗（`components/finance/finance-account-form.tsx`、`finance-cash-entry-form.tsx`）保存后关闭并刷新两栏；账户弹窗同为 `sm:max-w-[720px]`、`p-6`、双列网格（名称整行，类型 / 渠道一行，期初余额整行）；状态字段移出表单，由左栏「⋯」菜单独占，删除经 `DELETE /finance/accounts/:id` 软删；账户类型与渠道级联（类型变更时渠道重置为「银行」）；表格超宽时按列表页在表格容器内滚动
+- 资金流水弹窗：`sm:max-w-[720px]`、`p-6`、双列网格（`gap-x-6 gap-y-5`），标签宽 96px、控件占满所在列；顶部为进账 / 出账 / 内部转账模式切换；收支分类在进账时三选一（销售回款 / 其他收入 / 借款），出账时五选一（采购付款 / 工资 / 费用 / 资产购置 / 还款），内部转账无分类；仅「销售回款」显示客户下拉且必选，仅「采购付款」显示供应商下拉且必选，其他分类不显示往来单位；方式由账户渠道推导，不单独录入；登记人自动取当前登录人，不在表单中提供选择
 - 资金流水弹窗的客户 / 供应商下拉：只列启用项；编辑历史流水时若往来单位已停用 / 删除，经对应详情补快照，保证可保存（与销售单 / 采购单表单同法）
-- 详情弹窗：`components/finance/finance-account-detail-dialog.tsx`（编号、名称、类型、渠道、期初余额、当前余额、状态，`sm:max-w-[640px]` + `grid grid-cols-2`；编辑 = 关闭详情后打开账户弹窗）；`components/finance/finance-cash-entry-detail-dialog.tsx`（编号、发生日期、方向、金额、账户 / 转入账户、收支分类、客户、供应商、方式、来源、备注；两列信息条，备注 `col-span-2` 且 `whitespace-pre-wrap break-words`，容器与值 `min-w-0` 防长串溢出；编辑 = 关闭详情后打开流水弹窗，仅手工流水）；左栏「⋯」菜单的查看详情、右栏编号点击与行内查看均打开对应详情，详情与编辑不嵌套
+- 详情弹窗：`components/finance/finance-account-detail-dialog.tsx`（编号、名称、类型、渠道、期初余额、当前余额、状态，`sm:max-w-[640px]` + `grid grid-cols-2`；编辑 = 关闭详情后打开账户弹窗）；`components/finance/finance-cash-entry-detail-dialog.tsx`（编号、发生日期、方向、金额、账户 / 转入账户、收支分类、客户、供应商、方式、来源、登记人、备注；两列信息条，备注 `col-span-2` 且 `whitespace-pre-wrap break-words`，容器与值 `min-w-0` 防长串溢出；编辑 = 关闭详情后打开流水弹窗，仅手工流水）；左栏「⋯」菜单的查看详情、右栏编号点击与行内查看均打开对应详情，详情与编辑不嵌套
 - 弹窗操作反馈：账户与资金流水表单的校验 / 保存错误统一用 `InlineFeedback variant="compact"` 显示在弹窗内；`!response.ok` 用 `apiErrorMessage(error, response.status)` 读取服务端文案，网络异常用 `networkErrorMessage()`；规则见 `design/平台布局.md`
 - 路由与菜单：菜单「财务」分组两项（资金流水 / 收支汇总）随 `design/平台布局.md` §1.3 静态配置登记；`scopeForPath` 对 `/admin/finance/*` 返回 `finance:view`（写操作按钮按 `finance:manage` 裁剪）；财务另建移动页（见下条）。
-- 移动页（`/m/finance`、`/m/finance/cash`、`/m/finance/cash/new`、`/m/finance/cash/[id]`、`/m/finance/cash/[id]/edit`、`/m/finance/summary`）：`/m` 入口卡片按 `useCan('finance:view')` 裁剪（与客户 / 销售单移动页同法，不走 `scopeForPath`）；`/m/finance` 为二级入口（两个 48px 大按钮）；资金流水页顶部账户下拉取 `/finance/accounts`（「全部账户」+ 启用项），列表取 `/finance/cash-entries`（`pageSize: 20` + 加载更多，筛选含账户、日期、方向、分类；移动端不设客户 / 供应商筛选），卡片组件 `components/mobile/finance-cash-card.tsx`（采购付款卡片显示供应商）；登记 / 编辑表单 `components/mobile/finance-cash-entry-form.tsx`（单列、控件 `h-12`、方向用 `Segmented`、分类按 `FINANCE_CASH_CATEGORIES_BY_DIRECTION` 级联、内部转账禁用分类、销售回款显示客户下拉、采购付款显示供应商下拉、金额 `inputMode="decimal"`、日期 `size="touch"`），写 `POST` / `PUT /finance/cash-entries`，源单流水不提供编辑删除；详情 `app/m/finance/cash/[id]/page.tsx` 只读 + 手工流水编辑 / 删除（`useConfirm`）；收支汇总页 `app/m/finance/summary/page.tsx` 复用 `/finance/summary` 与 `/finance/cash-summary`，Tab 用 `Segmented` 写 `?tab=funds`，口径弹窗复用 `business-summary-help-dialog` / `cash-summary-help-dialog`；经营收支说明区与 PC 同口径——定位句整段（含采购按采购单确认、工资费用按实付）在上，「口径说明」按钮在下；分类小计卡顶部「本期计入 N 张销售单、M 张采购单、K 条收支流水」；移动页均不新增后端接口。
+- 移动页（`/m/finance`、`/m/finance/cash`、`/m/finance/cash/new`、`/m/finance/cash/[id]`、`/m/finance/cash/[id]/edit`、`/m/finance/summary`）：`/m` 入口卡片按 `useCan('finance:view')` 裁剪（与客户 / 销售单移动页同法，不走 `scopeForPath`）；`/m/finance` 为二级入口（两个 48px 大按钮）；资金流水页顶部账户下拉取 `/finance/accounts`（「全部账户」+ 启用项），列表取 `/finance/cash-entries`（`pageSize: 20` + 加载更多，筛选含账户、日期、方向、分类；移动端不设客户 / 供应商筛选），卡片组件 `components/mobile/finance-cash-card.tsx`（采购付款卡片显示供应商，底部显示登记人）；登记 / 编辑表单 `components/mobile/finance-cash-entry-form.tsx`（单列、控件 `h-12`、方向用 `Segmented`、分类按 `FINANCE_CASH_CATEGORIES_BY_DIRECTION` 级联、内部转账禁用分类、销售回款显示客户下拉、采购付款显示供应商下拉、金额 `inputMode="decimal"`、日期 `size="touch"`），写 `POST` / `PUT /finance/cash-entries`，源单流水不提供编辑删除；详情 `app/m/finance/cash/[id]/page.tsx` 只读 + 手工流水编辑 / 删除（`useConfirm`），展示登记人；收支汇总页 `app/m/finance/summary/page.tsx` 复用 `/finance/summary` 与 `/finance/cash-summary`，Tab 用 `Segmented` 写 `?tab=funds`，口径弹窗复用 `business-summary-help-dialog` / `cash-summary-help-dialog`；经营收支说明区与 PC 同口径——定位句整段（含采购按采购单确认、工资费用按实付）在上，「口径说明」按钮在下；分类小计卡顶部「本期计入 N 张销售单、M 张采购单、K 条收支流水」；移动页均不新增后端接口。
 
 ## 8. 后置边界（本轮不建）
 
@@ -132,6 +144,7 @@ modules/finance/
 8. 本轮（采购与应付）：新建 `suppliers`、`purchase_orders` 表；`finance_cash_entries` 增加 `supplier_id`（可空、外键 `SET NULL`）、`supplier_name` 快照与 `(tenant_id, supplier_id)` 索引；系统无历史采购单与采购付款流水，无需回填；
 9. 本轮（账户名快照）：`finance_cash_entries` 增加 `account_name` / `to_account_name`（非空、默认 `''`），从 `finance_accounts` 按 `account_id` / `to_account_id` 回填（含已软删账户）；无对应账户的历史行保持空串，页面按「—」展示；
 10. 迁移后重建 Prisma Client、OpenAPI 与 web client。
+11. 本轮（登记人）：`finance_cash_entries` 增加 `created_by_id`（非空）、`created_by_name`（非空、默认 `''`）与 `(tenant_id, created_by_id)` 索引；源单流水按 `source_type` 关联销售单 / 采购单负责人回填，手工流水回填租户管理员（无管理员时取最早创建的启用账号）。
 
 ---
 
@@ -265,6 +278,14 @@ modules/finance/
 | 位置 | 类型 | 原本 | 现在 | 原因 |
 | --- | --- | --- | --- | --- |
 | 全文 | 复核 | — | 跨日提交前复核正文与实现一致 | 工作跨日，按日分节留痕 |
+
+### v20261203
+
+| 位置 | 类型 | 原本 | 现在 | 原因 |
+| --- | --- | --- | --- | --- |
+| 2.1 数据范围资源 | 新增 | — | 登记 `finance:cash_entry` / `finance:account`（均 `SHARED`；P2 流水升级 `OWNED` / `createdById`，账户保持共享） | ADR-021 / R-账号与权限-008：业务模块必须登记数据范围资源 |
+| 2 数据模型 / 2.1 / 5 接口 / 7 前端 / 9 迁移 | 修改 | 流水为共享数据，无登记人；数据范围只允许 `ALL` | 流水升级 `OWNED`（`createdById`），新增 `created_by_id` / `created_by_name`；手工流水登记人取当前登录人、源单流水取操作账号；列表 / 合计 / 详情 / 写操作按范围收窄，详情越权 404、写越权 403；账户、余额、收支汇总与应收应付保持租户全量；详情与列表展示登记人；存量按源单负责人 / 管理员回填 | finance 流水需要按登记人收窄，账户作为共享主数据保持不变 |
+| 7 前端 · 资金流水合计行 | 修改 | 合计 `colSpan={9}` 覆盖编号至登记人列 | 合计 `colSpan={8}` 覆盖编号至备注列，金额列进账 / 出账、来源列净额，登记人与操作列补空 | 12 列表头下保证合计行格数与列对齐 |
 
 ---
 

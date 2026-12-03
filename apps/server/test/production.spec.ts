@@ -172,10 +172,11 @@ describe('生产与库存接口（契约/集成）', () => {
     await db.inventoryAdjustment.deleteMany({ where: { id: { in: adjustmentIds } } });
     await db.customer.deleteMany({ where: { name: { startsWith: 'it-production-' } } });
     await db.user.deleteMany({
-      where: { username: { in: [username, adminName, workerName, financeName] } },
+      where: { username: { startsWith: 'it-production-' } },
     });
+    await db.role.deleteMany({ where: { code: { startsWith: 'IT_PRODUCTION_SELF_' } } });
     await db.eventLog.deleteMany({
-      where: { actorUsername: { in: [username, adminName, workerName, financeName] } },
+      where: { actorUsername: { startsWith: 'it-production-' } },
     });
     await app.close();
   });
@@ -833,5 +834,57 @@ describe('生产与库存接口（契约/集成）', () => {
           .send(outputBody('2099-01-07'))
       ).status,
     ).toBe(403);
+  });
+
+  it('数据范围：盘点记录按操作人收窄，列表不含他人、详情 404', async () => {
+    const role = await db.role.create({
+      data: {
+        tenantId: TEST_TENANT_ID,
+        code: `IT_PRODUCTION_SELF_${stamp}`,
+        name: `IT 盘点仅本人 ${stamp}`,
+      },
+    });
+    await db.rolePermission.createMany({
+      data: ['inventory:view', 'inventory:manage'].map((scope) => ({
+        tenantId: TEST_TENANT_ID,
+        roleId: role.id,
+        scope,
+      })),
+    });
+    await db.roleDataScope.createMany({
+      data: [
+        { tenantId: TEST_TENANT_ID, roleId: role.id, scope: 'inventory:view', scopeType: 'SELF' },
+        { tenantId: TEST_TENANT_ID, roleId: role.id, scope: 'inventory:manage', scopeType: 'SELF' },
+      ],
+    });
+    const selfUsername = `it-production-self-${stamp}`;
+    await db.user.create({
+      data: {
+        tenantId: TEST_TENANT_ID,
+        username: selfUsername,
+        phone: testPhone(selfUsername),
+        passwordHash: await hash(password),
+        role: 'SALES',
+        roleId: role.id,
+      },
+    });
+    const selfToken = await login(selfUsername);
+
+    const list = await http()
+      .get(`/${API_PREFIX}/inventory/counts`)
+      .set(auth(selfToken))
+      .query({ page: 1, pageSize: 20 });
+    expect(list.status).toBe(200);
+    expect(list.body.total).toBe(0);
+
+    const existing = await db.inventoryAdjustment.findFirst({
+      where: { type: 'COUNT', deletedAt: null },
+      select: { id: true },
+    });
+    expect(existing).toBeTruthy();
+    const detail = await http()
+      .get(`/${API_PREFIX}/inventory/counts/${existing!.id}`)
+      .set(auth(selfToken));
+    expect(detail.status).toBe(404);
   });
 });

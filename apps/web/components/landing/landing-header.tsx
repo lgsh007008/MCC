@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 // 公开页顶部（product/落地页.md R-落地页-001 / 005）：
 // 紧凑悬浮卡片导航，品牌与锚点左对齐、CTA 靠右；滚动后略收缩并加深投影。
 // 移动端保持现有行为：隐藏锚点，只保留品牌与登录 / 注册。
-// mode：home = 商业化平台首页；solution = 木包装行业方案页（多一个「返回首页」）。
+// mode：home = AI 原型产品化服务首页（免费评估）；solution = 木包装行业方案页（免费注册）。
 export function LandingHeader({
   mode = 'solution',
 }: {
@@ -17,10 +17,10 @@ export function LandingHeader({
   const navItems =
     mode === 'home'
       ? ([
-          ['#platform', '平台'],
-          ['#capabilities', '能力'],
-          ['#solutions', '行业方案'],
-          ['#start', '开通方式'],
+          ['#why', '为什么'],
+          ['#method', '怎么做'],
+          ['#cases', '实际案例'],
+          ['#process', '合作流程'],
         ] as const)
       : ([
           ['#chain', '全链路'],
@@ -95,12 +95,21 @@ export function LandingHeader({
           >
             登录
           </Link>
-          <Link
-            href="/register"
-            className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-          >
-            免费注册
-          </Link>
+          {mode === 'home' ? (
+            <Link
+              href="#contact"
+              className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+            >
+              免费评估
+            </Link>
+          ) : (
+            <Link
+              href="/register"
+              className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+            >
+              免费注册
+            </Link>
+          )}
         </div>
       </div>
     </header>

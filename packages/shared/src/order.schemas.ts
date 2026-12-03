@@ -43,6 +43,8 @@ export type SaleOrderItemUpdateInput = z.infer<typeof saleOrderItemUpdateSchema>
 const saleOrderBaseFields = {
   saleDate: saleDateSchema,
   customerId: z.string().uuid('请选择客户'),
+  // 负责人（ADR-021）：未传时服务端取当前登录人；编辑未传保留原负责人
+  ownerId: z.string().uuid().optional(),
   otherAmount: z.string().regex(decimal2Re, '其他金额须为非负数、最多 2 位小数').default('0'),
   note: z.string().trim().max(500).default(''),
 };

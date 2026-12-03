@@ -23,6 +23,12 @@ import {
 import { problem } from '../../common/http-problem.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { currentTenantId } from '../../common/prisma-tenant.extension.js';
+import type { AuthUser } from '../../common/decorators/current-user.decorator.js';
+import {
+  assertRowInDataScope,
+  dataScopeOwnerIds,
+  isRowInDataScope,
+} from '../auth/index.js';
 import { CustomerService } from '../customer/index.js';
 import { SupplierService } from '../supplier/index.js';
 import type { FinanceSummaryDto } from './dto/finance.dto.js';
@@ -175,6 +181,8 @@ interface CashEntryRow {
   sourceType: string | null;
   sourceId: string | null;
   sourceCode: string | null;
+  createdById: string;
+  createdByName: string;
 }
 
 const CASH_ENTRY_SELECT = {
@@ -197,6 +205,8 @@ const CASH_ENTRY_SELECT = {
   sourceType: true,
   sourceId: true,
   sourceCode: true,
+  createdById: true,
+  createdByName: true,
 } satisfies Prisma.FinanceCashEntrySelect;
 
 const ACCOUNT_SELECT = {
@@ -314,6 +324,7 @@ export class FinanceService {
 
   async syncSourceCashEntry(
     tx: Prisma.TransactionClient,
+    user: AuthUser,
     input: SourceCashEntryInput,
   ): Promise<void> {
     const account = await tx.financeAccount.findFirst({
@@ -348,11 +359,20 @@ export class FinanceService {
       select: { id: true },
     });
     if (existing) {
+      // 编辑源单不改变原登记人。
       await tx.financeCashEntry.updateMany({ where: { id: existing.id }, data });
       return;
     }
     const code = await this.nextCashCode(tx);
-    await tx.financeCashEntry.create({ data: { tenantId: currentTenantId(), code, ...data } });
+    await tx.financeCashEntry.create({
+      data: {
+        tenantId: currentTenantId(),
+        code,
+        ...data,
+        createdById: user.userId,
+        createdByName: user.username,
+      },
+    });
   }
 
   async removeSourceCashEntries(
@@ -549,6 +569,8 @@ export class FinanceService {
       sourceType: row.sourceType,
       sourceId: row.sourceId,
       sourceCode: row.sourceCode,
+      createdById: row.createdById,
+      createdByName: row.createdByName,
       sourceLabel: row.sourceType
         ? SOURCE_TYPE_LABELS[row.sourceType as SourceType] ?? row.sourceType
         : null,
@@ -556,8 +578,12 @@ export class FinanceService {
     };
   }
 
-  async listCashEntries(query: FinanceCashEntryListQuery): Promise<FinanceCashEntryListDto> {
+  async listCashEntries(query: FinanceCashEntryListQuery, user: AuthUser): Promise<FinanceCashEntryListDto> {
     const where: Prisma.FinanceCashEntryWhereInput = { deletedAt: null };
+    const ownerIds = dataScopeOwnerIds(user, 'finance:view');
+    if (ownerIds !== null) {
+      where.createdById = { in: ownerIds };
+    }
     if (query.direction) {
       where.direction = CASH_DIRECTION_TO_DB[query.direction];
     }
@@ -677,18 +703,18 @@ export class FinanceService {
     };
   }
 
-  async cashEntryDetail(id: string): Promise<FinanceCashEntryDto> {
+  async cashEntryDetail(id: string, user: AuthUser): Promise<FinanceCashEntryDto> {
     const row = await this.prisma.client.financeCashEntry.findFirst({
       where: { id, deletedAt: null },
       select: CASH_ENTRY_SELECT,
     });
-    if (!row) {
+    if (!row || !isRowInDataScope(user, 'finance:view', row.createdById)) {
       throw problem(404, 'NOT_FOUND', '资金流水不存在');
     }
     return this.toCashDto(row);
   }
 
-  async createCashEntry(input: FinanceCashEntryInput): Promise<FinanceCashEntryDto> {
+  async createCashEntry(input: FinanceCashEntryInput, user: AuthUser): Promise<FinanceCashEntryDto> {
     const parties = await this.resolveCashParties(input);
     for (let attempt = 0; attempt < CODE_RETRY_LIMIT; attempt++) {
       try {
@@ -712,11 +738,13 @@ export class FinanceService {
               method: parties.method,
               category: input.category ? CASH_CATEGORY_TO_DB[input.category] : null,
               note: input.note,
+              createdById: user.userId,
+              createdByName: user.username,
             },
             select: { id: true },
           });
         });
-        return this.cashEntryDetail(created.id);
+        return this.cashEntryDetail(created.id, user);
       } catch (error) {
         if (
           attempt < CODE_RETRY_LIMIT - 1 &&
@@ -731,14 +759,19 @@ export class FinanceService {
     throw new Error('unreachable');
   }
 
-  async updateCashEntry(id: string, input: FinanceCashEntryInput): Promise<FinanceCashEntryDto> {
+  async updateCashEntry(
+    id: string,
+    input: FinanceCashEntryInput,
+    user: AuthUser,
+  ): Promise<FinanceCashEntryDto> {
     const existing = await this.prisma.client.financeCashEntry.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, sourceType: true },
+      select: { id: true, sourceType: true, createdById: true },
     });
     if (!existing) {
       throw problem(404, 'NOT_FOUND', '资金流水不存在');
     }
+    assertRowInDataScope(user, 'finance:manage', existing.createdById);
     if (existing.sourceType) {
       throw problem(400, 'SOURCE_ENTRY_READONLY', '源单派生的流水不可直接修改，请回来源单据操作');
     }
@@ -762,18 +795,19 @@ export class FinanceService {
         note: input.note,
       },
     });
-    return this.cashEntryDetail(id);
+    return this.cashEntryDetail(id, user);
   }
 
   // 删除 = 软删除；源单流水拒绝，必须回源单操作
-  async removeCashEntry(id: string): Promise<void> {
+  async removeCashEntry(id: string, user: AuthUser): Promise<void> {
     const existing = await this.prisma.client.financeCashEntry.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, sourceType: true },
+      select: { id: true, sourceType: true, createdById: true },
     });
     if (!existing) {
       throw problem(404, 'NOT_FOUND', '资金流水不存在');
     }
+    assertRowInDataScope(user, 'finance:manage', existing.createdById);
     if (existing.sourceType) {
       throw problem(400, 'SOURCE_ENTRY_READONLY', '源单派生的流水不可直接删除，请回来源单据操作');
     }

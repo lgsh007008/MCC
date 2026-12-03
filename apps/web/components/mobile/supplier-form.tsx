@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supplierInputSchema } from '@mcc/shared';
+import { OwnerSelect, useOwnerId } from '@/components/admin/owner-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -21,6 +22,8 @@ export interface MobileSupplierFormInitial {
   contact: string;
   openingPayable: string;
   note: string;
+  ownerId?: string;
+  ownerName?: string;
 }
 
 export function MobileSupplierForm({
@@ -37,6 +40,7 @@ export function MobileSupplierForm({
   const [contact, setContact] = useState(initial?.contact ?? '');
   const [openingPayable, setOpeningPayable] = useState(initial?.openingPayable ?? '0.00');
   const [note, setNote] = useState(initial?.note ?? '');
+  const [ownerId, setOwnerId] = useOwnerId(initial?.ownerId);
   const [duplicate, setDuplicate] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -59,7 +63,13 @@ export function MobileSupplierForm({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError(null);
-    const parsed = supplierInputSchema.safeParse({ name, contact, openingPayable, note });
+    const parsed = supplierInputSchema.safeParse({
+      name,
+      contact,
+      openingPayable,
+      note,
+      ownerId: ownerId || undefined,
+    });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? '输入不合法');
       return;
@@ -116,6 +126,15 @@ export function MobileSupplierForm({
             {duplicate ? (
               <p className="text-mobile-caption text-muted-foreground">已存在同名供应商，可继续保存</p>
             ) : null}
+          </Field>
+          <Field label="负责人" htmlFor="mobileSupplierOwner">
+            <OwnerSelect
+              id="mobileSupplierOwner"
+              value={ownerId}
+              onChange={setOwnerId}
+              fallbackName={initial?.ownerName}
+              className="h-12 w-full px-3 text-mobile-body"
+            />
           </Field>
           <Field label="联系信息" htmlFor="mobileSupplierContact">
             <Textarea

@@ -33,6 +33,8 @@ export default function MobileSupplierEditPage(): React.ReactElement {
         contact: data.contact,
         openingPayable: data.openingPayable,
         note: data.note,
+        ownerId: data.ownerId,
+        ownerName: data.ownerName,
       }
     : undefined;
 

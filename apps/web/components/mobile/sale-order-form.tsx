@@ -12,6 +12,7 @@ import {
   saleOrderUpdateSchema,
   type ApiSchemas,
 } from '@mcc/shared';
+import { OwnerSelect, useOwnerId } from '@/components/admin/owner-select';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -94,6 +95,7 @@ export function MobileSaleOrderForm({
   const confirm = useConfirm();
   const [saleDate, setSaleDate] = useState(initial?.saleDate ?? localToday());
   const [customerId, setCustomerId] = useState(initial?.customerId ?? '');
+  const [ownerId, setOwnerId] = useOwnerId(initial?.ownerId);
   // 结算：与 PC 表单同口径，现结才落收款账户与实收金额
   const [settlementMode, setSettlementMode] = useState<'credit' | 'settled'>(
     initial?.settlementMode ?? 'credit',
@@ -273,6 +275,7 @@ export function MobileSaleOrderForm({
     const payload = {
       saleDate,
       customerId,
+      ownerId: ownerId || undefined,
       otherAmount: normalizeMoney(otherAmount),
       note,
       settlementMode,
@@ -369,6 +372,16 @@ export function MobileSaleOrderForm({
                         : `${option.code} ${option.name}${option.status === 'active' ? '' : '（已停用）'}`,
                   })),
                 ]}
+                className="h-12 w-full px-3 text-mobile-body"
+              />
+            </MobileField>
+
+            <MobileField label="负责人" htmlFor="mobileOrderOwner">
+              <OwnerSelect
+                id="mobileOrderOwner"
+                value={ownerId}
+                onChange={setOwnerId}
+                fallbackName={initial?.ownerName}
                 className="h-12 w-full px-3 text-mobile-body"
               />
             </MobileField>

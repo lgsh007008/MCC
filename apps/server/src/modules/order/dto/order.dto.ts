@@ -53,6 +53,9 @@ export class SaleOrderBodyDto {
   @ApiProperty({ type: String, description: '客户 id（客户档案外键，须为启用态）' })
   customerId!: string;
 
+  @ApiPropertyOptional({ type: String, description: '负责人账号 id；新建未传默认当前登录人' })
+  ownerId?: string;
+
   @ApiPropertyOptional({ type: String, description: '主表其他金额（运费等），默认 0', default: '0' })
   otherAmount?: string;
 
@@ -78,6 +81,9 @@ export class SaleOrderUpdateBodyDto {
 
   @ApiProperty({ type: String, description: '客户 id（客户档案外键；未变更时不校验启用态）' })
   customerId!: string;
+
+  @ApiPropertyOptional({ type: String, description: '负责人账号 id；未传保留原负责人' })
+  ownerId?: string;
 
   @ApiPropertyOptional({ type: String, description: '主表其他金额（运费等），默认 0', default: '0' })
   otherAmount?: string;
@@ -150,6 +156,8 @@ export class SaleOrderListItemDto {
   @ApiProperty({ type: String }) saleDate!: string;
   @ApiProperty({ type: String, description: '客户 id' }) customerId!: string;
   @ApiProperty({ type: String, description: '客户名称快照（下单当时）' }) customerName!: string;
+  @ApiProperty({ type: String, description: '负责人账号 id' }) ownerId!: string;
+  @ApiProperty({ type: String, description: '负责人姓名快照' }) ownerName!: string;
   @ApiProperty({ type: String }) totalVolume!: string;
   @ApiProperty({ type: String }) subtotalAmount!: string;
   @ApiProperty({ type: String }) otherAmount!: string;

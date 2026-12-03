@@ -81,6 +81,7 @@ export function JoinForm({
           mustChangePassword: data.mustChangePassword,
           homeMode: data.homeMode,
           homeModuleKey: data.homeModuleKey,
+          homeTabTitle: data.homeTabTitle,
         });
         // 与服务端登录同口径：PC 进入租户首页目标，移动 Web 进 /m
         const target = resolveHomePath(

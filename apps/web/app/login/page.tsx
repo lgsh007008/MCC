@@ -151,6 +151,7 @@ export default function LoginPage(): React.ReactElement {
           mustChangePassword: data.mustChangePassword,
           homeMode: data.homeMode,
           homeModuleKey: data.homeModuleKey,
+          homeTabTitle: data.homeTabTitle,
         });
         // 两端共用登录页：窄屏进移动 Web 入口；宽屏进入租户首页目标（通用首页或模块首页）。
         const target = resolveHomePath(
