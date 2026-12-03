@@ -272,7 +272,7 @@ export function AuthShell({
                   href={joinHref}
                   className="font-medium text-link underline-offset-4 hover:underline"
                 >
-                  加入企业
+                  加入企业（需邀请链接）
                 </Link>
               ) : null}
             </div>

@@ -4,12 +4,17 @@ import { normalizeTenantThemeKey } from '@mcc/shared';
 import { MobileShell } from '@/components/mobile/mobile-shell';
 import { TenantThemeScope } from '@/components/theme/tenant-theme';
 import { TenantThemeScript } from '@/components/theme/tenant-theme-script';
+import {
+  resolveTenantBrandingByHost,
+  tenantBrandingMetadata,
+} from '@/lib/tenant-branding-server';
 
 // 移动 Web 路由组（design/平台布局.md §1.8；ADR-011）：
 // 现场操作页（手机浏览器直接访问），独立壳、适老化基线；与 PC 后台共用 API 与令牌。
-export const metadata: Metadata = {
-  title: '合拍 · 手机开单',
-};
+// 浏览器标题与 favicon 跟随租户品牌（R-租户-006），未配置时保留平台默认。
+export async function generateMetadata(): Promise<Metadata> {
+  return tenantBrandingMetadata(await resolveTenantBrandingByHost(), '合拍 · 手机开单');
+}
 
 export const viewport: Viewport = {
   width: 'device-width',

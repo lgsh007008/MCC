@@ -6,6 +6,7 @@ import {
   WifiOff,
   Bug,
   RefreshCcw,
+  ChevronDownIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { Reveal } from './reveal';
@@ -279,12 +280,93 @@ export function HomeProblem(): React.ReactElement {
           </p>
         </Reveal>
 
-        <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:items-start lg:gap-10">
+        <div className="mt-8 lg:hidden" data-testid="home-problem-mobile">
+          <div className="flex flex-col gap-2">
+            {PROBLEMS.map((item, index) => {
+              const Icon = item.icon;
+              const Visual = PAIN_VISUALS[index]!;
+              const selected = active === index;
+              return (
+                <div
+                  key={item.no}
+                  className={`overflow-hidden rounded-md border transition-colors ${
+                    selected
+                      ? 'border-primary/20 bg-primary/5'
+                      : 'border-landing-line bg-landing-surface'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={selected}
+                    aria-controls={`pain-panel-${item.no}`}
+                    onClick={() => setActive(index)}
+                    className="flex w-full items-center gap-2.5 px-2.5 py-3 text-left"
+                  >
+                    <span
+                      className={`grid size-8 shrink-0 place-items-center rounded-md ${
+                        selected
+                          ? 'bg-primary/10 text-destructive'
+                          : 'bg-landing-surface text-foreground/65'
+                      }`}
+                    >
+                      <Icon className="size-[18px]" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline gap-1.5">
+                        <span className="font-mono text-[13px] font-bold tabular-nums text-foreground/50">
+                          {item.no}
+                        </span>
+                        <span
+                          className={`text-[14px] font-semibold leading-6 ${
+                            selected ? 'text-foreground' : 'text-foreground/80'
+                          }`}
+                        >
+                          {item.title}
+                        </span>
+                      </span>
+                    </span>
+                    <ChevronDownIcon
+                      className={`size-4 shrink-0 text-muted-foreground transition-transform ${
+                        selected ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  {selected ? (
+                    <div
+                      id={`pain-panel-${item.no}`}
+                      className="border-t border-landing-line/60 px-3 pb-4 pt-3"
+                    >
+                      <p className="text-sm leading-6 text-muted-foreground">{item.description}</p>
+                      <div className={`${landingCard} mt-4 overflow-hidden`}>
+                        <div className="overflow-x-auto">
+                          <div className="min-w-[640px]">
+                            <div
+                              key={item.no}
+                              className="landing-swap relative overflow-hidden bg-landing-canvas"
+                            >
+                              <WindowFrame title={`痛点 ${item.no} · ${item.title}`}>
+                                <Visual />
+                              </WindowFrame>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <p className="mt-2 text-xs text-muted-foreground">左右滑动查看完整示意</p>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-8 hidden gap-6 lg:grid lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] lg:items-start lg:gap-10">
           <div className="flex min-w-0 flex-col gap-4">
             <div
               role="tablist"
               aria-label="痛点列表"
-              className="flex w-full min-h-[400px] gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0"
+              className="flex min-h-[400px] w-full flex-col gap-2"
             >
               {PROBLEMS.map((item, index) => {
                 const Icon = item.icon;
@@ -297,7 +379,7 @@ export function HomeProblem(): React.ReactElement {
                     aria-selected={selected}
                     onMouseEnter={() => setActive(index)}
                     onClick={() => setActive(index)}
-                    className={`flex shrink-0 items-center gap-3 rounded-md border px-3 py-3 text-left transition-colors lg:w-full ${
+                    className={`flex w-full shrink-0 items-center gap-3 rounded-md border px-3 py-3 text-left transition-colors ${
                       selected
                         ? 'border-primary/20 bg-primary/5'
                         : 'border-transparent hover:bg-landing-surface'
@@ -324,7 +406,7 @@ export function HomeProblem(): React.ReactElement {
                         </span>
                       </span>
                       {selected ? (
-                        <span className="mt-1 hidden text-sm leading-5 text-muted-foreground lg:block">
+                        <span className="mt-1 block text-sm leading-5 text-muted-foreground">
                           {item.description}
                         </span>
                       ) : null}

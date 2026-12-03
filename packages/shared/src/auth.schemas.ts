@@ -233,6 +233,11 @@ export const userPhoneInputSchema = z.object({
 });
 export type UserPhoneInput = z.infer<typeof userPhoneInputSchema>;
 
+export const userNameInputSchema = z.object({
+  username: z.string().trim().min(1, '请输入姓名').max(64),
+});
+export type UserNameInput = z.infer<typeof userNameInputSchema>;
+
 export const userStatusInputSchema = z.object({
   status: z.enum(['active', 'inactive']),
 });

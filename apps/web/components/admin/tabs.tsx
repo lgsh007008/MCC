@@ -2,10 +2,12 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronLeftIcon, ChevronRightIcon, XIcon } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { ChevronLeftIcon, ChevronRightIcon, RefreshCwIcon, XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { refreshSession } from '@/lib/api';
 import { findNavByPath, resolveHomePath, resolveHomeTitle, visibleNavGroups } from '@/lib/nav';
 import {
   authSession,
@@ -196,10 +198,13 @@ export function TabsProvider({ children }: { children: React.ReactNode }): React
 
 export function TabBar(): React.ReactElement {
   const { state, ready, activate, close } = useTabs();
+  const queryClient = useQueryClient();
   const activeRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [canLeft, setCanLeft] = useState(false);
   const [canRight, setCanRight] = useState(false);
+  // 正在刷新的标签路径：按钮据此旋转并禁用，结束后恢复
+  const [refreshingPath, setRefreshingPath] = useState<string | null>(null);
 
   // 是否可左右滚动（按钮只在溢出时出现，到边界禁用）
   const updateScrollState = useCallback((): void => {
@@ -251,6 +256,35 @@ export function TabBar(): React.ReactElement {
     window.setTimeout(updateScrollState, 320);
   };
 
+  // 单标签刷新（product/平台布局.md「多标签页」· 单标签刷新）：
+  // 当前标签只重新取数、不重建页面；非当前标签先切换再加载；通用首页刷新会话信息。
+  const refresh = useCallback(
+    async (path: string): Promise<void> => {
+      if (refreshingPath) {
+        return;
+      }
+      setRefreshingPath(path);
+      // 最短 500ms，避免本地请求过快导致旋转反馈一闪而过
+      const minDelay = new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 500);
+      });
+      try {
+        if (path !== state.activePath) {
+          activate(path);
+        } else if (path === HOME_PATH) {
+          await refreshSession();
+        } else {
+          await queryClient.refetchQueries({ type: 'active' });
+        }
+      } catch {
+        // 请求错误由页面自身展示；这里只负责结束刷新态
+      }
+      await minDelay;
+      setRefreshingPath((current) => (current === path ? null : current));
+    },
+    [activate, queryClient, refreshingPath, state.activePath],
+  );
+
   const showArrows = canLeft || canRight;
 
   if (!ready) {
@@ -288,6 +322,7 @@ export function TabBar(): React.ReactElement {
       {state.tabs.map((tab) => {
         const active = tab.path === state.activePath;
         const closable = tab.path !== state.homePath;
+        const refreshing = refreshingPath === tab.path;
         return (
           <div
             key={tab.path}
@@ -304,10 +339,26 @@ export function TabBar(): React.ReactElement {
               role="tab"
               aria-selected={active}
               title={tab.title}
-              className="max-w-44 truncate text-left"
+              className="max-w-36 truncate text-left"
               onClick={() => activate(tab.path)}
             >
               {tab.title}
+            </button>
+            <button
+              type="button"
+              aria-label={`刷新 ${tab.title}`}
+              title={`刷新 ${tab.title}`}
+              aria-busy={refreshing}
+              disabled={refreshing}
+              className={cn(
+                'ml-0.5 flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground/70 transition-colors hover:bg-foreground/10 hover:text-foreground disabled:cursor-default',
+                active
+                  ? 'text-sidebar-accent-foreground/70 opacity-100'
+                  : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
+              )}
+              onClick={() => void refresh(tab.path)}
+            >
+              <RefreshCwIcon className={cn('size-3.5', refreshing && 'animate-spin')} />
             </button>
             {closable ? (
               <button

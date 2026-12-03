@@ -2,12 +2,14 @@ import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, 
 import { ApiBody, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
   userCreateSchema,
+  userNameInputSchema,
   userListQuerySchema,
   userPhoneInputSchema,
   userResetPasswordSchema,
   userRoleInputSchema,
   userStatusInputSchema,
   type UserCreateInput,
+  type UserNameInput,
   type UserListQuery,
   type UserPhoneInput,
   type UserResetPasswordInput,
@@ -24,6 +26,7 @@ import {
   UserCreateBodyDto,
   UserDto,
   UserListDto,
+  UserNameBodyDto,
   UserOptionListDto,
   UserPhoneBodyDto,
   UserResetPasswordBodyDto,
@@ -88,6 +91,18 @@ export class UsersController {
     @Body(new ZodValidationPipe(userPhoneInputSchema)) body: UserPhoneInput,
   ): Promise<UserDto> {
     return this.usersService.updatePhone(id, body);
+  }
+
+  @Patch(':id/name')
+  @AuditAction({ domain: 'auth', action: 'change-user-name', label: '修改账号姓名', objectType: 'user' })
+  @ApiOperation({ summary: '修改姓名（租户内唯一）' })
+  @ApiBody({ type: UserNameBodyDto })
+  @ApiOkResponse({ type: UserDto })
+  updateName(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(userNameInputSchema)) body: UserNameInput,
+  ): Promise<UserDto> {
+    return this.usersService.updateName(id, body);
   }
 
   @Patch(':id/status')

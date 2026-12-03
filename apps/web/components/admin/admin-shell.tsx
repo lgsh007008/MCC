@@ -60,6 +60,7 @@ import {
   currentPermissions,
   currentRole,
   currentUsername,
+  useAuthSessionVersion,
 } from '@/lib/auth/session';
 import {
   featureForPath,
@@ -174,12 +175,18 @@ function RailGroupButton({
 
 // 折叠态侧栏 + 当前分组悬浮层（product/平台布局.md R-平台布局-001 /
 // design/平台布局.md §1.3 / §1.5）。展开态仍是原来的完整菜单树。
-function useTenantBrand(): { name: string; logo: string; tenantLogo: string | null } {
+function useTenantBrand(): {
+  name: string;
+  logo: string;
+  tenantLogo: string | null;
+  browserTitle: string | null;
+} {
   // 白标（R-租户-006）：后台壳优先使用当前租户的显示名与 logo，未配置时回退平台品牌。
   const [brand, setBrand] = useState<{
     name: string;
     logo: string;
     tenantLogo: string | null;
+    browserTitle: string | null;
   } | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -194,6 +201,7 @@ function useTenantBrand(): { name: string; logo: string; tenantLogo: string | nu
           name: data.displayName || '合拍',
           logo: tenantLogo || '/icon.svg',
           tenantLogo,
+          browserTitle: data.browserTitle?.trim() || data.displayName || '合拍',
         });
       })
       .catch(() => undefined);
@@ -201,7 +209,7 @@ function useTenantBrand(): { name: string; logo: string; tenantLogo: string | nu
       cancelled = true;
     };
   }, []);
-  return brand ?? { name: '合拍', logo: '/icon.svg', tenantLogo: null };
+  return brand ?? { name: '合拍', logo: '/icon.svg', tenantLogo: null, browserTitle: null };
 }
 
 function AdminSidebar({
@@ -219,6 +227,17 @@ function AdminSidebar({
   const { state, isMobile } = useSidebar();
   const brand = useTenantBrand();
   useTenantFavicon(brand.tenantLogo);
+  // 浏览器标题跟随租户品牌（R-租户-006）；未配置时保留平台默认「合拍」。
+  useEffect(() => {
+    if (!brand.browserTitle) {
+      return;
+    }
+    const previous = document.title;
+    document.title = brand.browserTitle;
+    return () => {
+      document.title = previous;
+    };
+  }, [brand.browserTitle]);
   const sidebarCollapsed = state === 'collapsed';
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [peekLabel, setPeekLabel] = useState<string | null>(null);
@@ -502,6 +521,8 @@ function AdminShellInner({
 }): React.ReactElement {
   const pathname = usePathname();
   const router = useRouter();
+  // 会话版本变更（登录 / 刷新 / 本人改名）后重算头像菜单姓名与角色。
+  useAuthSessionVersion();
   const { reset: resetTabs } = useTabs();
   const mainRef = useRef<HTMLElement>(null);
   const [permissions, setPermissions] = useState<Scope[] | null>(currentPermissions());

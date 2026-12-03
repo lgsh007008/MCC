@@ -1771,6 +1771,47 @@
         ]
       }
     },
+    "/api/v1/users/{id}/name": {
+      "patch": {
+        "operationId": "UsersController_updateName",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserNameBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "修改姓名（租户内唯一）",
+        "tags": [
+          "users"
+        ]
+      }
+    },
     "/api/v1/users/{id}/status": {
       "patch": {
         "operationId": "UsersController_setStatus",
@@ -9602,6 +9643,19 @@
         },
         "required": [
           "phone"
+        ]
+      },
+      "UserNameBodyDto": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "新姓名（租户内唯一）",
+            "example": "张三"
+          }
+        },
+        "required": [
+          "username"
         ]
       },
       "UserStatusBodyDto": {

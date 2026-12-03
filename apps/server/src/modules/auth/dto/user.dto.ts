@@ -54,6 +54,11 @@ export class UserPhoneBodyDto {
   phone!: string;
 }
 
+export class UserNameBodyDto {
+  @ApiProperty({ type: String, description: '新姓名（租户内唯一）', example: '张三' })
+  username!: string;
+}
+
 export class UserStatusBodyDto {
   @ApiProperty({ type: String, enum: ['active', 'inactive'], description: '启用 / 停用' })
   status!: string;

@@ -675,6 +675,23 @@ export interface paths {
         patch: operations["UsersController_updatePhone"];
         trace?: never;
     };
+    "/api/v1/users/{id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 修改姓名（租户内唯一） */
+        patch: operations["UsersController_updateName"];
+        trace?: never;
+    };
     "/api/v1/users/{id}/status": {
         parameters: {
             query?: never;
@@ -3181,6 +3198,13 @@ export interface components {
              * @example 13800000002
              */
             phone: string;
+        };
+        UserNameBodyDto: {
+            /**
+             * @description 新姓名（租户内唯一）
+             * @example 张三
+             */
+            username: string;
         };
         UserStatusBodyDto: {
             /**
@@ -6642,6 +6666,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UserPhoneBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDto"];
+                };
+            };
+        };
+    };
+    UsersController_updateName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserNameBodyDto"];
             };
         };
         responses: {

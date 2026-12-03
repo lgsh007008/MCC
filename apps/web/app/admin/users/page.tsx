@@ -9,6 +9,7 @@ import {
   inviteCreateSchema,
   isScope,
   userCreateSchema,
+  userNameInputSchema,
   userPhoneInputSchema,
   userResetPasswordSchema,
   userRoleInputSchema,
@@ -37,7 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { api } from '@/lib/api';
+import { api, refreshSession } from '@/lib/api';
 import { apiErrorMessage, networkErrorMessage } from '@/lib/api-error';
 import { currentUserId } from '@/lib/auth/session';
 import { useTransientMessage } from '@/lib/use-transient-message';
@@ -97,6 +98,8 @@ export default function UsersPage(): React.ReactElement {
   const [resetPassword, setResetPassword] = useState('');
   const [phoneTarget, setPhoneTarget] = useState<UserRow | null>(null);
   const [phoneValue, setPhoneValue] = useState('');
+  const [nameTarget, setNameTarget] = useState<UserRow | null>(null);
+  const [nameValue, setNameValue] = useState('');
   const [roleTarget, setRoleTarget] = useState<UserRow | null>(null);
   const [roleValue, setRoleValue] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -312,6 +315,43 @@ export default function UsersPage(): React.ReactElement {
       setPhoneValue('');
       showFeedback('手机号已修改，该账号需用新手机号重新登录');
       await reload();
+    } catch {
+      setDialogError(networkErrorMessage());
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleUpdateName(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (!nameTarget) {
+      return;
+    }
+    setDialogError(null);
+    const parsed = userNameInputSchema.safeParse({ username: nameValue });
+    if (!parsed.success) {
+      setDialogError(parsed.error.issues[0]?.message ?? '输入不合法');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { error: apiError, response } = await api.PATCH('/api/v1/users/{id}/name', {
+        params: { path: { id: nameTarget.id } },
+        body: parsed.data,
+      });
+      if (!response.ok) {
+        setDialogError(apiErrorMessage(apiError, response.status));
+        return;
+      }
+      const isSelf = nameTarget.id === actorId;
+      setNameTarget(null);
+      setNameValue('');
+      showFeedback('姓名已修改');
+      await reload();
+      // 头像菜单的姓名来自访问令牌载荷；本人改名后刷新一次会话，避免仍显示旧姓名。
+      if (isSelf) {
+        await refreshSession();
+      }
     } catch {
       setDialogError(networkErrorMessage());
     } finally {
@@ -583,6 +623,19 @@ export default function UsersPage(): React.ReactElement {
                         type="button"
                         variant="outline"
                         size="sm"
+                        onClick={() => {
+                          setDialogError(null);
+                          clearFeedback();
+                          setNameTarget(user);
+                          setNameValue(user.username);
+                        }}
+                      >
+                        修改姓名
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
                         disabled={user.id === actorId}
                         title={user.id === actorId ? '不能修改自己的角色' : undefined}
                         onClick={() => {
@@ -808,6 +861,46 @@ export default function UsersPage(): React.ReactElement {
             <InlineFeedback text={dialogError} tone="error" />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setPhoneTarget(null)}>
+                取消
+              </Button>
+              <Button type="submit" disabled={submitting}>
+                {submitting ? '保存中…' : '保存'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={nameTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setNameTarget(null);
+            setDialogError(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>修改姓名</DialogTitle>
+            <DialogDescription>
+              修改账号 {nameTarget?.username} 的姓名；姓名在租户内不可重复，只用于展示，不影响手机号登录。
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-3" onSubmit={handleUpdateName}>
+            <div className="space-y-2">
+              <Label htmlFor="nameValue">姓名</Label>
+              <Input
+                id="nameValue"
+                value={nameValue}
+                onChange={(event) => setNameValue(event.target.value)}
+                autoComplete="off"
+                maxLength={64}
+              />
+            </div>
+            <InlineFeedback text={dialogError} tone="error" />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setNameTarget(null)}>
                 取消
               </Button>
               <Button type="submit" disabled={submitting}>

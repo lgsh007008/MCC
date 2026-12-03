@@ -64,19 +64,30 @@ export interface AuthSessionPayload {
   homeTabTitle?: string;
 }
 
-const readPayload = (): { sub?: string; username?: string } | null => {
-  if (!accessToken) {
+// JWT 载荷是 base64url 编码的 UTF-8 JSON。atob 返回的是按字节展开的二进制字符串，
+// 直接 JSON.parse 会把中文字节当成单字节字符（如「李家乐」变成乱码）；
+// 必须先还原字节，再按 UTF-8 解码。
+export function decodeJwtPayload(token: string): { sub?: string; username?: string } | null {
+  const part = token.split('.')[1];
+  if (!part) {
     return null;
   }
   try {
-    return JSON.parse(atob(accessToken.split('.')[1] ?? '')) as {
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes)) as {
       sub?: string;
       username?: string;
     };
   } catch {
     return null;
   }
-};
+}
+
+const readPayload = (): { sub?: string; username?: string } | null =>
+  accessToken ? decodeJwtPayload(accessToken) : null;
 
 const toFeatures = (values: readonly string[]): FeatureCode[] =>
   values.filter(isFeatureCode);

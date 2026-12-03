@@ -121,3 +121,36 @@ test('多标签页：生成 / 切换 / 关闭 / 刷新保留 / 登出清空', as
   await expect(page).toHaveURL(/\/login$/);
   expect(await page.evaluate(() => window.sessionStorage.getItem('mcc.tabs.v1'))).toBeNull();
 });
+
+test('多标签页：单标签刷新只重取当前页数据，不丢筛选与标签', async ({ page }) => {
+  await login(page);
+  const tablist = page.getByRole('tablist', { name: '页面标签' });
+
+  await page.getByRole('link', { name: '客户档案', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/customers$/);
+  const nameFilter = page.getByPlaceholder('客户名称');
+  await nameFilter.fill('未保存筛选');
+  const tabCount = await tablist.getByRole('tab').count();
+
+  // 当前标签刷新：只重取当前页数据，筛选与标签状态保留
+  const listRequest = page.waitForRequest(
+    (req) => req.method() === 'GET' && new URL(req.url()).pathname === '/api/v1/customers',
+  );
+  await page.getByRole('button', { name: '刷新 客户档案', exact: true }).click();
+  await listRequest;
+  await expect(nameFilter).toHaveValue('未保存筛选');
+  await expect(tablist.getByRole('tab')).toHaveCount(tabCount);
+  await expect(page).toHaveURL(/\/admin\/customers$/);
+  await expect(
+    tablist.getByRole('tab', { name: '客户档案', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+
+  // 非当前标签刷新：先切换到该标签
+  await page.getByRole('link', { name: '销售单', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/sale-orders$/);
+  const customerTab = tablist.getByRole('tab', { name: '客户档案', exact: true });
+  await customerTab.hover();
+  await page.getByRole('button', { name: '刷新 客户档案', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/customers$/);
+  await expect(customerTab).toHaveAttribute('aria-selected', 'true');
+});

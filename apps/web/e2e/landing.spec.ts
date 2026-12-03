@@ -92,6 +92,28 @@ test('平台首页：手机端吸底评估入口与无横向滚动', async ({ pa
     page.getByTestId('sticky-cta').getByRole('link', { name: '免费评估我的demo' }),
   ).toBeVisible();
   await expect(page.getByText('免费注册企业')).toHaveCount(0);
+
+  // 痛点模块在手机上改为纵向手风琴：默认展开第一项，点击切换展开项
+  const mobileProblem = page.getByTestId('home-problem-mobile');
+  await mobileProblem.scrollIntoViewIfNeeded();
+  const firstProblem = mobileProblem.getByRole('button', { name: /没有账号，没有权限，改了不留痕/ });
+  const secondProblem = mobileProblem.getByRole('button', {
+    name: /无法在线访问，多端数据不同步/,
+  });
+  await expect(firstProblem).toHaveAttribute('aria-expanded', 'true');
+  await expect(
+    mobileProblem.getByText('原型只有一个 admin 账号，所有人用它登录。', { exact: false }),
+  ).toBeVisible();
+  await secondProblem.click();
+  await expect(secondProblem).toHaveAttribute('aria-expanded', 'true');
+  await expect(firstProblem).toHaveAttribute('aria-expanded', 'false');
+  await expect(
+    mobileProblem.getByText('数据只在这台电脑的浏览器里。换个浏览器', { exact: false }),
+  ).toBeVisible();
+  await expect(
+    mobileProblem.getByText('原型只有一个 admin 账号，所有人用它登录。', { exact: false }),
+  ).toHaveCount(0);
+
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

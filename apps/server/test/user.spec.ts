@@ -77,7 +77,12 @@ describe('账号管理与 RBAC（契约/集成）', () => {
   });
 
   afterAll(async () => {
-    const usernames = [adminName, workerName, `it-user-sales-${stamp}`];
+    const usernames = [
+      adminName,
+      workerName,
+      `it-user-sales-${stamp}`,
+      `it-user-sales-renamed-${stamp}`,
+    ];
     await db.refreshToken.deleteMany({
       where: { user: { username: { in: usernames } } },
     });
@@ -152,6 +157,39 @@ describe('账号管理与 RBAC（契约/集成）', () => {
     expect(list.body.items.every((item: Record<string, unknown>) => !('passwordHash' in item))).toBe(
       true,
     );
+  });
+
+  it('修改姓名：租户内唯一，成功后列表与审计同步', async () => {
+    const list = await auth(http().get(`/${API_PREFIX}/users`), adminToken).query({
+      keyword: `it-user-sales-${stamp}`,
+      page: 1,
+      pageSize: 10,
+    });
+    expect(list.status).toBe(200);
+    const target = list.body.items[0] as { id: string; username: string };
+    expect(target).toBeTruthy();
+
+    const renamed = `it-user-sales-renamed-${stamp}`;
+    const updated = await auth(
+      http().patch(`/${API_PREFIX}/users/${target.id}/name`),
+      adminToken,
+    ).send({ username: renamed });
+    expect(updated.status).toBe(200);
+    expect(updated.body.username).toBe(renamed);
+
+    const duplicate = await auth(
+      http().patch(`/${API_PREFIX}/users/${target.id}/name`),
+      adminToken,
+    ).send({ username: workerName });
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.code).toBe('USERNAME_TAKEN');
+
+    const audit = await db.eventLog.findFirst({
+      where: { action: 'change-user-name', objectId: target.id },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(audit?.actorUsername).toBe(adminName);
+    expect(audit?.result).toBe('ok');
   });
 
   it('不能停用自己；停用后该账号无法登录', async () => {

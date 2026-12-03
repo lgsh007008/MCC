@@ -4,6 +4,7 @@ import { hash } from '@node-rs/argon2';
 import type {
   UserCreateInput,
   UserListQuery,
+  UserNameInput,
   UserPhoneInput,
   UserResetPasswordInput,
   UserRoleInput,
@@ -189,6 +190,26 @@ export class UsersService {
     }
     // 登录标识变更后旧会话必须重新登录
     await this.revokeRefreshTokens(id);
+    return this.reload(id);
+  }
+
+  async updateName(id: string, input: UserNameInput): Promise<UserDto> {
+    await this.findTarget(id);
+    try {
+      const result = await this.prisma.client.user.updateMany({
+        where: { id },
+        data: { username: input.username },
+      });
+      if (result.count === 0) {
+        throw problem(404, 'NOT_FOUND', '账号不存在');
+      }
+    } catch (error) {
+      if (uniqueConflict(error) === 'username') {
+        throw problem(409, 'USERNAME_TAKEN', '姓名已存在');
+      }
+      throw error;
+    }
+    // 姓名只用于展示，不是登录标识，不撤销刷新令牌；本人改名后前端主动刷新一次会话。
     return this.reload(id);
   }
 
