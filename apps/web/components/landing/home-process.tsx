@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import {
   ClipboardCheck,
   ListChecks,
@@ -81,12 +82,39 @@ export function HomeProcess(): React.ReactElement {
           </p>
         </Reveal>
 
-        <div className="relative mt-10">
+        {/* 移动端（lg 以下）：居中纵向时间线，图标、编号 + 标题、关键词沿中线对齐（R-005 / §6） */}
+        <Reveal className="mt-8 flex flex-col items-center lg:hidden">
+          {STEPS.map((step, index) => {
+            const Icon = step.icon;
+            return (
+              <Fragment key={step.no}>
+                {index > 0 && (
+                  <span aria-hidden="true" className="h-4 w-px bg-landing-line" />
+                )}
+                <div className="flex flex-col items-center text-center">
+                  <span className="grid size-10 place-items-center rounded-full border border-primary/30 bg-background text-link shadow-landing-nav [box-shadow:var(--mcc-glow-primary)]">
+                    <Icon className="size-[17px]" aria-hidden="true" />
+                  </span>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="font-mono text-landing-meta tabular-nums text-link">
+                      {step.no}
+                    </span>
+                    <span className="text-base font-semibold text-foreground">{step.title}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">{step.keyword}</p>
+                </div>
+              </Fragment>
+            );
+          })}
+        </Reveal>
+
+        {/* 桌面（lg 及以上）：横向时间线，图标 + 编号 + 标题 + 关键词 */}
+        <div className="relative mt-10 hidden lg:block">
           <div
             aria-hidden="true"
-            className="absolute left-5 right-5 top-5 hidden h-px bg-landing-line lg:block"
+            className="absolute left-5 right-5 top-5 h-px bg-landing-line"
           />
-          <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-4 gap-8">
             {STEPS.map((step, index) => {
               const Icon = step.icon;
               return (
