@@ -5,29 +5,17 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
-// 公开页顶部（product/落地页.md R-落地页-001 / 005）：
+// 主域公开页顶部（product/落地页.md R-005 / design/落地页.md §2）：
 // 紧凑悬浮卡片导航，品牌与锚点左对齐、CTA 靠右；滚动后略收缩并加深投影。
-// 移动端保持现有行为：隐藏锚点，只保留品牌与登录 / 注册。
-// mode：home = AI 原型产品化服务首页（免费评估）；solution = 木包装行业方案页（免费注册）。
-export function LandingHeader({
-  mode = 'solution',
-}: {
-  mode?: 'home' | 'solution';
-}): React.ReactElement {
-  const navItems =
-    mode === 'home'
-      ? ([
-          ['#why', '为什么'],
-          ['#method', '怎么做'],
-          ['#cases', '实际案例'],
-          ['#process', '合作流程'],
-        ] as const)
-      : ([
-          ['#chain', '全链路'],
-          ['#products', '产品'],
-          ['#workbench', '在线体验'],
-          ['#features', '能力'],
-        ] as const);
+// 移动端隐藏锚点，只保留品牌、登录与免费评估；租户落地页不使用本组件。
+const NAV_ITEMS = [
+  ['#why', '为什么'],
+  ['#method', '怎么做'],
+  ['#cases', '实际案例'],
+  ['#process', '合作流程'],
+] as const;
+
+export function LandingHeader(): React.ReactElement {
   const [scrolled, setScrolled] = React.useState(false);
 
   React.useEffect(() => {
@@ -66,17 +54,8 @@ export function LandingHeader({
             </span>
           </Link>
 
-          {mode === 'solution' ? (
-            <Link
-              href="/"
-              className="ml-4 hidden rounded-lg px-3 py-1.5 text-landing-nav text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground md:inline-flex"
-            >
-              返回首页
-            </Link>
-          ) : null}
-
           <nav aria-label="主导航" className="ml-5 hidden items-center gap-0.5 md:flex">
-            {navItems.map(([href, label]) => (
+            {NAV_ITEMS.map(([href, label]) => (
               <Link
                 key={href}
                 href={href}
@@ -95,21 +74,12 @@ export function LandingHeader({
           >
             登录
           </Link>
-          {mode === 'home' ? (
-            <Link
-              href="#contact"
-              className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-            >
-              免费评估
-            </Link>
-          ) : (
-            <Link
-              href="/register"
-              className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-            >
-              免费注册
-            </Link>
-          )}
+          <Link
+            href="#contact"
+            className="inline-flex h-10 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+          >
+            免费评估
+          </Link>
         </div>
       </div>
     </header>

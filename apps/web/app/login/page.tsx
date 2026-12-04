@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
+
 import { loginSchema, normalizeTenantThemeKey, type ApiSchemas } from '@mcc/shared';
 import { Eye, EyeOff } from 'lucide-react';
 import { AuthShell, type AuthShellBrand } from '@/components/auth/auth-shell';
@@ -39,11 +39,14 @@ export default function LoginPage(): React.ReactElement {
   const [brandingLoaded, setBrandingLoaded] = React.useState(false);
   const [tenantUnavailable, setTenantUnavailable] = React.useState(false);
   const [mainSiteUrl, setMainSiteUrl] = React.useState<string | null>(null);
+  const [isTenantHost, setIsTenantHost] = React.useState(false);
   // 从子域根进入时先静默判定会话，避免已登录用户看到登录表单（R-租户-006）。
   const [checkingSession, setCheckingSession] = React.useState(false);
 
   // 同源请求：Host 自动带上，服务端按子域返回品牌；404 时再判断是否为未知 / 停用子域。
   React.useEffect(() => {
+    // 品牌接口不可用时也能判断当前是否子域：单级主域为 2 段，子域为 3 段及以上。
+    setIsTenantHost(window.location.hostname.split('.').filter(Boolean).length > 2);
     let cancelled = false;
     void (async () => {
       try {
@@ -214,17 +217,9 @@ export default function LoginPage(): React.ReactElement {
       stageTestId="login-stage"
       brand={brand}
       homeHref={mainSiteUrl ?? '/'}
+      supportHref={mainSiteUrl ?? '/'}
+      showHomeLink={!isTenantHost}
       joinHref={branding?.showJoinEntry ? '/join' : undefined}
-      footer={
-        platformMode ? (
-          <p>
-            还没有企业账号？{' '}
-            <Link href="/register" className="font-medium text-link underline-offset-4 hover:underline">
-              注册企业
-            </Link>
-          </p>
-        ) : null
-      }
     >
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div className="space-y-2">

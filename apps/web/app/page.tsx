@@ -4,6 +4,7 @@ import { HomeFinalCta } from '@/components/landing/home-final-cta';
 import { HomeFoundation } from '@/components/landing/home-foundation';
 import { HomeHero } from '@/components/landing/home-hero';
 import { HomeMethod } from '@/components/landing/home-method';
+import { HomePartner } from '@/components/landing/home-partner';
 import { HomeProblem } from '@/components/landing/home-problem';
 import { HomeProcess } from '@/components/landing/home-process';
 import { LandingHeader } from '@/components/landing/landing-header';
@@ -27,7 +28,7 @@ export const metadata: Metadata = {
 export default function HomePage(): React.ReactElement {
   return (
     <div data-landing className="min-h-screen bg-background text-foreground">
-      <LandingHeader mode="home" />
+      <LandingHeader />
       <main>
         <HomeHero />
         <HomeProblem />
@@ -35,10 +36,11 @@ export default function HomePage(): React.ReactElement {
         <HomeMethod />
         <HomeCases />
         <HomeProcess />
+        <HomePartner />
         <HomeFinalCta />
       </main>
-      <SiteFooter mode="home" />
-      <StickyCta mode="home" targetId="contact" />
+      <SiteFooter />
+      <StickyCta targetId="contact" />
     </div>
   );
 }

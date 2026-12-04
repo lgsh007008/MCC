@@ -26,14 +26,14 @@ export function FinalCta(): React.ReactElement {
                 从一个木箱、一块托盘开始。
               </h2>
               <p className="mt-2 text-sm leading-7 text-muted-foreground">
-                上线期免费，设计、出图、料单不收费；注册即可开始。
+                登录后即可开始设计、出图与查看料单。
               </p>
             </div>
             <Link
-              href="/register"
+              href="/login"
               className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-primary px-7 text-base font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
             >
-              免费注册
+              登录
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
           </div>

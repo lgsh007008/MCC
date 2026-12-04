@@ -48,11 +48,6 @@ export function LandingHero(): React.ReactElement {
     <section className="relative bg-background">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-5 pb-12 pt-8 md:grid-cols-[0.9fr_1.1fr] md:items-center md:gap-14 md:px-8 md:pb-16 md:pt-10">
         <div>
-          <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-link">
-            <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-            上线期免费 · 注册即用
-          </span>
-
           <h1 className="mt-4 text-3xl font-semibold leading-[1.15] tracking-tight text-foreground md:mt-5 md:text-5xl">
             木箱、托盘，
             <br />
@@ -65,17 +60,11 @@ export function LandingHero(): React.ReactElement {
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link
-              href="/register"
+              href="/login"
               className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-primary px-6 text-base font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
             >
-              免费注册
+              登录
               <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-            <Link
-              href="#workbench"
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-md border border-landing-line px-6 text-base text-foreground transition-colors hover:border-primary/40 hover:bg-landing-section"
-            >
-              进入在线工作台
             </Link>
           </div>
         </div>

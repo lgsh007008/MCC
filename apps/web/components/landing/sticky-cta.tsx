@@ -3,15 +3,9 @@
 import * as React from 'react';
 import Link from 'next/link';
 
-// 移动端底部固定 CTA（product/落地页.md R-005）：
-// 首页为免费评估，行业方案页保留免费注册；页尾对应区块进入视口时隐藏。
-export function StickyCta({
-  mode = 'solution',
-  targetId = 'final-cta',
-}: {
-  mode?: 'home' | 'solution';
-  targetId?: string;
-}): React.ReactElement {
+// 主域移动端底部固定 CTA（product/落地页.md R-005 / design/落地页.md §9）：
+// 免费评估；页尾对应区块进入视口时隐藏。租户落地页不设吸底 CTA。
+export function StickyCta({ targetId = 'contact' }: { targetId?: string }): React.ReactElement {
   const [visible, setVisible] = React.useState(true);
 
   React.useEffect(() => {
@@ -29,9 +23,6 @@ export function StickyCta({
     return () => observer.disconnect();
   }, [targetId]);
 
-  const href = mode === 'home' ? '#contact' : '/register';
-  const label = mode === 'home' ? '免费评估我的demo' : '免费注册企业';
-
   return (
     <div
       data-testid="sticky-cta"
@@ -40,10 +31,10 @@ export function StickyCta({
       }`}
     >
       <Link
-        href={href}
+        href="#contact"
         className="inline-flex h-11 w-full items-center justify-center rounded-md bg-primary text-base font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
       >
-        {label}
+        免费评估我的demo
       </Link>
     </div>
   );

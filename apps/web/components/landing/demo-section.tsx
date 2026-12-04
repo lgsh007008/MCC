@@ -388,13 +388,13 @@ export function DemoSection(): React.ReactElement {
 
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-landing-sub leading-5 text-muted-foreground">
-                  简化演示：不保存、不导出；上线期免费，注册后可出图纸与材料清单。
+                  简化演示：不保存、不导出；登录后可在工作台出图纸与材料清单。
                 </p>
                 <Link
-                  href="/register"
+                  href="/login"
                   className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
                 >
-                  按此尺寸开始设计
+                  登录后开始设计
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </div>

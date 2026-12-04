@@ -37,12 +37,14 @@ export interface AuthShellProps {
    * 不传保持主站行为（平台品牌 + 中性平台面板，不出现行业演示）。
    */
   brand?: AuthShellBrand;
-  /** 是否显示「注册企业」入口（仅主站与显式开启时） */
-  showRegisterLink?: boolean;
   /** 「加入企业」入口地址；传入时显示该入口（租户开启加入入口时） */
   joinHref?: string;
-  /** 品牌 logo 与「返回首页」的目标；子域下传主站绝对地址，默认 `/`（R-租户-006） */
+  /** 主域「返回首页」的目标，默认 `/`；租户子域不渲染返回首页 */
   homeHref?: string;
+  /** 「技术支持：合拍」链接，默认 `/`；租户子域传主站地址 */
+  supportHref?: string;
+  /** 是否渲染「返回首页」；主域 true，租户子域 false */
+  showHomeLink?: boolean;
 }
 
 // 租户 logo：有地址用图片，否则用企业显示名首字占位（R-租户-006 回退口径）
@@ -187,9 +189,10 @@ export function AuthShell({
   footer,
   features = [],
   brand,
-  showRegisterLink = false,
   joinHref,
   homeHref = '/',
+  supportHref = '/',
+  showHomeLink = true,
 }: AuthShellProps): React.ReactElement {
   // 浏览器标题：有租户浏览器标题时在客户端覆盖（R-租户-006 显示位置）
   React.useEffect(() => {
@@ -218,13 +221,10 @@ export function AuthShell({
       <section className="flex min-h-screen flex-col px-5 py-6 md:px-10 lg:px-12 lg:py-10">
         <div className="flex items-center justify-between">
           {brand ? (
-            <Link
-              href={homeHref}
-              className="flex items-center gap-2.5 text-sm font-semibold text-foreground"
-            >
+            <div className="flex items-center gap-2.5 text-sm font-semibold text-foreground">
               <BrandLogo brand={brand} className="size-8 text-sm" />
               <span className="truncate">{brand.displayName || '企业账号'}</span>
-            </Link>
+            </div>
           ) : (
             <Link
               href={homeHref}
@@ -234,13 +234,15 @@ export function AuthShell({
               合拍
             </Link>
           )}
-          <Link
-            href={homeHref}
-            className="inline-flex h-11 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
-            返回首页
-          </Link>
+          {!brand && showHomeLink ? (
+            <Link
+              href={homeHref}
+              className="inline-flex h-11 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              返回首页
+            </Link>
+          ) : null}
         </div>
 
         {brand ? <BrandMobileCard brand={brand} /> : null}
@@ -257,24 +259,14 @@ export function AuthShell({
             <div className="mt-5 text-center text-sm text-muted-foreground">{footer}</div>
           ) : null}
 
-          {showRegisterLink || joinHref ? (
+          {joinHref ? (
             <div className="mt-3 flex items-center justify-center gap-4 text-sm text-muted-foreground">
-              {showRegisterLink ? (
-                <Link
-                  href="/register"
-                  className="font-medium text-link underline-offset-4 hover:underline"
-                >
-                  注册企业
-                </Link>
-              ) : null}
-              {joinHref ? (
-                <Link
-                  href={joinHref}
-                  className="font-medium text-link underline-offset-4 hover:underline"
-                >
-                  加入企业（需邀请链接）
-                </Link>
-              ) : null}
+              <Link
+                href={joinHref}
+                className="font-medium text-link underline-offset-4 hover:underline"
+              >
+                加入企业（需邀请链接）
+              </Link>
             </div>
           ) : null}
 
@@ -293,7 +285,14 @@ export function AuthShell({
         {brand ? (
           <footer className="mt-6 space-y-1 text-[11px] leading-5 text-muted-foreground">
             {brand.footerText ? <p>{brand.footerText}</p> : null}
-            <p>技术支持：合拍</p>
+            <a
+              href={supportHref}
+              target="_blank"
+              rel="noreferrer"
+              className="underline-offset-4 hover:text-foreground hover:underline"
+            >
+              技术支持：合拍
+            </a>
             {brand.supportPhone || brand.supportEmail ? (
               <p className="flex flex-wrap gap-x-3">
                 {brand.supportPhone ? <span>客服电话：{brand.supportPhone}</span> : null}
@@ -302,7 +301,17 @@ export function AuthShell({
             ) : null}
           </footer>
         ) : (
-          <p className="hidden text-[11px] text-muted-foreground lg:block">© 2026 合拍</p>
+          <p className="hidden items-center gap-3 text-[11px] text-muted-foreground lg:flex">
+            <span>© 2026 合拍</span>
+            <a
+              href={supportHref}
+              target="_blank"
+              rel="noreferrer"
+              className="underline-offset-4 hover:text-foreground hover:underline"
+            >
+              技术支持：合拍
+            </a>
+          </p>
         )}
       </section>
 
